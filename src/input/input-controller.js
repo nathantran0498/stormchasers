@@ -207,6 +207,14 @@ export class InputController {
       if (enemiesOnly && u.team === world.player.team) return false;
       if (championsOnly && u.kind !== 'champion') return false;
       const pickPad = u.kind === 'structure' ? 12 : 16;
+      const spriteHeight = u.kind === 'structure' ? (u.structureKind === 'nexus' ? 160 : 188)
+        : u.kind === 'minion' ? 55 : u.championId === 'annalita' ? 100 : 0;
+      if (spriteHeight > 0) {
+        const halfWidth = u.kind === 'structure' ? u.radius + 12 : u.radius + 4;
+        const centerY = u.y - spriteHeight / 2;
+        const insideSprite = ((wx - u.x) / halfWidth) ** 2 + ((wy - centerY) / (spriteHeight / 2)) ** 2 <= 1;
+        if (insideSprite) return true;
+      }
       return Math.hypot(u.x - wx, u.y - wy) <= u.radius + pickPad;
     });
 

@@ -50,9 +50,10 @@ export class Camera {
   }
 
   clampPosition() {
-    const pad = 120;
-    this.x = clamp(this.x, -pad, WORLD_SIZE + pad);
-    this.y = clamp(this.y, -pad, WORLD_SIZE + pad);
+    const halfWidth = Math.min(this.width, WORLD_SIZE) / 2;
+    const halfHeight = Math.min(this.height, WORLD_SIZE) / 2;
+    this.x = clamp(this.x, halfWidth, WORLD_SIZE - halfWidth);
+    this.y = clamp(this.y, halfHeight, WORLD_SIZE - halfHeight);
   }
 
   worldToScreen(wx, wy) {

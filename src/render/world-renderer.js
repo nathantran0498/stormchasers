@@ -4,20 +4,21 @@
  */
 
 import { TEAMS } from '../data/constants.js';
-import { LANE_HALF_WIDTH, MAP_CONFIG, WORLD_SIZE } from '../data/map-config.js';
+import { MAP_CONFIG, WORLD_SIZE } from '../data/map-config.js';
 import { MAP_VISUAL_ASSETS } from '../../assets/sprites/map-props.js';
-import { STRUCTURE_ASSETS } from '../../assets/sprites/structures.js';
-import { MINION_ASSETS } from '../../assets/sprites/minions.js';
 import { getChampionAsset } from '../../assets/sprites/champions.js';
 import { computeUnitStats } from '../engine/stats.js';
 import { isImmobilized, isUntargetable } from '../engine/status-effects.js';
 import { isStructureProtected } from '../engine/combat.js';
 import { dist } from '../engine/math.js';
+import { TERRAIN, UNIT_SHEET, drawSheetCell } from '../../assets/sprites/visual-assets.js';
+import { AnnalitaSprite } from './annalita-sprite.js';
 
 export class WorldRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    this.annalitaSprite = new AnnalitaSprite();
   }
 
   render(world, camera, uiState = {}) {
@@ -32,16 +33,17 @@ export class WorldRenderer {
     // Apply camera transform
     ctx.translate(w * 0.5 - camera.x, h * 0.5 - camera.y);
 
-    this.drawMapTerrain(ctx, camera);
+    this.drawMapTerrain(ctx, camera, world);
     this.drawZones(ctx, world);
     this.drawTurretRanges(ctx, world);
     this.drawAbilityPreview(ctx, world, uiState);
 
     // Draw structures, minions, champions sorted by Y for crisp overlap
     const units = [
-      ...world.structures.filter((s) => s.alive),
+      ...world.structures,
       ...world.minions.filter((m) => m.alive),
-      ...world.champions.filter((c) => c.alive),
+      ...world.champions.filter((c) => c.alive ||
+        (c.championId === 'annalita' && world.elapsedTime - c.visualEvent?.time < 2.4)),
     ].sort((a, b) => a.y - b.y);
 
     for (const u of units) {
@@ -49,7 +51,7 @@ export class WorldRenderer {
         this.drawSelectionRing(ctx, u);
       }
       if (u.kind === 'structure') this.drawStructure(ctx, world, u);
-      else if (u.kind === 'minion') this.drawMinion(ctx, u);
+      else if (u.kind === 'minion') this.drawMinion(ctx, world, u);
       else if (u.kind === 'champion') this.drawChampion(ctx, world, u);
     }
 
@@ -58,6 +60,7 @@ export class WorldRenderer {
 
     // Overhead unit bars rendered on top of sprites
     for (const u of units) {
+      if (!u.alive) continue;
       if (u.kind === 'structure') this.drawStructureBar(ctx, world, u);
       else if (u.kind === 'minion') this.drawMinionBar(ctx, u);
       else if (u.kind === 'champion') this.drawChampionBar(ctx, world, u);
@@ -66,99 +69,33 @@ export class WorldRenderer {
     ctx.restore();
   }
 
-  drawMapTerrain(ctx, camera) {
-    // Subtle background grid inside visible bounds
-    const step = 140;
-    const startX = Math.max(0, Math.floor((camera.x - camera.width * 0.6) / step) * step);
-    const endX = Math.min(WORLD_SIZE, camera.x + camera.width * 0.6);
-    const startY = Math.max(0, Math.floor((camera.y - camera.height * 0.6) / step) * step);
-    const endY = Math.min(WORLD_SIZE, camera.y + camera.height * 0.6);
+  drawMapTerrain(ctx, camera, world) {
+    ctx.drawImage(TERRAIN.image, 0, 0, WORLD_SIZE, WORLD_SIZE);
 
-    ctx.strokeStyle = MAP_VISUAL_ASSETS.voidGridColor;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = startX; x <= endX; x += step) {
-      ctx.moveTo(x, startY);
-      ctx.lineTo(x, endY);
-    }
-    for (let y = startY; y <= endY; y += step) {
-      ctx.moveTo(startX, y);
-      ctx.lineTo(endX, y);
-    }
-    ctx.stroke();
-
-    const a = MAP_CONFIG.fountains.blue;
-    const b = MAP_CONFIG.fountains.red;
-
-    // Outer lane border
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = MAP_VISUAL_ASSETS.laneBorderColor;
-    ctx.lineWidth = LANE_HALF_WIDTH * 2 + 18;
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
-
-    // Base Plazas (Blue bottom-left, Red top-right)
-    for (const plaza of [
-      { pos: MAP_CONFIG.laneStart, tint: MAP_VISUAL_ASSETS.blueBaseTint },
-      { pos: MAP_CONFIG.laneEnd, tint: MAP_VISUAL_ASSETS.redBaseTint },
-    ]) {
-      ctx.fillStyle = MAP_VISUAL_ASSETS.laneBorderColor;
+    // Healing ground remains readable while preserving the plaza's stonework.
+    for (const team of ['blue', 'red']) {
+      const fountain = MAP_CONFIG.fountains[team];
+      const rgb = team === 'blue' ? '75,185,255' : '255,85,105';
+      const glow = ctx.createRadialGradient(fountain.x, fountain.y, 10, fountain.x, fountain.y, fountain.radius);
+      glow.addColorStop(0, `rgba(${rgb},0.14)`);
+      glow.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(plaza.pos.x, plaza.pos.y, 360, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = MAP_VISUAL_ASSETS.laneFloorColor;
-      ctx.beginPath();
-      ctx.arc(plaza.pos.x, plaza.pos.y, 350, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = plaza.tint;
-      ctx.beginPath();
-      ctx.arc(plaza.pos.x, plaza.pos.y, 350, 0, Math.PI * 2);
+      ctx.arc(fountain.x, fountain.y, fountain.radius, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Main diagonal lane floor
-    ctx.strokeStyle = MAP_VISUAL_ASSETS.laneFloorColor;
-    ctx.lineWidth = LANE_HALF_WIDTH * 2;
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
-
-    // Lane center guide line
-    ctx.save();
-    ctx.setLineDash([28, 22]);
-    ctx.strokeStyle = MAP_VISUAL_ASSETS.laneCenterLineColor;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(MAP_CONFIG.laneStart.x, MAP_CONFIG.laneStart.y);
-    ctx.lineTo(MAP_CONFIG.laneEnd.x, MAP_CONFIG.laneEnd.y);
-    ctx.stroke();
-    ctx.restore();
-
-    // Fountains
-    this.drawFountain(ctx, MAP_CONFIG.fountains.blue, MAP_VISUAL_ASSETS.fountainBlueColor, '#5cc8ff');
-    this.drawFountain(ctx, MAP_CONFIG.fountains.red, MAP_VISUAL_ASSETS.fountainRedColor, '#ff6e7d');
-  }
-
-  drawFountain(ctx, fountain, fill, stroke) {
-    ctx.save();
-    ctx.fillStyle = fill;
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(fountain.x, fountain.y, fountain.radius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = stroke;
-    ctx.font = 'bold 12px Inter, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('FOUNTAIN', fountain.x, fountain.y + 4);
-    ctx.restore();
+    // Slow drifting motes, fixed in world space so camera motion stays natural.
+    ctx.fillStyle = '#dbf4d0';
+    for (let i = 0; i < 48; i++) {
+      const x = (i * 487.3 + Math.sin(world.elapsedTime * 0.2 + i) * 24) % WORLD_SIZE;
+      const y = (i * 653.7 - world.elapsedTime * 3 % WORLD_SIZE + WORLD_SIZE) % WORLD_SIZE;
+      ctx.globalAlpha = 0.15 + (Math.sin(world.elapsedTime + i) + 1) * 0.12;
+      ctx.beginPath();
+      ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
 
   drawZones(ctx, world) {
@@ -175,21 +112,31 @@ export class WorldRenderer {
         ctx.fill();
         ctx.stroke();
 
-        // Ice pillar core
-        ctx.fillStyle = '#a3f0ff';
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        for (let i = 0; i < 6; i += 1) {
-          const ang = (i * Math.PI) / 3;
-          const px = z.x + Math.cos(ang) * z.coreRadius;
-          const py = z.y + Math.sin(ang) * z.coreRadius;
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
+        // Three faceted spires rise from the spell's ground footprint.
+        for (let i = -1; i <= 1; i++) {
+          const x = z.x + i * 22;
+          const height = (i === 0 ? 112 : 72) * Math.min(1, z.elapsed * 5);
+          const gradient = ctx.createLinearGradient(x - 17, z.y, x + 18, z.y - height);
+          gradient.addColorStop(0, '#297baf');
+          gradient.addColorStop(0.5, '#71d3ef');
+          gradient.addColorStop(1, '#e1fbff');
+          ctx.fillStyle = gradient;
+          ctx.strokeStyle = '#b9f4ff';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(x - 19, z.y);
+          ctx.lineTo(x - 13, z.y - height * 0.65);
+          ctx.lineTo(x + 2, z.y - height);
+          ctx.lineTo(x + 19, z.y - height * 0.25);
+          ctx.lineTo(x + 13, z.y + 7);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(x + 2, z.y - height);
+          ctx.lineTo(x, z.y + 4);
+          ctx.stroke();
         }
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
       } else if (z.kind === 'chemical_strand') {
         ctx.fillStyle = 'rgba(72, 224, 92, 0.22)';
         ctx.strokeStyle = 'rgba(142, 255, 130, 0.72)';
@@ -283,84 +230,67 @@ export class WorldRenderer {
     ctx.restore();
   }
 
-  drawStructure(ctx, world, s) {
-    const palette = STRUCTURE_ASSETS[s.team];
-    const protectedFlag = isStructureProtected(world, s);
+  drawStructure(ctx, world, structure) {
+    const nexus = structure.structureKind === 'nexus';
+    const width = nexus ? 185 : 150;
+    const height = nexus ? 185 : 208;
+    const color = structure.team === TEAMS.BLUE ? '#62d5ff' : '#ff687b';
     ctx.save();
-
-    if (s.structureKind === 'nexus') {
-      ctx.fillStyle = palette.nexusBody;
-      ctx.strokeStyle = palette.turretTrim;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      for (let i = 0; i < 8; i += 1) {
-        const ang = (i * Math.PI) / 4;
-        const px = s.x + Math.cos(ang) * s.radius;
-        const py = s.y + Math.sin(ang) * s.radius;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+    ctx.translate(structure.x, structure.y);
+    this.drawShadow(ctx, width * 0.38, 22);
+    if (!structure.alive) {
+      ctx.globalAlpha = 0.45;
+      ctx.filter = 'grayscale(1) brightness(0.55)';
+      ctx.scale(1, 0.28);
+    }
+    drawSheetCell(ctx, UNIT_SHEET.image, nexus ? 1 : 0,
+      structure.team === TEAMS.BLUE ? 0 : 1, 4, 2, width, height);
+    ctx.filter = 'none';
+    if (structure.alive) {
+      const glow = ctx.createRadialGradient(0, -height * 0.65, 0, 0, -height * 0.65, 35);
+      glow.addColorStop(0, color + '65');
+      glow.addColorStop(1, color + '00');
+      ctx.fillStyle = glow;
+      ctx.globalAlpha = 0.7 + Math.sin(world.elapsedTime * 2) * 0.2;
+      ctx.fillRect(-35, -height * 0.65 - 35, 70, 70);
+      if (isStructureProtected(world, structure)) {
+        ctx.strokeStyle = color + '70';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(0, -height * 0.34, width * 0.42, height * 0.48, 0, 0, Math.PI * 2);
+        ctx.stroke();
       }
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = palette.nexusCrystal;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.radius * 0.45, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.fillStyle = palette.turretBody;
-      ctx.strokeStyle = palette.turretTrim;
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = palette.turretCore;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.radius * 0.42, 0, Math.PI * 2);
-      ctx.fill();
     }
-
-    if (protectedFlag) {
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-      ctx.setLineDash([6, 6]);
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.radius + 8, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
     ctx.restore();
   }
 
-  drawMinion(ctx, m) {
-    const palette = MINION_ASSETS[m.team];
+  drawShadow(ctx, radius, depth) {
+    const shadow = ctx.createRadialGradient(0, 0, 1, 0, 0, radius);
+    shadow.addColorStop(0, 'rgba(0,0,0,0.48)');
+    shadow.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.save();
-    ctx.translate(m.x, m.y);
-    ctx.rotate(m.facing);
+    ctx.scale(1, depth / radius);
+    ctx.fillStyle = shadow;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
-    if (m.minionType === 'melee') {
-      ctx.fillStyle = palette.meleeFill;
-      ctx.strokeStyle = palette.meleeStroke;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(m.radius, 0);
-      ctx.lineTo(-m.radius * 0.75, m.radius * 0.85);
-      ctx.lineTo(-m.radius * 0.75, -m.radius * 0.85);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      ctx.fillStyle = palette.casterFill;
-      ctx.strokeStyle = palette.casterStroke;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, m.radius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
+  drawMinion(ctx, world, minion) {
+    const event = minion.visualEvent;
+    const age = event ? world.elapsedTime - event.time : Infinity;
+    const attacking = event?.type === 'attack' && age < event.duration;
+    const cadence = world.elapsedTime * 11 + Number(minion.id.split('_').at(-1));
+    const bob = attacking ? Math.sin(age / event.duration * Math.PI) * 5 : Math.sin(cadence) * 1.4;
+    ctx.save();
+    ctx.translate(minion.x, minion.y);
+    this.drawShadow(ctx, 22, 8);
+    ctx.scale(Math.cos(minion.facing) < 0 ? -1 : 1, 1);
+    ctx.translate(attacking ? Math.sin(age / event.duration * Math.PI) * 5 : 0, -bob);
+    ctx.rotate(Math.sin(cadence) * 0.025);
+    drawSheetCell(ctx, UNIT_SHEET.image, minion.minionType === 'melee' ? 2 : 3,
+      minion.team === TEAMS.BLUE ? 0 : 1, 4, 2, 52, 61);
     ctx.restore();
   }
 
@@ -377,6 +307,29 @@ export class WorldRenderer {
     ctx.beginPath();
     ctx.arc(c.x, c.y, c.radius + 4, 0, Math.PI * 2);
     ctx.stroke();
+
+    if (c.championId === 'annalita') {
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      this.drawShadow(ctx, 33, 11);
+      ctx.restore();
+      this.annalitaSprite.draw(ctx, world, c);
+      if (stasis) {
+        ctx.strokeStyle = '#b8f3ff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y - 43, 37, 57, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (rooted) {
+        ctx.strokeStyle = '#ffd266';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y, c.radius + 8, 12, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
 
     // Body circle
     ctx.fillStyle = stasis ? '#b5ecff' : asset.bodyColor;
@@ -419,7 +372,7 @@ export class WorldRenderer {
     const w = 36;
     const h = 5;
     const x = m.x - w / 2;
-    const y = m.y - m.radius - 13;
+    const y = m.y - 61;
     ctx.fillStyle = 'rgba(8, 12, 20, 0.85)';
     ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
     ctx.fillStyle = m.team === TEAMS.BLUE ? '#39a3ff' : '#f24b5c';
@@ -430,7 +383,7 @@ export class WorldRenderer {
     const w = s.structureKind === 'nexus' ? 110 : 78;
     const h = 9;
     const x = s.x - w / 2;
-    const y = s.y - s.radius - 20;
+    const y = s.y - (s.structureKind === 'nexus' ? 177 : 200);
     ctx.fillStyle = 'rgba(8, 12, 20, 0.9)';
     ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
     ctx.fillStyle = s.team === TEAMS.BLUE ? '#3aa8ff' : '#ff4d5e';
@@ -448,7 +401,7 @@ export class WorldRenderer {
     const stats = computeUnitStats(c);
     const w = 84;
     const x = c.x - w / 2;
-    const y = c.y - c.radius - 30;
+    const y = c.championId === 'annalita' ? c.y - 111 : c.y - c.radius - 30;
 
     // Name & Level
     ctx.fillStyle = '#e8f1fa';
@@ -577,6 +530,22 @@ export class WorldRenderer {
         ctx.moveTo(tipX, tipY);
         ctx.lineTo(v.x2, v.y2);
         ctx.stroke();
+        for (let i = 0; i <= 10; i++) {
+          const ratio = i / 10;
+          const x = v.x1 + (v.x2 - v.x1) * ratio;
+          const y = v.y1 + (v.y2 - v.y1) * ratio;
+          const height = (22 + ratio * 32) * Math.sin(Math.PI * Math.min(0.95, t + 0.15));
+          ctx.fillStyle = i > 7 ? '#dcfaff' : '#71cde9';
+          ctx.strokeStyle = '#efffff';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x - 10, y);
+          ctx.lineTo(x + 2, y - height);
+          ctx.lineTo(x + 11, y + 3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
       } else if (v.type === 'lineBeam') {
         ctx.strokeStyle = v.color;
         ctx.lineWidth = v.width;

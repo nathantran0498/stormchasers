@@ -226,6 +226,7 @@ export class GameWorld {
         c.respawnTimer -= dt;
         if (c.respawnTimer <= 0) {
           c.alive = true;
+          c.visualEvent = null;
           c.respawnTimer = 0;
           c.x = c.spawnX;
           c.y = c.spawnY;

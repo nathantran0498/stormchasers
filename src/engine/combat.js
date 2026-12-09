@@ -128,6 +128,10 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
   if (finalDamage <= 0) return 0;
 
   target.hp = Math.max(0, target.hp - finalDamage);
+  const animationActive = target.visualEvent && world.elapsedTime - target.visualEvent.time < target.visualEvent.duration;
+  if (!options.isDoT && !animationActive) {
+    target.visualEvent = { type: 'hit', time: world.elapsedTime, duration: 0.22 };
+  }
 
   // Turret aggro: if a champion damages an enemy champion inside an enemy turret's range
   if (
@@ -181,6 +185,7 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
 export function handleUnitDeath(world, victim, killer) {
   if (!victim.alive) return;
   victim.alive = false;
+  victim.visualEvent = { type: 'death', time: world.elapsedTime, duration: 2.4 };
   victim.hp = 0;
   victim.attackTargetId = null;
   victim.moveTarget = null;
@@ -274,6 +279,10 @@ export function tryBasicAttack(world, attacker, target) {
 
   attacker.facing = angleBetween(attacker, target);
   attacker.attackCooldown = 1 / Math.max(0.2, stats.attackSpeed);
+  const castActive = attacker.visualEvent?.type === 'cast' && world.elapsedTime - attacker.visualEvent.time < attacker.visualEvent.duration;
+  if (!castActive) {
+    attacker.visualEvent = { type: 'attack', time: world.elapsedTime, duration: 0.4 };
+  }
 
   executeBasicAttackImpactOrLaunch(world, attacker, target, stats);
   return true;

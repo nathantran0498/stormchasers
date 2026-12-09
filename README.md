@@ -2,6 +2,8 @@
 
 A local, browser-based HTML5 MOBA prototype inspired by League of Legends, featuring a clean modular architecture with pure simulation separated from rendering/UI and data-driven champion definitions.
 
+The battlefield uses painted forest ruins, stone paving, crystal towers, and armored melee/caster minions. Annalita's generated 4×4 sprite atlas follows the supplied white-haired frost-mage reference. Idle, run, attack, Q/W/E/R, hit, stun/stasis, death, and respawn visuals follow simulation events. Casting shares four key poses with slot-specific timing and frost effects. Facing uses horizontal mirroring. Slayther and Reeva retain their existing tokens pending their splash art.
+
 ## Running Locally
 
 Because modern browsers block ES module imports over `file://`, serve the folder over local HTTP:
@@ -22,6 +24,7 @@ Because modern browsers block ES module imports over `file://`, serve the folder
 
 - `src/data/`: Pure data-driven configs (`constants.js`, `map-config.js`, `minions-data.js`, `champions/*.js`).
 - `assets/`: Separate placeholder SVG icons and sprite definitions (`icons/ability-icons.js`, `sprites/*.js`).
+- `assets/art/`: Generated PNG terrain, blue/red structure and minion atlas (4×2), and Annalita animation atlas (4×4). Images load before Champion Select. Her portrait is derived from the atlas.
 - `src/engine/`: Pure gameplay simulation (`game-world.js`, `combat.js`, `ability-system.js`, `status-effects.js`, `stats.js`, `ai.js`, `entities.js`, `math.js`).
 - `src/render/`: Canvas 2D world & minimap renderers (`camera.js`, `world-renderer.js`, `minimap-renderer.js`).
 - `src/input/` & `src/ui/`: Input controller, Champion Select, HUD, Target Panel, Victory/Defeat modal.

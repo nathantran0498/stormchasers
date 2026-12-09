@@ -13,6 +13,8 @@ import { ChampSelectUI } from './ui/champ-select.js';
 import { HudUI } from './ui/hud.js';
 import { TargetPanelUI } from './ui/target-panel.js';
 import { EndScreenUI } from './ui/end-screen.js';
+import { visualAssetsReady, createAnnalitaPortrait } from '../assets/sprites/visual-assets.js';
+import { CHAMPION_ASSETS } from '../assets/sprites/champions.js';
 
 const gameScreen = document.getElementById('game-screen');
 const champSelectRoot = document.getElementById('champ-select-screen');
@@ -121,5 +123,15 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-champSelect.show();
-requestAnimationFrame(frame);
+champSelectRoot.textContent = 'Loading Stormchasers…';
+champSelectRoot.setAttribute('role', 'status');
+visualAssetsReady.then(() => {
+  CHAMPION_ASSETS.annalita.portrait = createAnnalitaPortrait();
+  champSelectRoot.removeAttribute('role');
+  champSelect.show();
+  lastTime = performance.now();
+  requestAnimationFrame(frame);
+}).catch((error) => {
+  console.error(error);
+  champSelectRoot.textContent = 'Game artwork could not load. Refresh to try again.';
+});

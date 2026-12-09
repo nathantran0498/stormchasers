@@ -3,8 +3,9 @@
  * and active camera viewport box.
  */
 
+import { TERRAIN } from '../../assets/sprites/visual-assets.js';
 import { TEAMS } from '../data/constants.js';
-import { MAP_CONFIG, WORLD_SIZE } from '../data/map-config.js';
+import { WORLD_SIZE } from '../data/map-config.js';
 
 export class MinimapRenderer {
   constructor(canvas) {
@@ -21,16 +22,7 @@ export class MinimapRenderer {
     ctx.fillStyle = '#090e17';
     ctx.fillRect(0, 0, size, size);
 
-    // Lane corridor
-    const a = MAP_CONFIG.fountains.blue;
-    const b = MAP_CONFIG.fountains.red;
-    ctx.strokeStyle = '#25364d';
-    ctx.lineCap = 'round';
-    ctx.lineWidth = MAP_CONFIG.laneHalfWidth * 2 * scale;
-    ctx.beginPath();
-    ctx.moveTo(a.x * scale, a.y * scale);
-    ctx.lineTo(b.x * scale, b.y * scale);
-    ctx.stroke();
+    ctx.drawImage(TERRAIN.image, 0, 0, size, size);
 
     // Structures
     for (const s of world.structures) {

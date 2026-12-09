@@ -15,11 +15,11 @@ export function isUntargetable(unit) {
 }
 
 export function isImmobilized(unit) {
-  return hasStatus(unit, 'stasis') || hasStatus(unit, 'root');
+  return hasStatus(unit, 'stasis') || hasStatus(unit, 'root') || hasStatus(unit, 'stun');
 }
 
 export function isActionLocked(unit) {
-  return hasStatus(unit, 'stasis') || Boolean(unit.activeLeap);
+  return hasStatus(unit, 'stasis') || hasStatus(unit, 'stun') || Boolean(unit.activeLeap);
 }
 
 /**

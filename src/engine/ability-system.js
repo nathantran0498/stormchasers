@@ -92,6 +92,7 @@ export function castAbility(world, champion, slot, payload = {}) {
 
   champion.mana -= getAbilityCost(champion, slot);
   champion.cooldowns[slot] = getAbilityMaxCooldown(champion, slot);
+  champion.visualEvent = { type: 'cast', slot, time: world.elapsedTime, duration: slot === 'R' ? 0.9 : 0.6 };
 
   // Face cast point or target when directional/targeted
   if (payload.targetId) {
