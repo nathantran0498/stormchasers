@@ -492,6 +492,7 @@ export function onAbilityProjectileHit(world, proj, target, owner) {
 
     world.pushVfx({
       type: 'burst',
+      style: 'annalita',
       x: target.x,
       y: target.y,
       radius: empowered ? 54 : 34,
@@ -506,6 +507,7 @@ export function onAbilityProjectileHit(world, proj, target, owner) {
     applyToxinStacks(target, owner, proj.toxinStacks);
     world.pushVfx({
       type: 'burst',
+      style: 'reeva',
       x: target.x,
       y: target.y,
       radius: 30,
@@ -645,6 +647,7 @@ export function updateChampionLeaps(world, dt) {
         });
         world.pushVfx({
           type: 'burst',
+          style: 'slayther',
           x: target.x,
           y: target.y,
           radius: shouldExecute ? 90 : 58,

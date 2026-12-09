@@ -103,3 +103,20 @@ function pushToward(px, py, tx, ty, maxAllowedDist) {
     y: ty + n.y * maxAllowedDist,
   };
 }
+
+/** First contact of a swept point with a circle, or null if the segment misses. */
+export function segmentCircleEntry(start, end, center, radius) {
+  const ox = start.x - center.x;
+  const oy = start.y - center.y;
+  const c = ox * ox + oy * oy - radius * radius;
+  if (c <= 0) return 0;
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const a = dx * dx + dy * dy;
+  if (a < 1e-12) return null;
+  const b = 2 * (ox * dx + oy * dy);
+  const discriminant = b * b - 4 * a * c;
+  if (discriminant < 0) return null;
+  const t = (-b - Math.sqrt(discriminant)) / (2 * a);
+  return t >= 0 && t <= 1 ? t : null;
+}

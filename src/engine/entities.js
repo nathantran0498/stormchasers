@@ -97,8 +97,10 @@ export function createMinion(typeKey, team, elapsedMinutes = 0) {
     armor: tpl.armor,
     magicResist: tpl.magicResist,
     xpReward: tpl.xpReward,
+    attackWindup: tpl.attackWindup,
     projectileSpeed: tpl.projectileSpeed,
 
+    pendingAction: null,
     waypointIndex: 0,
     attackTargetId: null,
     attackCooldown: 0,

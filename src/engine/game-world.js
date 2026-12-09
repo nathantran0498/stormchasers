@@ -3,6 +3,7 @@
  * Pure gameplay logic — no DOM, Canvas, or browser APIs.
  */
 
+import { resolveBodyCollisions } from './collision.js';
 import { LEVELING, RESPAWN, TEAMS } from '../data/constants.js';
 import { MAP_CONFIG } from '../data/map-config.js';
 import { MINION_WAVE_CONFIG } from '../data/minions-data.js';
@@ -177,12 +178,12 @@ export class GameWorld {
     this.updateWaveSpawner(clampedDt);
     this.updateChampions(clampedDt);
     updateChampionLeaps(this, clampedDt);
-    updateZones(this, clampedDt);
-    updateProjectiles(this, clampedDt, onAbilityProjectileHit);
-
     updateMinionsAI(this, clampedDt);
     updateTurretsAI(this, clampedDt);
     updateBotChampionsAI(this, clampedDt);
+    resolveBodyCollisions(this);
+    updateZones(this, clampedDt);
+    updateProjectiles(this, clampedDt, onAbilityProjectileHit);
 
     // Clean up dead minions
     this.minions = this.minions.filter((m) => m.alive);
@@ -289,11 +290,11 @@ export class GameWorld {
             if (d <= stats.attackRange) {
               tryBasicAttack(this, c, target);
             } else if (!isImmobilized(c)) {
-              moveUnitToward(c, target.x, target.y, stats.moveSpeed, dt);
+              moveUnitToward(c, target.x, target.y, stats.moveSpeed, dt, null, this);
             }
           }
         } else if (c.moveTarget && !isImmobilized(c)) {
-          const arrived = moveUnitToward(c, c.moveTarget.x, c.moveTarget.y, stats.moveSpeed, dt);
+          const arrived = moveUnitToward(c, c.moveTarget.x, c.moveTarget.y, stats.moveSpeed, dt, null, this);
           if (arrived) {
             c.moveTarget = null;
           }

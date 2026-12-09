@@ -40,7 +40,7 @@ export const REEVA = {
     asGrowthPctPerLevel: 4.2,
     attackRange: 350,
     moveSpeed: 290,
-    attackWindup: 0.3,
+    attackWindup: 0.24,
     projectileSpeed: 1180,
   },
 
@@ -63,7 +63,7 @@ export const REEVA = {
 
     Q: {
       slot: 'Q',
-      castTime: 0.35,
+      castTime: 0.28,
       id: 'poisonous_round',
       name: 'Poisonous Round',
       targetType: TARGET_TYPES.UNIT_ENEMY,
@@ -82,7 +82,7 @@ export const REEVA = {
 
     W: {
       slot: 'W',
-      castTime: 0.35,
+      castTime: 0.28,
       id: 'chemical_strand',
       name: 'Chemical Strand',
       targetType: TARGET_TYPES.POINT,
@@ -101,7 +101,7 @@ export const REEVA = {
 
     E: {
       slot: 'E',
-      castTime: 0.2,
+      castTime: 0.16,
       id: 'penetrating_shots',
       name: 'Penetrating Shots',
       targetType: TARGET_TYPES.SELF,
@@ -122,7 +122,7 @@ export const REEVA = {
 
     R: {
       slot: 'R',
-      castTime: 0.5,
+      castTime: 0.4,
       id: 'obnoxious_cloud',
       name: 'Obnoxious Cloud',
       targetType: TARGET_TYPES.SELF,

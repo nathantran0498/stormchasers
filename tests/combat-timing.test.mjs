@@ -30,7 +30,7 @@ function advance(world, seconds) {
 }
 
 test('basic attacks emit only after their configured windups', () => {
-  for (const [id, delay, speed] of [['annalita', 0.5, 550], ['slayther', 0.45, 0], ['reeva', 0.3, 1180]]) {
+  for (const [id, delay, speed] of [['annalita', 0.4, 550], ['slayther', 0.36, 0], ['reeva', 0.24, 1180]]) {
     const world = setup(id, 100);
     const target = world.enemyBot;
     assert.equal(tryBasicAttack(world, world.player, target), true);
@@ -91,7 +91,7 @@ test('CC and death cancel casts without delayed ghost effects after respawn', ()
 test('Annalita Q travels a fixed 450 units over one second and hits progressively once', () => {
   const world = setup('annalita', 225);
   castAbility(world, world.player, 'Q', { x: 1001, y: 1800 });
-  advance(world, 0.49);
+  advance(world, 0.39);
   assert.equal(world.projectiles.length, 0);
   advance(world, 0.01);
   const wave = world.projectiles[0];
@@ -113,10 +113,10 @@ test('Annalita Q travels a fixed 450 units over one second and hits progressivel
   assert.ok(world.enemyBot.hp >= hp);
 });
 
-test('Annalita W starts after 0.5s with a shared 170 radius', () => {
+test('Annalita W starts after 0.4s with a shared 170 radius', () => {
   const world = setup('annalita', 150);
   castAbility(world, world.player, 'W', { x: 1075, y: 1800 });
-  advance(world, 0.49);
+  advance(world, 0.39);
   assert.equal(world.zones.length, 0);
   assert.equal(hasStatus(world.player, 'msBonus'), false);
   advance(world, 0.01);
@@ -126,14 +126,14 @@ test('Annalita W starts after 0.5s with a shared 170 radius', () => {
   assert.equal(hasStatus(world.enemyBot, 'slow'), true);
 });
 
-test('Annalita E targets one unit after 0.65s and rejects targets beyond 400', () => {
+test('Annalita E targets one unit after 0.52s and rejects targets beyond 400', () => {
   const world = setup('annalita', 300);
   const bystander = createMinion('melee', 'red');
   bystander.x = 1150; bystander.y = 1800;
   world.minions.push(bystander);
   const hp = bystander.hp;
   castAbility(world, world.player, 'E', { targetId: world.enemyBot.id });
-  advance(world, 0.64);
+  advance(world, 0.51);
   assert.equal(world.projectiles.length, 0);
   advance(world, 0.01);
   assert.equal(world.projectiles[0].targetId, world.enemyBot.id);
@@ -145,10 +145,10 @@ test('Annalita E targets one unit after 0.65s and rejects targets beyond 400', (
   assert.equal(castAbility(far, far.player, 'E', { targetId: far.enemyBot.id }).reason, 'out_of_range');
 });
 
-test('Annalita R applies stasis only at 0.6s', () => {
+test('Annalita R applies stasis only at 0.48s', () => {
   const world = setup('annalita', 200);
   castAbility(world, world.player, 'R', { targetId: world.enemyBot.id });
-  advance(world, 0.59);
+  advance(world, 0.47);
   assert.equal(hasStatus(world.enemyBot, 'stasis'), false);
   advance(world, 0.01);
   assert.equal(hasStatus(world.enemyBot, 'stasis'), true);
@@ -159,10 +159,10 @@ test('Slayther W range buff is consumed by the empowered hit and expires correct
   assert.equal(computeUnitStats(world.player).attackRange, 155);
   assert.equal(tryBasicAttack(world, world.player, world.enemyBot), false);
   castAbility(world, world.player, 'W');
-  advance(world, 0.2);
+  advance(world, 0.16);
   assert.equal(computeUnitStats(world.player).attackRange, 165);
   assert.equal(tryBasicAttack(world, world.player, world.enemyBot), true);
-  advance(world, 0.45);
+  advance(world, 0.36);
   assert.equal(computeUnitStats(world.player).attackRange, 155);
   const expiry = setup('slayther', 160);
   castAbility(expiry, expiry.player, 'W');
@@ -171,7 +171,7 @@ test('Slayther W range buff is consumed by the empowered hit and expires correct
 });
 
 test('Slayther Q/E/R wait before applying their effects', () => {
-  for (const [slot, delay] of [['Q', 0.75], ['E', 0.5], ['R', 0.65]]) {
+  for (const [slot, delay] of [['Q', 0.6], ['E', 0.4], ['R', 0.52]]) {
     const world = setup('slayther', 100);
     castAbility(world, world.player, slot, { targetId: world.enemyBot.id });
     advance(world, delay - 0.01);
@@ -213,7 +213,7 @@ test('targeted casts fizzle if the target dies or leaves range, without charging
 });
 
 test('all Reeva abilities use their default windups and new ranges', () => {
-  for (const [slot, delay] of [['Q', 0.35], ['W', 0.35], ['E', 0.2], ['R', 0.5]]) {
+  for (const [slot, delay] of [['Q', 0.28], ['W', 0.28], ['E', 0.16], ['R', 0.4]]) {
     const world = setup('reeva', 100);
     castAbility(world, world.player, slot, { targetId: world.enemyBot.id, x: 1100, y: 1800 });
     advance(world, delay - 0.01);
@@ -240,7 +240,7 @@ test('new cast boundaries and exact wave lifespan are respected', () => {
   assert.equal(castAbility(world, world.player, 'R', { targetId: world.enemyBot.id }).ok, false);
   const q = setup();
   castAbility(q, q.player, 'Q', { x: 1010, y: 1800 });
-  advance(q, 0.5);
+  advance(q, 0.4);
   assert.equal(q.projectiles[0].traveled, 0);
   advance(q, 0.99);
   assert.equal(q.projectiles.length, 1);

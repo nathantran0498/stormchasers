@@ -40,7 +40,7 @@ export const ANNALITA = {
     asGrowthPctPerLevel: 2.5,
     attackRange: 325,
     moveSpeed: 285,
-    attackWindup: 0.5,
+    attackWindup: 0.4,
     projectileSpeed: 550,
   },
 
@@ -63,7 +63,7 @@ export const ANNALITA = {
 
     Q: {
       slot: 'Q',
-      castTime: 0.5,
+      castTime: 0.4,
       id: 'chilling_spike',
       name: 'Chilling Spike',
       targetType: TARGET_TYPES.DIRECTION,
@@ -88,7 +88,7 @@ export const ANNALITA = {
 
     W: {
       slot: 'W',
-      castTime: 0.5,
+      castTime: 0.4,
       id: 'pillar_of_ice',
       name: 'Pillar of Ice',
       targetType: TARGET_TYPES.POINT,
@@ -108,7 +108,7 @@ export const ANNALITA = {
 
     E: {
       slot: 'E',
-      castTime: 0.65,
+      castTime: 0.52,
       id: 'icicle_shard',
       name: 'Icicle Shard',
       targetType: TARGET_TYPES.UNIT_ENEMY,
@@ -129,7 +129,7 @@ export const ANNALITA = {
 
     R: {
       slot: 'R',
-      castTime: 0.6,
+      castTime: 0.48,
       id: 'crystallize',
       name: 'Crystallize',
       targetType: TARGET_TYPES.UNIT_ENEMY_CHAMPION,

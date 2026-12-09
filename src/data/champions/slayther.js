@@ -40,7 +40,7 @@ export const SLAYTHER = {
     asGrowthPctPerLevel: 3.0,
     attackRange: 155,
     moveSpeed: 280,
-    attackWindup: 0.45,
+    attackWindup: 0.36,
     projectileSpeed: 0,
   },
 
@@ -61,7 +61,7 @@ export const SLAYTHER = {
 
     Q: {
       slot: 'Q',
-      castTime: 0.75,
+      castTime: 0.6,
       id: 'blade_whirlwind',
       name: 'Blade Whirlwind',
       targetType: TARGET_TYPES.SELF,
@@ -78,7 +78,7 @@ export const SLAYTHER = {
 
     W: {
       slot: 'W',
-      castTime: 0.2,
+      castTime: 0.16,
       id: 'iron_discipline',
       name: 'Iron Discipline',
       targetType: TARGET_TYPES.SELF,
@@ -97,7 +97,7 @@ export const SLAYTHER = {
 
     E: {
       slot: 'E',
-      castTime: 0.5,
+      castTime: 0.4,
       id: 'vicious_warcry',
       name: 'Vicious Warcry',
       targetType: TARGET_TYPES.SELF,
@@ -114,7 +114,7 @@ export const SLAYTHER = {
 
     R: {
       slot: 'R',
-      castTime: 0.65,
+      castTime: 0.52,
       id: 'butchering_leap',
       name: 'Butchering Leap',
       targetType: TARGET_TYPES.UNIT_ENEMY_CHAMPION,

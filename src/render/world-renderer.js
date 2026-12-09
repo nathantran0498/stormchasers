@@ -13,6 +13,8 @@ import { isStructureProtected } from '../engine/combat.js';
 import { dist } from '../engine/math.js';
 import { TERRAIN, UNIT_SHEET, drawSheetCell } from '../../assets/sprites/visual-assets.js';
 import { drawCombatProjectile, drawImpact, drawAbilityEffect, drawChampionBuffs, drawWindup, drawMeleeSwing, drawMuzzleFlash } from './combat-effects.js';
+import { MinionSprite } from './minion-sprite.js';
+import { drawVfxTexture } from './fx-textures.js';
 import { ChampionSprite } from './champion-sprite.js';
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
 
@@ -21,6 +23,7 @@ export class WorldRenderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.championSprite = new ChampionSprite();
+    this.minionSprite = new MinionSprite();
   }
 
   render(world, camera, uiState = {}) {
@@ -113,45 +116,24 @@ export class WorldRenderer {
       ctx.save();
 
       if (z.kind === 'pillar_of_ice') {
-        ctx.fillStyle = 'rgba(92, 218, 255, 0.16)';
-        ctx.strokeStyle = 'rgba(130, 236, 255, 0.6)';
+        ctx.fillStyle = 'rgba(92, 218, 255, 0.08)';
+        ctx.strokeStyle = 'rgba(130, 236, 255, 0.3)';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        // Three faceted spires rise from the spell's ground footprint.
         ctx.save();
         keepArtworkUpright(ctx, z.x, z.y);
-        for (let i = -1; i <= 1; i++) {
-          const x = z.x + i * 22;
-          const height = (i === 0 ? 112 : 72) * Math.min(1, z.elapsed * 5);
-          const gradient = ctx.createLinearGradient(x - 17, z.y, x + 18, z.y - height);
-          gradient.addColorStop(0, '#297baf');
-          gradient.addColorStop(0.5, '#71d3ef');
-          gradient.addColorStop(1, '#e1fbff');
-          ctx.fillStyle = gradient;
-          ctx.strokeStyle = '#b9f4ff';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(x - 19, z.y);
-          ctx.lineTo(x - 13, z.y - height * 0.65);
-          ctx.lineTo(x + 2, z.y - height);
-          ctx.lineTo(x + 19, z.y - height * 0.25);
-          ctx.lineTo(x + 13, z.y + 7);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(x + 2, z.y - height);
-          ctx.lineTo(x, z.y + 4);
-          ctx.stroke();
-        }
+        const growth = Math.min(1, z.elapsed / 0.24);
+        const remaining = z.duration - z.elapsed;
+        const frameProgress = remaining < 0.25 ? 0.7 + (1 - remaining / 0.25) * 0.3 : growth * 0.38;
+        drawVfxTexture(ctx, 3, frameProgress, z.x, z.y + 9, 136, 158);
         ctx.restore();
       } else if (z.kind === 'chemical_strand') {
-        ctx.fillStyle = 'rgba(72, 224, 92, 0.22)';
-        ctx.strokeStyle = 'rgba(142, 255, 130, 0.72)';
+        ctx.fillStyle = 'rgba(94, 142, 58, 0.10)';
+        ctx.strokeStyle = 'rgba(164, 190, 113, 0.4)';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
@@ -170,6 +152,12 @@ export class WorldRenderer {
           ctx.fill();
         }
         ctx.globalAlpha = 1;
+
+        ctx.save();
+        keepArtworkUpright(ctx, z.x, z.y);
+        ctx.globalAlpha = Math.min(0.62, z.elapsed * 2) * Math.min(1, (z.duration - z.elapsed) * 2);
+        drawVfxTexture(ctx, 2, 0.45, z.x + Math.sin(world.elapsedTime) * 8, z.y, z.radius * 2, z.radius * 1.1);
+        ctx.restore();
 
         // Dissipation countdown ring
         ctx.strokeStyle = '#d4ff8a';
@@ -303,20 +291,11 @@ export class WorldRenderer {
   }
 
   drawMinion(ctx, world, minion) {
-    const event = minion.visualEvent;
-    const age = event ? world.elapsedTime - event.time : Infinity;
-    const attacking = event?.type === 'attack' && age < event.duration;
-    const cadence = world.elapsedTime * 11 + Number(minion.id.split('_').at(-1));
-    const bob = attacking ? Math.sin(age / event.duration * Math.PI) * 5 : Math.sin(cadence) * 1.4;
     ctx.save();
     ctx.translate(minion.x, minion.y);
     this.drawShadow(ctx, 22);
-    ctx.scale(Math.cos(minion.facing) < 0 ? -1 : 1, 1);
-    ctx.translate(attacking ? Math.sin(age / event.duration * Math.PI) * 5 : 0, -bob);
-    ctx.rotate(Math.sin(cadence) * 0.025);
-    drawSheetCell(ctx, UNIT_SHEET.image, minion.minionType === 'melee' ? 2 : 3,
-      minion.team === TEAMS.BLUE ? 0 : 1, 4, 2, 52, 61);
     ctx.restore();
+    this.minionSprite.draw(ctx, world, minion);
   }
 
   drawChampion(ctx, world, c) {
@@ -351,12 +330,13 @@ export class WorldRenderer {
   drawMinionBar(ctx, m) {
     const w = 36;
     const h = 5;
-    const x = m.x - w / 2;
-    const y = m.y - 61;
+    const transform = ctx.getTransform();
+    const x = Math.round(m.x - w / 2 + transform.e) - transform.e;
+    const y = Math.round(m.y - 61 + transform.f) - transform.f;
     ctx.fillStyle = 'rgba(8, 12, 20, 0.85)';
     ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
     ctx.fillStyle = m.team === TEAMS.BLUE ? '#39a3ff' : '#f24b5c';
-    ctx.fillRect(x, y, w * Math.max(0, m.hp / m.maxHp), h);
+    ctx.fillRect(x, y, Math.round(w * Math.max(0, Math.min(1, m.hp / m.maxHp))), h);
   }
 
   drawStructureBar(ctx, world, s) {
@@ -488,10 +468,7 @@ export class WorldRenderer {
         }
         ctx.stroke();
       } else if (v.type === 'burst') {
-        ctx.fillStyle = v.color;
-        ctx.beginPath();
-        ctx.arc(v.x, v.y, v.radius * (0.35 + t * 0.65), 0, Math.PI * 2);
-        ctx.fill();
+        drawImpact(ctx, v, t);
       } else if (v.type === 'slash') {
         drawMeleeSwing(ctx, v, t);
       } else if (v.type === 'muzzle') {

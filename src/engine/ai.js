@@ -2,6 +2,7 @@
  * AI controllers for lane minions, turrets, and the enemy bot champion.
  */
 
+import { getMovementDestination, steerAroundStructures } from './collision.js';
 import { TEAMS } from '../data/constants.js';
 import { MAP_CONFIG } from '../data/map-config.js';
 import { angleBetween, constrainToPlayableLane, dist, normalize } from './math.js';
@@ -30,7 +31,7 @@ export function updateMinionsAI(world, dt) {
       if (d <= stats.attackRange + target.radius * 0.45) {
         tryBasicAttack(world, m, target);
       } else if (!isImmobilized(m)) {
-        moveUnitToward(m, target.x, target.y, stats.moveSpeed, dt);
+        moveUnitToward(m, target.x, target.y, stats.moveSpeed, dt, null, world);
       }
       continue;
     }
@@ -43,7 +44,7 @@ export function updateMinionsAI(world, dt) {
         m.waypointIndex += 1;
       }
       const nextWp = waypoints[Math.min(m.waypointIndex, waypoints.length - 1)];
-      moveUnitToward(m, nextWp.x, nextWp.y, stats.moveSpeed, dt);
+      moveUnitToward(m, nextWp.x, nextWp.y, stats.moveSpeed, dt, null, world);
     }
   }
 }
@@ -132,10 +133,17 @@ export function updateBotChampionsAI(world, dt) {
           (dist(s, bot) <= s.attackRange + 35 && !hasAlliedMinionInside(world, bot.team, s)))
     );
 
-    if (hpRatio < 0.25 || enemyTurretTargetingMe) {
+    const turretExitIsSafe = world.structures.every((structure) =>
+      !structure.alive || structure.team === bot.team || structure.structureKind !== 'turret'
+      || dist(structure, bot) > structure.attackRange + 150
+      || (hasAlliedMinionInside(world, bot.team, structure) && structure.attackTargetId !== bot.id)
+    );
+    bot.retreating = hpRatio < 0.25 || enemyTurretTargetingMe
+      || (Boolean(bot.retreating) && (hpRatio < 0.55 || !turretExitIsSafe));
+    if (bot.retreating) {
       bot.attackTargetId = null;
       if (!isImmobilized(bot)) {
-        moveUnitToward(bot, ownFountain.x, ownFountain.y, stats.moveSpeed, dt);
+        moveUnitToward(bot, ownFountain.x, ownFountain.y, stats.moveSpeed, dt, null, world);
       }
       continue;
     }
@@ -186,17 +194,17 @@ export function updateBotChampionsAI(world, dt) {
           !isImmobilized(bot)
         ) {
           const away = normalize(bot.x - target.x, bot.y - target.y);
-          moveUnitToward(bot, bot.x + away.x * 120, bot.y + away.y * 120, stats.moveSpeed, dt);
+          moveUnitToward(bot, bot.x + away.x * 120, bot.y + away.y * 120, stats.moveSpeed, dt, target, world);
         }
       } else if (!isImmobilized(bot)) {
-        moveUnitToward(bot, target.x, target.y, stats.moveSpeed, dt);
+        moveUnitToward(bot, target.x, target.y, stats.moveSpeed, dt, null, world);
       }
     } else if (!isImmobilized(bot)) {
       // Advance safely toward mid / enemy side behind wave
       const mid = { x: 1400, y: 1400 };
       const goal = bot.team === TEAMS.RED ? mid : mid;
       if (dist(bot, goal) > 120) {
-        moveUnitToward(bot, goal.x, goal.y, stats.moveSpeed, dt);
+        moveUnitToward(bot, goal.x, goal.y, stats.moveSpeed, dt, null, world);
       }
     }
   }
@@ -305,20 +313,29 @@ function closestTo(source, list) {
   return best;
 }
 
-export function moveUnitToward(unit, tx, ty, speed, dt) {
-  const dx = tx - unit.x;
-  const dy = ty - unit.y;
+export function moveUnitToward(unit, tx, ty, speed, dt, faceTarget = null, world = null) {
+  const goal = world ? getMovementDestination(world, unit, tx, ty) : { x: tx, y: ty };
+  if (dist(unit, goal) < 2) return true;
+  const heading = world ? steerAroundStructures(world, unit, goal) : goal;
+  const dx = heading.x - unit.x;
+  const dy = heading.y - unit.y;
   const d = Math.hypot(dx, dy);
   if (d < 2) return true;
 
-  unit.facing = angleBetween(unit, { x: tx, y: ty });
   const step = Math.min(d, speed * dt);
   const nextPos = constrainToPlayableLane(
     unit.x + (dx / d) * step,
     unit.y + (dy / d) * step,
     unit.radius
   );
+  const movedX = nextPos.x - unit.x;
+  const movedY = nextPos.y - unit.y;
+  if (faceTarget) {
+    unit.facing = angleBetween(nextPos, faceTarget);
+  } else if (Math.hypot(movedX, movedY) > 0.01) {
+    unit.facing = Math.atan2(movedY, movedX);
+  }
   unit.x = nextPos.x;
   unit.y = nextPos.y;
-  return d <= step + 2;
+  return dist(unit, goal) <= 2;
 }

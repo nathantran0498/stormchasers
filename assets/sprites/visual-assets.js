@@ -15,10 +15,12 @@ export const ANNALITA_SHEET = loadImage('../art/annalita-atlas.png');
 export const SLAYTHER_SHEET = loadImage('../art/slayther-actions.png');
 export const REEVA_SHEET = loadImage('../art/reeva-actions.png');
 export const PORTRAIT_SHEET = loadImage('../art/champion-portraits.png');
+export const MINION_SHEET = loadImage('../art/minion-attacks.png');
+export const VFX_SHEET = loadImage('../art/combat-vfx.png');
 export const UNIT_SHEET = loadImage('../art/units-atlas.png');
 
 export const visualAssetsReady = Promise.all([
-  TERRAIN.ready, ANNALITA_PORTRAIT.ready, ANNALITA_SHEET.ready, UNIT_SHEET.ready, SLAYTHER_SHEET.ready, REEVA_SHEET.ready, PORTRAIT_SHEET.ready,
+  TERRAIN.ready, ANNALITA_PORTRAIT.ready, ANNALITA_SHEET.ready, UNIT_SHEET.ready, SLAYTHER_SHEET.ready, REEVA_SHEET.ready, PORTRAIT_SHEET.ready, MINION_SHEET.ready, VFX_SHEET.ready,
 ]);
 
 export function drawSheetCell(ctx, image, column, row, columns, rows, width, height) {

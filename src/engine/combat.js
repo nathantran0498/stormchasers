@@ -11,7 +11,7 @@ import {
   RESPAWN,
   TEAMS,
 } from '../data/constants.js';
-import { angleBetween, dist, normalize, projectPointOntoSegment } from './math.js';
+import { angleBetween, dist, normalize, projectPointOntoSegment, segmentCircleEntry } from './math.js';
 import { createProjectile } from './entities.js';
 import {
   calculateMitigatedDamage,
@@ -195,6 +195,7 @@ export function handleUnitDeath(world, victim, killer) {
 
   world.pushVfx({
     type: 'burst',
+    style: victim.championId ?? 'physical',
     x: victim.x,
     y: victim.y,
     radius: victim.radius * 1.8,
@@ -271,7 +272,7 @@ export function handleUnitDeath(world, victim, killer) {
  */
 export function tryBasicAttack(world, attacker, target) {
   if (world.phase !== 'playing' || !attacker.alive || !canTargetUnit(world, attacker, target)) return false;
-  if (attacker.kind === 'champion' && isActionLocked(attacker)) return false;
+  if (isActionLocked(attacker)) return false;
   if (attacker.attackCooldown > 0) return false;
 
   const stats = computeUnitStats(attacker);
@@ -280,7 +281,7 @@ export function tryBasicAttack(world, attacker, target) {
 
   attacker.facing = angleBetween(attacker, target);
   attacker.attackCooldown = 1 / Math.max(0.2, stats.attackSpeed);
-  const windup = attacker.kind === 'champion' ? attacker.def.stats.attackWindup ?? 0 : 0;
+  const windup = attacker.kind === 'champion' ? attacker.def.stats.attackWindup ?? 0 : attacker.attackWindup ?? 0;
   if (windup > 0) {
     attacker.moveTarget = null;
     attacker.pendingAction = {
@@ -297,7 +298,7 @@ export function tryBasicAttack(world, attacker, target) {
 }
 
 export function updateBasicAttackWindups(world) {
-  for (const attacker of world.champions) {
+  for (const attacker of [...world.champions, ...world.minions]) {
     const action = attacker.pendingAction;
     if (action?.kind !== 'attack' || world.elapsedTime + 1e-9 < action.releaseAt) continue;
     cancelPendingAction(attacker);
@@ -422,6 +423,8 @@ export function resolveBasicAttackProjectileHit(world, proj, target) {
     const secRaw = mainRaw * proj.reevaSecondaryMult;
     for (const enemy of world.getEnemiesOf(attacker.team)) {
       if (enemy.id === target.id || !canTargetUnit(world, attacker, enemy)) continue;
+      const along = (enemy.x - target.x) * fallDir.x + (enemy.y - target.y) * fallDir.y;
+      if (along <= 0 || along > proj.reevaPierceLength + enemy.radius) continue;
       const seg = projectPointOntoSegment(enemy.x, enemy.y, target.x, target.y, endX, endY);
       if (seg.dist <= proj.reevaPierceWidth * 0.5 + enemy.radius) {
         dealDamage(world, attacker, enemy, secRaw, DAMAGE_TYPES.PHYSICAL);
@@ -461,18 +464,26 @@ export function updateProjectiles(world, dt, onSkillshotHitFn) {
       const d = Math.hypot(dx, dy);
       const step = p.speed * projectileDt;
 
-      if (d <= step + target.radius * 0.4) {
+      const distance = Math.min(d, step);
+      const destination = d > 1e-9
+        ? { x: p.x + dx / d * distance, y: p.y + dy / d * distance }
+        : { x: p.x, y: p.y };
+      const contact = segmentCircleEntry(p, destination, target, target.radius + (p.radius ?? 0));
+      if (contact !== null) {
+        p.x += (destination.x - p.x) * contact;
+        p.y += (destination.y - p.y) * contact;
+        p.alive = false;
+        p.hitIds.add(target.id);
         if (p.kind === 'basic') {
           resolveBasicAttackProjectileHit(world, p, target);
         } else {
           onSkillshotHitFn(world, p, target, world.findUnitById(p.ownerId));
         }
-        p.alive = false;
         continue;
       }
 
-      p.x += (dx / d) * step;
-      p.y += (dy / d) * step;
+      p.x = destination.x;
+      p.y = destination.y;
       next.push(p);
       continue;
     }
@@ -485,28 +496,35 @@ export function updateProjectiles(world, dt, onSkillshotHitFn) {
       p.traveled += step;
 
       const owner = world.findUnitById(p.ownerId);
+      const contacts = [];
       for (const enemy of world.getEnemiesOf(p.team)) {
-        if (p.hitIds.has(enemy.id)) continue;
-        if (!canTargetUnit(world, { team: p.team }, enemy)) continue;
-        const collision = projectPointOntoSegment(enemy.x, enemy.y, previous.x, previous.y, p.x, p.y);
-        let collided = collision.dist <= p.radius + enemy.radius;
+        if (p.hitIds.has(enemy.id) || !canTargetUnit(world, { team: p.team }, enemy)) continue;
+        let contact;
         if (p.kind === 'frostWave') {
           const dx = enemy.x - p.startX;
           const dy = enemy.y - p.startY;
           const along = dx * p.vx + dy * p.vy;
           const across = Math.abs(dx * p.vy - dy * p.vx);
-          collided = along + enemy.radius >= p.traveled - step
-            && along - enemy.radius <= p.traveled
-            && across <= p.radius + enemy.radius;
+          if (along + enemy.radius < p.traveled - step || along - enemy.radius > p.traveled
+            || across > p.radius + enemy.radius) continue;
+          contact = step > 0 ? Math.max(0, (along - enemy.radius - (p.traveled - step)) / step) : 0;
+        } else {
+          contact = segmentCircleEntry(previous, p, enemy, p.radius + enemy.radius);
+          if (contact === null) continue;
         }
-        if (collided) {
-          p.hitIds.add(enemy.id);
-          onSkillshotHitFn(world, p, enemy, owner);
-          if (!p.pierce) {
-            p.alive = false;
-            break;
-          }
+        contacts.push({ enemy, time: contact });
+      }
+      contacts.sort((a, b) => a.time - b.time);
+      for (const { enemy, time } of contacts) {
+        if (!canTargetUnit(world, { team: p.team }, enemy)) continue;
+        p.hitIds.add(enemy.id);
+        if (!p.pierce) {
+          p.x = previous.x + (p.x - previous.x) * time;
+          p.y = previous.y + (p.y - previous.y) * time;
+          p.alive = false;
         }
+        onSkillshotHitFn(world, p, enemy, owner);
+        if (!p.pierce) break;
       }
 
       if (p.alive && p.traveled < p.maxRange) {

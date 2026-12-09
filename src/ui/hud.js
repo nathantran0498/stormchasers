@@ -212,7 +212,7 @@ export class HudUI {
     const portraitSource = getChampionAsset(player.championId).portrait;
     if (portraitImage.src !== portraitSource) portraitImage.src = portraitSource;
     portraitImage.alt = player.name;
-    portraitImage.title = `${player.name} · Attack range ${stats.attackRange} · Windup ${player.def.stats.attackWindup}s · Movement speed ${Math.round(stats.moveSpeed)}`;
+    portraitImage.title = `${player.name} · Attack range ${stats.attackRange} · Movement speed ${Math.round(stats.moveSpeed)}`;
     this.root.querySelector('#hud-level').textContent = `${player.level}`;
     const xpPct = Number.isFinite(player.xpToNext)
       ? Math.min(100, (player.xp / player.xpToNext) * 100)

@@ -1,3 +1,4 @@
+import { drawVfxTexture } from './fx-textures.js';
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
 
 const TAU = Math.PI * 2;
@@ -83,6 +84,8 @@ export function drawImpact(ctx, effect, progress) {
   ctx.translate(effect.x, effect.y - 38);
   const ice = effect.style === 'annalita';
   const chemical = effect.style === 'reeva';
+  const size = (effect.radius ?? 36) * 2.4;
+  drawVfxTexture(ctx, ice ? 0 : chemical ? 2 : 1, progress, 0, 14, size, size);
   const color = ice ? '#b6f2ff' : chemical ? '#efc274' : '#ffd3a0';
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
@@ -96,7 +99,7 @@ export function drawImpact(ctx, effect, progress) {
     const y = Math.sin(angle) * distance - progress * progress * 10;
     ctx.beginPath();
     if (chemical) {
-      ctx.arc(x, y, 2 + (1 - progress) * 2, 0, TAU);
+      ctx.arc(x, y, 0.5 + (1 - progress) * 1.2, 0, TAU);
       ctx.fill();
     } else {
       ctx.moveTo(x, y);
@@ -110,6 +113,18 @@ export function drawImpact(ctx, effect, progress) {
 export function drawAbilityEffect(ctx, effect, progress) {
   const key = effect.abilityKey;
   ctx.save();
+  if (key === 'slayther_Q' || key === 'slayther_E' || (key === 'slayther_R' && effect.landing)) {
+    ctx.save();
+    keepArtworkUpright(ctx, effect.x, effect.y);
+    ctx.globalAlpha *= 0.75;
+    drawVfxTexture(ctx, 1, progress, effect.x, effect.y + 12, effect.radius * 2.1, effect.radius * 1.15);
+    ctx.restore();
+  } else if (key === 'reeva_R') {
+    ctx.save();
+    keepArtworkUpright(ctx, effect.x, effect.y);
+    drawVfxTexture(ctx, 2, progress, effect.x, effect.y, effect.radius * 2, effect.radius * 1.25);
+    ctx.restore();
+  }
   ctx.translate(effect.x, effect.y);
   if (key === 'slayther_Q') {
     ctx.rotate(progress * TAU * 1.5);
@@ -117,7 +132,7 @@ export function drawAbilityEffect(ctx, effect, progress) {
     ctx.shadowColor = '#de7d43';
     ctx.shadowBlur = 14;
     for (let i = 0; i < 3; i++) {
-      ctx.lineWidth = 12 - i * 3;
+      ctx.lineWidth = 6 - i * 2;
       ctx.beginPath();
       ctx.arc(0, 0, effect.radius * (0.78 + i * 0.09), i * 0.25, Math.PI * 1.35 + i * 0.25);
       ctx.stroke();
@@ -146,7 +161,7 @@ export function drawAbilityEffect(ctx, effect, progress) {
     for (let i = 0; i < 24; i++) {
       const angle = i * TAU / 24;
       const distance = effect.radius * progress;
-      const size = (1 - progress) * 16 + 2;
+      const size = (1 - progress) * 4 + 1;
       ctx.fillStyle = i % 2 ? '#b4c765' : '#dfb45a';
       ctx.beginPath();
       ctx.arc(Math.cos(angle) * distance, Math.sin(angle) * distance, size, 0, TAU);
@@ -180,28 +195,8 @@ export function drawChampionBuffs(ctx, world, champion) {
     ctx.save();
     ctx.translate(champion.x, champion.y);
     if (effect.type === 'stasis') {
-      const gradient = ctx.createLinearGradient(-35, -100, 35, 0);
-      gradient.addColorStop(0, 'rgba(220,252,255,0.55)');
-      gradient.addColorStop(0.5, 'rgba(80,173,240,0.12)');
-      gradient.addColorStop(1, 'rgba(116,227,255,0.5)');
-      ctx.fillStyle = gradient;
-      ctx.strokeStyle = '#b3f3ff';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, -117);
-      ctx.lineTo(36, -81);
-      ctx.lineTo(31, -7);
-      ctx.lineTo(0, 7);
-      ctx.lineTo(-31, -7);
-      ctx.lineTo(-36, -81);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, -117);
-      ctx.lineTo(-8, -43);
-      ctx.lineTo(0, 7);
-      ctx.stroke();
+      const progress = Math.min(0.4, (2 - effect.remaining) * 2);
+      drawVfxTexture(ctx, 3, Math.max(0, progress), 0, 9, 112, 143);
     } else if (effect.type === 'slaytherW' || effect.type === 'reevaE') {
       const chemical = effect.type === 'reevaE';
       ctx.strokeStyle = chemical ? '#e7c573' : '#ffb47e';
@@ -239,29 +234,11 @@ function drawFrostWave(ctx, projectile) {
   ctx.moveTo(projectile.startX, projectile.startY);
   ctx.lineTo(projectile.x, projectile.y);
   ctx.stroke();
-  for (let i = -2; i <= 2; i++) {
-    const x = projectile.x - projectile.vy * i * 18;
-    const y = projectile.y + projectile.vx * i * 18;
-    ctx.save();
-    keepArtworkUpright(ctx, x, y);
-    ctx.translate(x, y);
-    const height = 28 + (2 - Math.abs(i)) * 10;
-    const ice = ctx.createLinearGradient(-8, 0, 7, -height);
-    ice.addColorStop(0, '#3f9dcb');
-    ice.addColorStop(0.55, '#9ee8ff');
-    ice.addColorStop(1, '#f3ffff');
-    ctx.fillStyle = ice;
-    ctx.strokeStyle = '#c7f9ff';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(-9, 0);
-    ctx.lineTo(2, -height);
-    ctx.lineTo(10, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-  }
+  ctx.save();
+  keepArtworkUpright(ctx, projectile.x, projectile.y);
+  drawVfxTexture(ctx, 0, 0.22, projectile.x, projectile.y + 5, 108, 92);
+  ctx.restore();
+
   ctx.restore();
 }
 

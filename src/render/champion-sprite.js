@@ -1,5 +1,6 @@
 import { ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
 import { CHAMPION_DRAW_HEIGHT } from '../../assets/sprites/unit-sizes.js';
+import { resolveSpriteFacing } from './sprite-direction.js';
 import { hasStatus } from '../engine/status-effects.js';
 
 const SHEETS = { annalita: ANNALITA_SHEET, slayther: SLAYTHER_SHEET, reeva: REEVA_SHEET };
@@ -20,7 +21,8 @@ export class ChampionSprite {
     const distance = previous ? Math.hypot(unit.x - previous.x, unit.y - previous.y) : 0;
     const moving = distance > 0.05 && !unit.activeLeap;
     const stride = (previous?.stride ?? 0) + distance / 90 * COLUMNS;
-    this.states.set(unit, { x: unit.x, y: unit.y, stride });
+    const direction = resolveSpriteFacing(unit.facing, previous?.direction ?? (unit.team === 'blue' ? 1 : -1));
+    this.states.set(unit, { x: unit.x, y: unit.y, stride, direction });
     const event = unit.visualEvent;
     const age = event ? world.elapsedTime - event.time : Infinity;
     const active = event && age < event.duration;
@@ -63,7 +65,7 @@ export class ChampionSprite {
     this.blendFrames(image, row, frame, next, mix);
     ctx.save();
     ctx.translate(unit.x, unit.y - lift);
-    ctx.scale(Math.cos(unit.facing) < 0 ? -1 : 1, 1);
+    ctx.scale(direction, 1);
     if (!unit.alive) ctx.globalAlpha = Math.max(0, 1 - Math.max(0, age - 1.4));
     ctx.drawImage(this.blendCanvas, -CHAMPION_DRAW_HEIGHT / 2, -CHAMPION_DRAW_HEIGHT * 0.9,
       CHAMPION_DRAW_HEIGHT, CHAMPION_DRAW_HEIGHT);

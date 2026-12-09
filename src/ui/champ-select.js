@@ -96,7 +96,6 @@ export class ChampSelectUI {
                   <span>AS <b>${playerDef.stats.attackSpeed.toFixed(2)}</b></span>
                   <span>MS <b>${playerDef.stats.moveSpeed}</b></span>
                   <span>Range <b>${playerDef.stats.attackRange}</b></span>
-                  <span>Attack windup <b>${playerDef.stats.attackWindup}s</b></span>
                 </div>
               </div>
             </div>
