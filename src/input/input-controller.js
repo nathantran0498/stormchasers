@@ -6,6 +6,7 @@
  * - S: stop, Y: camera lock toggle, Space: hold to snap camera
  */
 
+import { CHAMPION_DRAW_HEIGHT } from '../../assets/sprites/unit-sizes.js';
 import { TARGET_TYPES } from '../data/constants.js';
 import { dist } from '../engine/math.js';
 import { isUntargetable } from '../engine/status-effects.js';
@@ -92,7 +93,7 @@ export class InputController {
       if (e.button === 1) {
         e.preventDefault();
         if (!this.camera.locked) {
-          this.drag = { x: e.clientX, y: e.clientY };
+          this.drag = { x: e.clientX, y: e.clientY, button: 1, active: true };
           this.canvas.classList.add('cursor-pan');
         }
         return;
@@ -112,17 +113,12 @@ export class InputController {
       }
 
       if (e.button === 0) {
-        // Left-click: execute pending cast OR select & attack target
-        if (this.uiState.pendingCastSlot) {
-          const slot = this.uiState.pendingCastSlot;
-          this.uiState.pendingCastSlot = null;
-          this.executeCastAtWorldPoint(world, slot, wp);
-          return;
+        if (!this.camera.locked) {
+          e.preventDefault();
+          this.drag = { x: e.clientX, y: e.clientY, button: 0, active: false };
+        } else {
+          this.handleLeftClick(world, wp);
         }
-
-        const unit = this.pickUnitAt(world, wp.x, wp.y);
-        world.issuePlayerSelectAndAttack(unit);
-        this.onHudDirty();
       }
     });
 
@@ -151,14 +147,26 @@ export class InputController {
         this.resetPointer();
         return;
       }
-      this.camera.x -= e.clientX - this.drag.x;
-      this.camera.y -= (e.clientY - this.drag.y) / GROUND_Y_SCALE;
-      this.drag = { x: e.clientX, y: e.clientY };
+      const dx = e.clientX - this.drag.x;
+      const dy = e.clientY - this.drag.y;
+      if (!this.drag.active && Math.hypot(dx, dy) < 5) return;
+      this.drag.active = true;
+      this.canvas.classList.add('cursor-pan');
+      this.camera.x -= dx;
+      this.camera.y -= dy / GROUND_Y_SCALE;
+      this.drag.x = e.clientX;
+      this.drag.y = e.clientY;
       this.camera.clampPosition();
     });
     window.addEventListener('mouseup', (e) => {
-      if (e.button !== 1) return;
+      if (!this.drag || e.button !== this.drag.button) return;
+      const click = this.drag.button === 0 && !this.drag.active;
       this.drag = null;
+      const world = this.getWorld();
+      if (click && world && !this.camera.locked) {
+        const rect = this.canvas.getBoundingClientRect();
+        this.handleLeftClick(world, this.camera.screenToWorld(e.clientX - rect.left, e.clientY - rect.top));
+      }
       this.canvas.classList.remove('cursor-pan');
     });
     window.addEventListener('blur', () => {
@@ -169,6 +177,17 @@ export class InputController {
 
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
     window.addEventListener('keyup', (e) => this.onKeyUp(e));
+  }
+
+  handleLeftClick(world, point) {
+    if (this.uiState.pendingCastSlot) {
+      const slot = this.uiState.pendingCastSlot;
+      this.uiState.pendingCastSlot = null;
+      this.executeCastAtWorldPoint(world, slot, point);
+      return;
+    }
+    world.issuePlayerSelectAndAttack(this.pickUnitAt(world, point.x, point.y));
+    this.onHudDirty();
   }
 
   resetPointer() {
@@ -316,7 +335,7 @@ export class InputController {
       if (championsOnly && u.kind !== 'champion') return false;
       const pickPad = u.kind === 'structure' ? 12 : 16;
       const spriteHeight = (u.kind === 'structure' ? (u.structureKind === 'nexus' ? 160 : 188)
-        : u.kind === 'minion' ? 55 : u.kind === 'champion' ? (u.championId === 'slayther' ? 110 : 100) : 0) / GROUND_Y_SCALE;
+        : u.kind === 'minion' ? 55 : u.kind === 'champion' ? (CHAMPION_DRAW_HEIGHT * 0.9) : 0) / GROUND_Y_SCALE;
       if (spriteHeight > 0) {
         const halfWidth = u.kind === 'structure' ? u.radius + 12 : u.radius + 4;
         const centerY = u.y - spriteHeight / 2;

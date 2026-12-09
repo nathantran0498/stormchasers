@@ -12,12 +12,13 @@ function loadImage(path) {
 export const TERRAIN = loadImage('../art/lane.png');
 export const ANNALITA_PORTRAIT = loadImage('../art/annalita-portrait.png');
 export const ANNALITA_SHEET = loadImage('../art/annalita-atlas.png');
-export const CHAMPION_SHEET = loadImage('../art/slayther-reeva-atlas.png');
+export const SLAYTHER_SHEET = loadImage('../art/slayther-actions.png');
+export const REEVA_SHEET = loadImage('../art/reeva-actions.png');
 export const PORTRAIT_SHEET = loadImage('../art/champion-portraits.png');
 export const UNIT_SHEET = loadImage('../art/units-atlas.png');
 
 export const visualAssetsReady = Promise.all([
-  TERRAIN.ready, ANNALITA_PORTRAIT.ready, ANNALITA_SHEET.ready, UNIT_SHEET.ready, CHAMPION_SHEET.ready, PORTRAIT_SHEET.ready,
+  TERRAIN.ready, ANNALITA_PORTRAIT.ready, ANNALITA_SHEET.ready, UNIT_SHEET.ready, SLAYTHER_SHEET.ready, REEVA_SHEET.ready, PORTRAIT_SHEET.ready,
 ]);
 
 export function drawSheetCell(ctx, image, column, row, columns, rows, width, height) {

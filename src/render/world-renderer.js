@@ -3,6 +3,7 @@
  * health/mana/status bars, ability indicators, and VFX.
  */
 
+import { CHAMPION_DRAW_HEIGHT, TURRET_DRAW_HEIGHT } from '../../assets/sprites/unit-sizes.js';
 import { TEAMS } from '../data/constants.js';
 import { MAP_CONFIG, WORLD_SIZE } from '../data/map-config.js';
 import { MAP_VISUAL_ASSETS } from '../../assets/sprites/map-props.js';
@@ -11,7 +12,7 @@ import { isImmobilized, isUntargetable } from '../engine/status-effects.js';
 import { isStructureProtected } from '../engine/combat.js';
 import { dist } from '../engine/math.js';
 import { TERRAIN, UNIT_SHEET, drawSheetCell } from '../../assets/sprites/visual-assets.js';
-import { drawCombatProjectile, drawImpact, drawAbilityEffect, drawChampionBuffs } from './combat-effects.js';
+import { drawCombatProjectile, drawImpact, drawAbilityEffect, drawChampionBuffs, drawWindup, drawMeleeSwing, drawMuzzleFlash } from './combat-effects.js';
 import { ChampionSprite } from './champion-sprite.js';
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
 
@@ -257,7 +258,7 @@ export class WorldRenderer {
   drawStructure(ctx, world, structure) {
     const nexus = structure.structureKind === 'nexus';
     const width = nexus ? 185 : 150;
-    const height = nexus ? 185 : 208;
+    const height = nexus ? 185 : TURRET_DRAW_HEIGHT;
     const color = structure.team === TEAMS.BLUE ? '#62d5ff' : '#ff687b';
     ctx.save();
     ctx.translate(structure.x, structure.y);
@@ -336,6 +337,7 @@ export class WorldRenderer {
     ctx.restore();
     this.championSprite.draw(ctx, world, c);
     drawChampionBuffs(ctx, world, c);
+    drawWindup(ctx, world, c);
     if (rooted) {
       ctx.strokeStyle = '#ffd266';
       ctx.lineWidth = 2;
@@ -379,7 +381,16 @@ export class WorldRenderer {
     const stats = computeUnitStats(c);
     const w = 84;
     const x = c.x - w / 2;
-    const y = c.y - (c.championId === 'slayther' ? 120 : 111);
+    const y = c.y - CHAMPION_DRAW_HEIGHT;
+
+    const action = c.pendingAction;
+    if (action && c.visualEvent?.windup) {
+      const progress = Math.min(1, (world.elapsedTime - c.visualEvent.time) / c.visualEvent.windup);
+      ctx.fillStyle = '#152738';
+      ctx.fillRect(x, y - 6, w, 3);
+      ctx.fillStyle = c.championId === 'slayther' ? '#ffbe88' : c.championId === 'reeva' ? '#e8cc78' : '#99ecff';
+      ctx.fillRect(x, y - 6, w * progress, 3);
+    }
 
     // Name & Level
     ctx.fillStyle = '#e8f1fa';
@@ -482,11 +493,9 @@ export class WorldRenderer {
         ctx.arc(v.x, v.y, v.radius * (0.35 + t * 0.65), 0, Math.PI * 2);
         ctx.fill();
       } else if (v.type === 'slash') {
-        ctx.strokeStyle = v.color;
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.arc(v.x, v.y, v.radius, v.angle - 0.8, v.angle + 0.8);
-        ctx.stroke();
+        drawMeleeSwing(ctx, v, t);
+      } else if (v.type === 'muzzle') {
+        drawMuzzleFlash(ctx, v, t);
       } else if (v.type === 'spikeLine') {
         const tipX = v.x1 + (v.x2 - v.x1) * v.tipStartRatio;
         const tipY = v.y1 + (v.y2 - v.y1) * v.tipStartRatio;

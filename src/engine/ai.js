@@ -148,6 +148,7 @@ export function updateBotChampionsAI(world, dt) {
     // Try casting abilities on enemy champion when nearby
     if (enemyChamp && distToEnemyChamp < 760) {
       tryBotAbilities(world, bot, enemyChamp, stats, distToEnemyChamp);
+      if (isActionLocked(bot)) continue;
     }
 
     // Choose attack target (prioritize low-HP minions for last hitting, or enemy champion if close)
@@ -173,8 +174,9 @@ export function updateBotChampionsAI(world, dt) {
 
     if (target) {
       const d = dist(bot, target);
-      if (d <= stats.attackRange + target.radius * 0.45) {
+      if (d <= stats.attackRange) {
         tryBasicAttack(world, bot, target);
+        if (isActionLocked(bot)) continue;
         // Ranged kiting slight step back if melee enemy is too close
         if (
           bot.def.attackType === 'ranged' &&
@@ -217,23 +219,23 @@ function autoSpendSkillPoints(bot) {
 
 function tryBotAbilities(world, bot, enemyChamp, stats, distToEnemy) {
   if (bot.championId === 'annalita') {
-    if (distToEnemy <= 620 && canCastAbility(world, bot, 'R', { targetId: enemyChamp.id }).ok) {
+    if (distToEnemy <= bot.def.abilities.R.range && canCastAbility(world, bot, 'R', { targetId: enemyChamp.id }).ok) {
       const enemyStats = computeUnitStats(enemyChamp);
       if (enemyChamp.hp / enemyStats.maxHp < 0.65) {
         castAbility(world, bot, 'R', { targetId: enemyChamp.id });
         return;
       }
     }
-    if (distToEnemy <= 660 && canCastAbility(world, bot, 'W', { x: enemyChamp.x, y: enemyChamp.y }).ok) {
+    if (distToEnemy <= bot.def.abilities.W.range && canCastAbility(world, bot, 'W', { x: enemyChamp.x, y: enemyChamp.y }).ok) {
       castAbility(world, bot, 'W', { x: enemyChamp.x, y: enemyChamp.y });
       return;
     }
-    if (distToEnemy <= 650 && canCastAbility(world, bot, 'Q', { x: enemyChamp.x, y: enemyChamp.y }).ok) {
+    if (distToEnemy <= bot.def.abilities.Q.range && canCastAbility(world, bot, 'Q', { x: enemyChamp.x, y: enemyChamp.y }).ok) {
       castAbility(world, bot, 'Q', { x: enemyChamp.x, y: enemyChamp.y });
       return;
     }
-    if (distToEnemy <= 760 && canCastAbility(world, bot, 'E', { x: enemyChamp.x, y: enemyChamp.y }).ok) {
-      castAbility(world, bot, 'E', { x: enemyChamp.x, y: enemyChamp.y });
+    if (distToEnemy <= bot.def.abilities.E.range && canCastAbility(world, bot, 'E', { targetId: enemyChamp.id }).ok) {
+      castAbility(world, bot, 'E', { targetId: enemyChamp.id });
     }
     return;
   }
@@ -248,37 +250,37 @@ function tryBotAbilities(world, bot, enemyChamp, stats, distToEnemy) {
         return;
       }
     }
-    if (distToEnemy <= 250 && canCastAbility(world, bot, 'E').ok) {
+    if (distToEnemy <= bot.def.abilities.E.radius && canCastAbility(world, bot, 'E').ok) {
       castAbility(world, bot, 'E');
       return;
     }
-    if (distToEnemy <= 220 && canCastAbility(world, bot, 'Q').ok) {
+    if (distToEnemy <= bot.def.abilities.Q.radius && canCastAbility(world, bot, 'Q').ok) {
       castAbility(world, bot, 'Q');
       return;
     }
-    if (distToEnemy <= 210 && canCastAbility(world, bot, 'W').ok) {
+    if (distToEnemy <= bot.def.abilities.W.attackRange && canCastAbility(world, bot, 'W').ok) {
       castAbility(world, bot, 'W');
     }
     return;
   }
 
   if (bot.championId === 'reeva') {
-    if (distToEnemy <= 330 && canCastAbility(world, bot, 'R').ok) {
+    if (distToEnemy <= bot.def.abilities.R.radius && canCastAbility(world, bot, 'R').ok) {
       const toxin = enemyChamp.effects.find((e) => e.type === 'toxin');
       if ((toxin && toxin.stacks >= 2) || enemyChamp.hp < 320) {
         castAbility(world, bot, 'R');
         return;
       }
     }
-    if (distToEnemy <= 620 && canCastAbility(world, bot, 'Q', { targetId: enemyChamp.id }).ok) {
+    if (distToEnemy <= bot.def.abilities.Q.range && canCastAbility(world, bot, 'Q', { targetId: enemyChamp.id }).ok) {
       castAbility(world, bot, 'Q', { targetId: enemyChamp.id });
       return;
     }
-    if (distToEnemy <= 640 && canCastAbility(world, bot, 'W', { x: enemyChamp.x, y: enemyChamp.y }).ok) {
+    if (distToEnemy <= bot.def.abilities.W.range && canCastAbility(world, bot, 'W', { x: enemyChamp.x, y: enemyChamp.y }).ok) {
       castAbility(world, bot, 'W', { x: enemyChamp.x, y: enemyChamp.y });
       return;
     }
-    if (distToEnemy <= 540 && canCastAbility(world, bot, 'E').ok) {
+    if (distToEnemy <= stats.attackRange && canCastAbility(world, bot, 'E').ok) {
       castAbility(world, bot, 'E');
     }
   }

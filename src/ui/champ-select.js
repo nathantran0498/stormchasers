@@ -44,7 +44,7 @@ export class ChampSelectUI {
             <span><strong>Left-Click</strong> Target &amp; Attack</span>
             <span><strong>Q / W / E / R</strong> Cast</span>
             <span><strong>+ / Ctrl+Key</strong> Rank Up</span>
-            <span><strong>Y</strong> Unlock camera · Edges / Middle-drag to pan</span>
+            <span><strong>Y</strong> Unlock camera · Edges / Left- or middle-drag to pan</span>
           </div>
         </header>
 
@@ -95,6 +95,8 @@ export class ChampSelectUI {
                   <span>MR <b>${playerDef.stats.magicResist}</b></span>
                   <span>AS <b>${playerDef.stats.attackSpeed.toFixed(2)}</b></span>
                   <span>MS <b>${playerDef.stats.moveSpeed}</b></span>
+                  <span>Range <b>${playerDef.stats.attackRange}</b></span>
+                  <span>Attack windup <b>${playerDef.stats.attackWindup}s</b></span>
                 </div>
               </div>
             </div>

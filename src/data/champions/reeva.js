@@ -38,8 +38,9 @@ export const REEVA = {
     mrPerLevel: 1.3,
     attackSpeed: 0.72,
     asGrowthPctPerLevel: 4.2,
-    attackRange: 550,
-    moveSpeed: 336,
+    attackRange: 350,
+    moveSpeed: 290,
+    attackWindup: 0.3,
     projectileSpeed: 1180,
   },
 
@@ -62,11 +63,12 @@ export const REEVA = {
 
     Q: {
       slot: 'Q',
+      castTime: 0.35,
       id: 'poisonous_round',
       name: 'Poisonous Round',
       targetType: TARGET_TYPES.UNIT_ENEMY,
       maxRank: 5,
-      range: 640,
+      range: 350,
       projectileSpeed: 1380,
       cooldown: [9, 8.5, 8.0, 7.5, 7.0],
       cost: [55, 60, 65, 70, 75],
@@ -80,12 +82,13 @@ export const REEVA = {
 
     W: {
       slot: 'W',
+      castTime: 0.35,
       id: 'chemical_strand',
       name: 'Chemical Strand',
       targetType: TARGET_TYPES.POINT,
       maxRank: 5,
-      range: 680,
-      radius: 195,
+      range: 375,
+      radius: 190,
       duration: 4.0,
       cooldown: [16, 15, 14, 13, 12],
       cost: [90, 90, 90, 90, 90],
@@ -98,6 +101,7 @@ export const REEVA = {
 
     E: {
       slot: 'E',
+      castTime: 0.2,
       id: 'penetrating_shots',
       name: 'Penetrating Shots',
       targetType: TARGET_TYPES.SELF,
@@ -110,7 +114,7 @@ export const REEVA = {
       tierLevels: [6, 11, 16],
       per100AdBonus: 0.01,
       secondaryDamageMultiplier: 0.6,
-      pierceLength: 360,
+      pierceLength: 150,
       pierceWidth: 70,
       description:
         'For 6s, basic attacks pierce through the target, dealing [110% + 2.5% per Lv 6/11/16 + 1% per 100 AD] AD Physical Damage to the main target and 60% to enemies behind, applying Toxin to all.',
@@ -118,11 +122,12 @@ export const REEVA = {
 
     R: {
       slot: 'R',
+      castTime: 0.5,
       id: 'obnoxious_cloud',
       name: 'Obnoxious Cloud',
       targetType: TARGET_TYPES.SELF,
       maxRank: 3,
-      radius: 360,
+      radius: 400,
       cooldown: [105, 75, 45],
       cost: [130, 130, 130],
       damageType: DAMAGE_TYPES.PHYSICAL,

@@ -18,7 +18,7 @@ import {
   computeUnitStats,
   getReevaPenetratingAdMultiplier,
 } from './stats.js';
-import { applyToxinStacks, isActionLocked, isUntargetable } from './status-effects.js';
+import { applyToxinStacks, cancelPendingAction, isActionLocked, isUntargetable } from './status-effects.js';
 
 export function isStructureProtected(world, structure) {
   if (!structure.requiresId) return false;
@@ -184,6 +184,7 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
 
 export function handleUnitDeath(world, victim, killer) {
   if (!victim.alive) return;
+  cancelPendingAction(victim);
   victim.alive = false;
   victim.visualEvent = { type: 'death', time: world.elapsedTime, duration: 2.4 };
   victim.hp = 0;
@@ -269,23 +270,46 @@ export function handleUnitDeath(world, victim, killer) {
  * Initiates a basic attack if cooldown is ready and target is in range.
  */
 export function tryBasicAttack(world, attacker, target) {
-  if (!attacker.alive || !canTargetUnit(world, attacker, target)) return false;
+  if (world.phase !== 'playing' || !attacker.alive || !canTargetUnit(world, attacker, target)) return false;
   if (attacker.kind === 'champion' && isActionLocked(attacker)) return false;
   if (attacker.attackCooldown > 0) return false;
 
   const stats = computeUnitStats(attacker);
-  const edgeRange = stats.attackRange + target.radius * 0.45;
+  const edgeRange = stats.attackRange + (attacker.kind === 'champion' ? 0 : target.radius * 0.45);
   if (dist(attacker, target) > edgeRange) return false;
 
   attacker.facing = angleBetween(attacker, target);
   attacker.attackCooldown = 1 / Math.max(0.2, stats.attackSpeed);
-  const castActive = attacker.visualEvent?.type === 'cast' && world.elapsedTime - attacker.visualEvent.time < attacker.visualEvent.duration;
-  if (!castActive) {
-    attacker.visualEvent = { type: 'attack', time: world.elapsedTime, duration: 0.4 };
+  const windup = attacker.kind === 'champion' ? attacker.def.stats.attackWindup ?? 0 : 0;
+  if (windup > 0) {
+    attacker.moveTarget = null;
+    attacker.pendingAction = {
+      kind: 'attack', targetId: target.id, releaseAt: world.elapsedTime + windup,
+    };
+    attacker.visualEvent = {
+      type: 'attack', phase: 'windup', time: world.elapsedTime,
+      windup, duration: windup + 0.25,
+    };
+  } else {
+    executeBasicAttackImpactOrLaunch(world, attacker, target, stats);
   }
-
-  executeBasicAttackImpactOrLaunch(world, attacker, target, stats);
   return true;
+}
+
+export function updateBasicAttackWindups(world) {
+  for (const attacker of world.champions) {
+    const action = attacker.pendingAction;
+    if (action?.kind !== 'attack' || world.elapsedTime + 1e-9 < action.releaseAt) continue;
+    cancelPendingAction(attacker);
+    if (!attacker.alive || isActionLocked(attacker)) continue;
+    const target = world.findUnitById(action.targetId);
+    if (!canTargetUnit(world, attacker, target)) continue;
+    const stats = computeUnitStats(attacker);
+    if (dist(attacker, target) > stats.attackRange + (attacker.kind === 'champion' ? 0 : target.radius * 0.45)) continue;
+    attacker.facing = angleBetween(attacker, target);
+    attacker.visualEvent = { type: 'attack', phase: 'release', time: world.elapsedTime, duration: 0.25 };
+    executeBasicAttackImpactOrLaunch(world, attacker, target, stats);
+  }
 }
 
 function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
@@ -302,10 +326,17 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
       : attacker.projectileSpeed || 0;
 
   if (projSpeed > 0) {
-    // Ranged projectile basic attack
+    // The flash begins at release, after the attack windup.
+    if (attacker.kind === 'champion') {
+      world.pushVfx({
+        type: 'muzzle', x: attacker.x, y: attacker.y, angle: attacker.facing,
+        color: attacker.championId === 'annalita' ? '#b9f4ff' : '#ffe4a1', duration: 0.16,
+      });
+    }
     world.projectiles.push(
       createProjectile({
         kind: 'basic',
+        spawnedAt: world.elapsedTime,
         team: attacker.team,
         ownerId: attacker.id,
         targetId: target.id,
@@ -411,6 +442,7 @@ export function updateProjectiles(world, dt, onSkillshotHitFn) {
   const next = [];
   for (const p of world.projectiles) {
     if (!p.alive) continue;
+    const projectileDt = Math.min(dt, Math.max(0, world.elapsedTime - (p.spawnedAt ?? -Infinity)));
 
     if (p.kind === 'basic' || p.kind === 'targetedAbility') {
       const target = world.findUnitById(p.targetId);
@@ -427,7 +459,7 @@ export function updateProjectiles(world, dt, onSkillshotHitFn) {
       const dx = target.x - p.x;
       const dy = target.y - p.y;
       const d = Math.hypot(dx, dy);
-      const step = p.speed * dt;
+      const step = p.speed * projectileDt;
 
       if (d <= step + target.radius * 0.4) {
         if (p.kind === 'basic') {
@@ -445,8 +477,9 @@ export function updateProjectiles(world, dt, onSkillshotHitFn) {
       continue;
     }
 
-    if (p.kind === 'skillshot') {
-      const step = p.speed * dt;
+    if (p.kind === 'skillshot' || p.kind === 'frostWave') {
+      const step = Math.min(p.speed * projectileDt, p.maxRange - p.traveled);
+      const previous = { x: p.x, y: p.y };
       p.x += p.vx * step;
       p.y += p.vy * step;
       p.traveled += step;
@@ -455,7 +488,18 @@ export function updateProjectiles(world, dt, onSkillshotHitFn) {
       for (const enemy of world.getEnemiesOf(p.team)) {
         if (p.hitIds.has(enemy.id)) continue;
         if (!canTargetUnit(world, { team: p.team }, enemy)) continue;
-        if (dist(p, enemy) <= p.radius + enemy.radius) {
+        const collision = projectPointOntoSegment(enemy.x, enemy.y, previous.x, previous.y, p.x, p.y);
+        let collided = collision.dist <= p.radius + enemy.radius;
+        if (p.kind === 'frostWave') {
+          const dx = enemy.x - p.startX;
+          const dy = enemy.y - p.startY;
+          const along = dx * p.vx + dy * p.vy;
+          const across = Math.abs(dx * p.vy - dy * p.vx);
+          collided = along + enemy.radius >= p.traveled - step
+            && along - enemy.radius <= p.traveled
+            && across <= p.radius + enemy.radius;
+        }
+        if (collided) {
           p.hitIds.add(enemy.id);
           onSkillshotHitFn(world, p, enemy, owner);
           if (!p.pierce) {

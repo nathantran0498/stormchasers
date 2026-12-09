@@ -1,106 +1,90 @@
-import { ANNALITA_SHEET, CHAMPION_SHEET, drawSheetCell } from '../../assets/sprites/visual-assets.js';
+import { ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
+import { CHAMPION_DRAW_HEIGHT } from '../../assets/sprites/unit-sizes.js';
 import { hasStatus } from '../engine/status-effects.js';
 
-// Frames are indices in a 4×4 atlas. Each champion has its own action sequence.
-const PROFILES = {
-  annalita: {
-    sheet: ANNALITA_SHEET, size: 112,
-    idle: [0, 1, 2, 3], run: [4, 5, 6, 7], attack: [8, 10, 11, 0],
-    hit: [12, 0], stun: 13, death: [12, 14, 15, 15],
-    casts: { Q: [8, 9, 10, 11], W: [8, 9, 9, 11], E: [8, 10, 10, 11], R: [9, 9, 10, 11] },
-  },
-  slayther: {
-    sheet: CHAMPION_SHEET, size: 120,
-    idle: [0], run: [1, 2], attack: [0, 3, 0],
-    hit: [6, 0], stun: 6, death: [6, 7, 7],
-    casts: { Q: [0, 4, 4, 0], W: [0, 3, 0], E: [0, 5, 0], R: [0, 4, 3] },
-  },
-  reeva: {
-    sheet: CHAMPION_SHEET, size: 112,
-    idle: [8], run: [9, 10], attack: [8, 11, 8],
-    hit: [14, 8], stun: 14, death: [14, 15, 15],
-    casts: { Q: [8, 11, 8], W: [8, 12, 8], E: [8, 13, 8], R: [8, 12, 13, 8] },
-  },
-};
+const SHEETS = { annalita: ANNALITA_SHEET, slayther: SLAYTHER_SHEET, reeva: REEVA_SHEET };
+const CAST_ROWS = { Q: 3, W: 4, E: 5, R: 6 };
+const COLUMNS = 6;
+const ROWS = 8;
 
 export class ChampionSprite {
   constructor() {
-    this.positions = new WeakMap();
+    this.states = new WeakMap();
+    this.blendCanvas = document.createElement('canvas');
+    this.blendCanvas.width = this.blendCanvas.height = 192;
+    this.blendContext = this.blendCanvas.getContext('2d');
   }
 
   draw(ctx, world, unit) {
-    const annalita = unit.championId === 'annalita';
-    const profile = PROFILES[unit.championId];
-    const image = profile.sheet.image;
-    const size = profile.size;
-    const previous = this.positions.get(unit);
-    const moving = previous && Math.hypot(unit.x - previous.x, unit.y - previous.y) > 0.05;
-    this.positions.set(unit, { x: unit.x, y: unit.y });
+    const previous = this.states.get(unit);
+    const distance = previous ? Math.hypot(unit.x - previous.x, unit.y - previous.y) : 0;
+    const moving = distance > 0.05 && !unit.activeLeap;
+    const stride = (previous?.stride ?? 0) + distance / 90 * COLUMNS;
+    this.states.set(unit, { x: unit.x, y: unit.y, stride });
     const event = unit.visualEvent;
     const age = event ? world.elapsedTime - event.time : Infinity;
     const active = event && age < event.duration;
-    const disabled = hasStatus(unit, 'stun') || hasStatus(unit, 'stasis');
-    let poses = moving ? profile.run : profile.idle;
-    let phase = world.elapsedTime * (moving ? 8 : 2);
-    let lift = moving ? Math.abs(Math.sin(phase * Math.PI / 2)) * 2 : Math.sin(phase) * 0.6;
+    let row = moving ? 1 : 0;
+    let phase = moving ? stride % COLUMNS : world.elapsedTime * 2 % COLUMNS;
+    let looping = true;
+    let lift = moving ? Math.abs(Math.sin(phase * Math.PI / 3)) * 1.5 : 0;
 
     if (!unit.alive) {
-      poses = profile.death;
-      phase = Math.min(poses.length - 1, age * 3);
-      lift = 0;
-    } else if (disabled) {
-      poses = [profile.stun];
-      phase = 0;
-      lift = 0;
+      row = 7;
+      phase = Math.min(5, 2 + age * 4);
+      looping = false;
+    } else if (hasStatus(unit, 'stun') || hasStatus(unit, 'stasis')) {
+      row = 7;
+      phase = 1;
+      looping = false;
     } else if (active) {
-      poses = event.type === 'cast' ? profile.casts[event.slot] : profile.attack;
-      if (event.type === 'hit') poses = profile.hit;
-      phase = Math.min(poses.length - 1, age / event.duration * poses.length);
+      looping = false;
+      row = event.type === 'cast' ? CAST_ROWS[event.slot] : 2;
+      if (event.type === 'hit') {
+        row = 7;
+        phase = 0;
+      } else if (event.phase === 'windup') {
+        phase = Math.min(2, age / Math.max(0.001, event.windup) * 3);
+      } else {
+        phase = Math.min(5, 3 + age / event.duration * 3);
+      }
+    }
+    if (unit.activeLeap) {
+      row = 6;
+      phase = 3 + Math.min(2, unit.activeLeap.elapsed / unit.activeLeap.duration * 2);
+      looping = false;
+      lift += Math.sin(Math.PI * unit.activeLeap.elapsed / unit.activeLeap.duration) * 70;
     }
 
-    if (unit.activeLeap) lift += Math.sin(Math.PI * unit.activeLeap.elapsed / unit.activeLeap.duration) * 70;
+    const frame = Math.floor(phase);
+    const next = looping ? (frame + 1) % COLUMNS : Math.min(frame + 1, 5);
+    const mix = phase - frame;
+    const image = SHEETS[unit.championId].image;
+    this.blendFrames(image, row, frame, next, mix);
     ctx.save();
     ctx.translate(unit.x, unit.y - lift);
     ctx.scale(Math.cos(unit.facing) < 0 ? -1 : 1, 1);
     if (!unit.alive) ctx.globalAlpha = Math.max(0, 1 - Math.max(0, age - 1.4));
-    const index = Math.floor(phase) % poses.length;
-    const mix = (phase % 1);
-    const frame = poses[index];
-    const next = poses[(index + 1) % poses.length];
-    drawSheetCell(ctx, image, frame % 4, Math.floor(frame / 4), 4, 4, size, size);
-    if (next !== frame) {
-      ctx.globalAlpha *= mix * mix * (3 - 2 * mix);
-      drawSheetCell(ctx, image, next % 4, Math.floor(next / 4), 4, 4, size, size);
-    }
+    ctx.drawImage(this.blendCanvas, -CHAMPION_DRAW_HEIGHT / 2, -CHAMPION_DRAW_HEIGHT * 0.9,
+      CHAMPION_DRAW_HEIGHT, CHAMPION_DRAW_HEIGHT);
     ctx.restore();
-    if (annalita && unit.alive && active && event.type === 'cast') this.drawCast(ctx, unit, age, event);
     if (hasStatus(unit, 'stun')) this.drawStun(ctx, unit, world.elapsedTime);
   }
 
-  drawCast(ctx, unit, age, event) {
-    const progress = age / event.duration;
-    const radius = { Q: 22, W: 42, E: 30, R: 64 }[event.slot];
-    ctx.save();
-    ctx.translate(unit.x, unit.y - 30);
-    ctx.globalAlpha = Math.sin(progress * Math.PI) * 0.8;
-    ctx.strokeStyle = '#bcefff';
-    ctx.lineWidth = event.slot === 'R' ? 3 : 1.5;
-    ctx.shadowColor = '#3ebeff';
-    ctx.shadowBlur = 12;
-    for (let i = 0; i < 8; i++) {
-      const angle = i * Math.PI / 4 + progress * 2;
-      const distance = radius * (0.4 + progress);
-      const x = Math.cos(angle) * distance;
-      const y = Math.sin(angle) * distance * 0.5;
-      ctx.beginPath();
-      ctx.moveTo(x, y - 7);
-      ctx.lineTo(x + 3, y);
-      ctx.lineTo(x, y + 4);
-      ctx.lineTo(x - 3, y);
-      ctx.closePath();
-      ctx.stroke();
-    }
-    ctx.restore();
+  blendFrames(image, row, frame, next, mix) {
+    const ctx = this.blendContext;
+    const width = image.naturalWidth / COLUMNS;
+    const height = image.naturalHeight / ROWS;
+    const eased = mix * mix * (3 - 2 * mix);
+    ctx.clearRect(0, 0, 192, 192);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1 - eased;
+    ctx.drawImage(image, frame * width, row * height, width, height, 0, 0, 192, 192);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = eased;
+    ctx.drawImage(image, next * width, row * height, width, height, 0, 0, 192, 192);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   drawStun(ctx, unit, time) {
@@ -111,7 +95,7 @@ export class ChampionSprite {
     for (let i = 0; i < 3; i++) {
       const angle = time * 3 + i * Math.PI * 2 / 3;
       ctx.beginPath();
-      ctx.arc(unit.x + Math.cos(angle) * 19, unit.y - 93 + Math.sin(angle) * 5, 3, 0, Math.PI * 2);
+      ctx.arc(unit.x + Math.cos(angle) * 19, unit.y - CHAMPION_DRAW_HEIGHT * 0.9 + Math.sin(angle) * 5, 3, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();

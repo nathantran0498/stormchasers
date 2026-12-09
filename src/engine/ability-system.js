@@ -17,6 +17,7 @@ import { computeUnitStats } from './stats.js';
 import {
   applyFrostbite,
   applyTimedEffect,
+  cancelPendingAction,
   applyToxinStacks,
   getToxinStacks,
   isActionLocked,
@@ -55,7 +56,7 @@ export function getAbilityMaxCooldown(champion, slot) {
 }
 
 export function canCastAbility(world, champion, slot, payload = {}) {
-  if (!champion || !champion.alive || isActionLocked(champion)) return { ok: false, reason: 'locked' };
+  if (world.phase !== 'playing' || !champion || !champion.alive || (isActionLocked(champion) && champion.pendingAction?.kind !== 'attack')) return { ok: false, reason: 'locked' };
   const rank = champion.ranks[slot];
   if (rank <= 0) return { ok: false, reason: 'unlearned' };
   if (champion.cooldowns[slot] > 0) return { ok: false, reason: 'cooldown' };
@@ -72,7 +73,7 @@ export function canCastAbility(world, champion, slot, payload = {}) {
     if (ab.targetType === TARGET_TYPES.UNIT_ENEMY_CHAMPION && target.kind !== 'champion') {
       return { ok: false, reason: 'need_champion' };
     }
-    if (dist(champion, target) > ab.range + target.radius * 0.5) {
+    if (dist(champion, target) > ab.range) {
       return { ok: false, reason: 'out_of_range' };
     }
     if (champion.championId === 'slayther' && slot === 'R' && isImmobilized(champion)) {
@@ -89,11 +90,9 @@ export function castAbility(world, champion, slot, payload = {}) {
 
   const rank = champion.ranks[slot];
   const ab = champion.def.abilities[slot];
-  const stats = computeUnitStats(champion);
-
+  cancelPendingAction(champion);
   champion.mana -= getAbilityCost(champion, slot);
   champion.cooldowns[slot] = getAbilityMaxCooldown(champion, slot);
-  champion.visualEvent = { type: 'cast', slot, time: world.elapsedTime, duration: slot === 'R' ? 0.9 : 0.6 };
 
   // Face cast point or target when directional/targeted
   if (payload.targetId) {
@@ -105,6 +104,38 @@ export function castAbility(world, champion, slot, payload = {}) {
     }
   }
 
+  const windup = ab.castTime ?? 0.25;
+  const castPayload = { ...payload };
+  if (ab.targetType === TARGET_TYPES.POINT) Object.assign(castPayload, clampTargetPoint(champion, payload, ab.range));
+  champion.moveTarget = null;
+  champion.pendingAction = {
+    kind: 'ability', slot, rank, payload: castPayload, releaseAt: world.elapsedTime + windup,
+  };
+  champion.visualEvent = { type: 'cast', slot, phase: 'windup', time: world.elapsedTime, windup, duration: windup + 0.3 };
+  return { ok: true };
+}
+
+export function updateAbilityCasts(world) {
+  for (const champion of world.champions) {
+    if (world.phase !== 'playing') return;
+    const action = champion.pendingAction;
+    if (action?.kind !== 'ability' || world.elapsedTime + 1e-9 < action.releaseAt) continue;
+    cancelPendingAction(champion);
+    if (!champion.alive || isActionLocked(champion)) continue;
+    const ab = champion.def.abilities[action.slot];
+    if (action.payload.targetId) {
+      const target = world.findUnitById(action.payload.targetId);
+      if (!canTargetUnit(world, champion, target) || dist(champion, target) > ab.range) continue;
+    }
+    if (champion.championId === 'slayther' && action.slot === 'R' && isImmobilized(champion)) continue;
+    champion.visualEvent = { type: 'cast', slot: action.slot, phase: 'release', time: world.elapsedTime, duration: 0.3 };
+    releaseAbility(world, champion, action.slot, action.rank, action.payload);
+  }
+}
+
+function releaseAbility(world, champion, slot, rank, payload) {
+  const ab = champion.def.abilities[slot];
+  const stats = computeUnitStats(champion);
   const key = `${champion.championId}_${slot}`;
   switch (key) {
     case 'annalita_Q':
@@ -166,63 +197,20 @@ export function castAbility(world, champion, slot, payload = {}) {
 
 function castAnnalitaQ(world, caster, ab, rank, stats, payload) {
   const dir = getCastDirection(caster, payload);
-  const startX = caster.x + dir.x * 20;
-  const startY = caster.y + dir.y * 20;
-  const endX = caster.x + dir.x * ab.range;
-  const endY = caster.y + dir.y * ab.range;
-  const pParams = caster.def.abilities.P.params;
-  const rawDmg = getAbilityValues(caster, ab.slot, rank, stats).damage;
-
-  world.pushVfx({
-    type: 'spikeLine',
-    x1: startX,
-    y1: startY,
-    x2: endX,
-    y2: endY,
-    width: ab.width,
-    tipStartRatio: ab.tipStartRatio,
-    color: '#6ce3ff',
-    duration: 0.45,
-  });
-
-  for (const enemy of world.getEnemiesOf(caster.team)) {
-    if (!canTargetUnit(world, caster, enemy)) continue;
-    const seg = projectPointOntoSegment(enemy.x, enemy.y, startX, startY, endX, endY);
-    if (seg.dist <= ab.width * 0.5 + enemy.radius) {
-      const empowered = triggerUnstableFrostbite(enemy, pParams);
-      dealDamage(world, caster, enemy, rawDmg, DAMAGE_TYPES.MAGIC);
-      applyTimedEffect(enemy, {
-        type: 'slow',
-        tag: 'annalita_q_slow',
-        pct: ab.slowPct,
-        remaining: ab.slowDuration,
-      });
-
-      if (seg.t >= ab.tipStartRatio) {
-        const rootDur = empowered ? ab.empoweredRootDuration : ab.rootDuration;
-        applyTimedEffect(enemy, {
-          type: 'root',
-          tag: 'annalita_q_root',
-          remaining: rootDur,
-        });
-        world.pushVfx({
-          type: 'floatingText',
-          x: enemy.x,
-          y: enemy.y - enemy.radius - 24,
-          text: empowered ? 'EMPOWERED ROOT!' : 'ROOTED',
-          color: '#b8f5ff',
-          duration: 0.9,
-        });
-      }
-      applyFrostbite(enemy, caster, pParams);
-    }
-  }
+  world.projectiles.push(createProjectile({
+    spawnedAt: world.elapsedTime, kind: 'frostWave', abilityKey: 'annalita_Q', ownerId: caster.id, team: caster.team,
+    x: caster.x, y: caster.y, startX: caster.x, startY: caster.y,
+    vx: dir.x, vy: dir.y, speed: ab.range / ab.travelDuration,
+    maxRange: ab.range, radius: ab.width / 2, pierce: true,
+    damage: getAbilityValues(caster, 'Q', rank, stats).damage,
+  }));
 }
 
 function castAnnalitaW(world, caster, ab, payload) {
   const pos = clampTargetPoint(caster, payload, ab.range);
   world.zones.push(
     createZone({
+      spawnedAt: world.elapsedTime,
       kind: 'pillar_of_ice',
       team: caster.team,
       ownerId: caster.id,
@@ -240,26 +228,14 @@ function castAnnalitaW(world, caster, ab, payload) {
 }
 
 function castAnnalitaE(world, caster, ab, rank, stats, payload) {
-  const dir = getCastDirection(caster, payload);
-  world.projectiles.push(
-    createProjectile({
-      kind: 'skillshot',
-      abilityKey: 'annalita_E',
-      team: caster.team,
-      ownerId: caster.id,
-      x: caster.x + dir.x * 24,
-      y: caster.y + dir.y * 24,
-      vx: dir.x,
-      vy: dir.y,
-      speed: ab.speed,
-      maxRange: ab.range,
-      radius: ab.projectileRadius,
-      pierce: false,
-      color: '#8cecff',
-      normalDamage: getAbilityValues(caster, ab.slot, rank, stats).damage,
-      empoweredDamage: getAbilityValues(caster, ab.slot, rank, stats).empoweredDamage,
-    })
-  );
+  world.projectiles.push(createProjectile({
+    spawnedAt: world.elapsedTime, kind: 'targetedAbility', abilityKey: 'annalita_E', ownerId: caster.id,
+    team: caster.team, targetId: payload.targetId,
+    x: caster.x, y: caster.y, speed: ab.speed, radius: ab.projectileRadius,
+    normalDamage: getAbilityValues(caster, 'E', rank, stats).damage,
+    empoweredDamage: getAbilityValues(caster, 'E', rank, stats).empoweredDamage,
+    color: '#8cecff',
+  }));
 }
 
 function castAnnalitaR(world, caster, ab, rank, stats, payload) {
@@ -388,8 +364,10 @@ function castSlaytherR(world, caster, ab, rank, stats, payload) {
     startY: caster.y,
     targetId: target.id,
     elapsed: 0,
+    startedAt: world.elapsedTime,
     duration: ab.leapDuration,
     threshold,
+    maxRange: ab.range,
   };
 }
 
@@ -402,6 +380,7 @@ function castReevaQ(world, caster, ab, rank, stats, payload) {
 
   world.projectiles.push(
     createProjectile({
+      spawnedAt: world.elapsedTime,
       kind: 'targetedAbility',
       abilityKey: 'reeva_Q',
       team: caster.team,
@@ -422,6 +401,7 @@ function castReevaW(world, caster, ab, payload) {
   const pos = clampTargetPoint(caster, payload, ab.range);
   world.zones.push(
     createZone({
+      spawnedAt: world.elapsedTime,
       kind: 'chemical_strand',
       team: caster.team,
       ownerId: caster.id,
@@ -488,6 +468,21 @@ export function onAbilityProjectileHit(world, proj, target, owner) {
   if (!owner) return;
   world.pushVfx({ type: 'impact', style: owner.championId, x: target.x, y: target.y, radius: 38, duration: 0.35 });
 
+  if (proj.abilityKey === 'annalita_Q') {
+    const ab = owner.def.abilities.Q;
+    const params = owner.def.abilities.P.params;
+    const empowered = triggerUnstableFrostbite(target, params);
+    dealDamage(world, owner, target, proj.damage, DAMAGE_TYPES.MAGIC);
+    applyTimedEffect(target, { type: 'slow', tag: 'annalita_q_slow', pct: ab.slowPct, remaining: ab.slowDuration });
+    const position = projectPointOntoSegment(target.x, target.y, proj.startX, proj.startY,
+      proj.startX + proj.vx * ab.range, proj.startY + proj.vy * ab.range);
+    if (position.t >= ab.tipStartRatio) {
+      applyTimedEffect(target, { type: 'root', tag: 'annalita_q_root', remaining: empowered ? ab.empoweredRootDuration : ab.rootDuration });
+    }
+    applyFrostbite(target, owner, params);
+    return;
+  }
+
   if (proj.abilityKey === 'annalita_E') {
     const pParams = owner.def.abilities.P.params;
     const empowered = triggerUnstableFrostbite(target, pParams);
@@ -524,8 +519,9 @@ export function updateZones(world, dt) {
   const nextZones = [];
 
   for (const z of world.zones) {
-    z.elapsed += dt;
-    z.tickAccum += dt;
+    const zoneDt = Math.min(dt, Math.max(0, world.elapsedTime - (z.spawnedAt ?? -Infinity)));
+    z.elapsed += zoneDt;
+    z.tickAccum += zoneDt;
     const owner = world.findUnitById(z.ownerId);
 
     if (z.kind === 'pillar_of_ice') {
@@ -613,12 +609,12 @@ export function updateChampionLeaps(world, dt) {
 
     const leap = champ.activeLeap;
     const target = world.findUnitById(leap.targetId);
-    leap.elapsed += dt;
+    leap.elapsed += Math.min(dt, Math.max(0, world.elapsedTime - (leap.startedAt ?? -Infinity)));
     const t = clamp(leap.elapsed / leap.duration, 0, 1);
 
     if (target && target.alive) {
       const dir = normalize(target.x - leap.startX, target.y - leap.startY);
-      const stopDist = Math.max(0, dir.len - (champ.radius + target.radius + 8));
+      const stopDist = Math.min(leap.maxRange, Math.max(0, dir.len - (champ.radius + target.radius + 8)));
       const destX = leap.startX + dir.x * stopDist;
       const destY = leap.startY + dir.y * stopDist;
       champ.x = leap.startX + (destX - leap.startX) * t;
@@ -628,7 +624,7 @@ export function updateChampionLeaps(world, dt) {
 
     if (t >= 1) {
       champ.activeLeap = null;
-      if (target && target.alive && canTargetUnit(world, champ, target)) {
+      if (target && target.alive && canTargetUnit(world, champ, target) && dist(champ, target) <= computeUnitStats(champ).attackRange + target.radius) {
         const shouldExecute = target.hp < leap.threshold;
         if (shouldExecute) {
           dealDamage(world, champ, target, target.hp + 999, DAMAGE_TYPES.TRUE, {

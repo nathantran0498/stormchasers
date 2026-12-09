@@ -9,7 +9,7 @@ import { MINION_WAVE_CONFIG } from '../data/minions-data.js';
 import { getChampionDef } from '../data/champions/index.js';
 import { dist } from './math.js';
 import { computeUnitStats } from './stats.js';
-import { isActionLocked, isImmobilized, updateUnitEffects } from './status-effects.js';
+import { cancelPendingAction, isActionLocked, isImmobilized, updateUnitEffects } from './status-effects.js';
 import {
   createChampion,
   createMinion,
@@ -22,9 +22,10 @@ import {
   grantXp,
   healUnit,
   tryBasicAttack,
+  updateBasicAttackWindups,
   updateProjectiles,
 } from './combat.js';
-import { onAbilityProjectileHit, updateChampionLeaps, updateZones } from './ability-system.js';
+import { updateAbilityCasts, onAbilityProjectileHit, updateChampionLeaps, updateZones } from './ability-system.js';
 import {
   moveUnitToward,
   updateBotChampionsAI,
@@ -96,6 +97,7 @@ export class GameWorld {
   pushVfx(effect) {
     this.vfx.push({
       ...effect,
+      startedAt: this.elapsedTime,
       elapsed: 0,
     });
   }
@@ -111,6 +113,7 @@ export class GameWorld {
 
   issuePlayerMove(x, y) {
     if (this.phase !== 'playing' || !this.player.alive) return;
+    if (this.player.pendingAction?.kind === 'attack') cancelPendingAction(this.player);
     if (isActionLocked(this.player)) return;
     this.player.attackTargetId = null;
     this.player.moveTarget = { x, y };
@@ -130,6 +133,9 @@ export class GameWorld {
       return;
     }
     this.selectedTargetId = targetUnit.id;
+    if (this.player.pendingAction?.kind === 'attack' && this.player.pendingAction.targetId !== targetUnit.id) {
+      cancelPendingAction(this.player);
+    }
     if (this.phase !== 'playing' || !this.player.alive) return;
     if (isActionLocked(this.player)) return;
 
@@ -141,6 +147,7 @@ export class GameWorld {
 
   stopPlayerActions() {
     if (!this.player) return;
+    cancelPendingAction(this.player);
     this.player.moveTarget = null;
     this.player.attackTargetId = null;
   }
@@ -154,21 +161,24 @@ export class GameWorld {
     const clampedDt = Math.min(dt, 0.05);
     this.elapsedTime += clampedDt;
 
+    // Expire control effects before resolving queued actions. Newly released
+    // projectiles and zones are processed later in this tick.
+    for (const unit of this.getAllUnits()) {
+      if (!unit.alive) continue;
+      unit.attackCooldown = Math.max(0, unit.attackCooldown - clampedDt);
+      updateUnitEffects(this, unit, clampedDt, dealDamage);
+    }
+    updateBasicAttackWindups(this);
+    updateAbilityCasts(this);
+    if (this.phase !== 'playing') {
+      this.updateVfx(clampedDt);
+      return;
+    }
     this.updateWaveSpawner(clampedDt);
     this.updateChampions(clampedDt);
     updateChampionLeaps(this, clampedDt);
     updateZones(this, clampedDt);
     updateProjectiles(this, clampedDt, onAbilityProjectileHit);
-
-    // Update effects on all living units
-    for (const unit of this.getAllUnits()) {
-      if (unit.alive) {
-        if (unit.attackCooldown > 0) {
-          unit.attackCooldown = Math.max(0, unit.attackCooldown - clampedDt);
-        }
-        updateUnitEffects(this, unit, clampedDt, dealDamage);
-      }
-    }
 
     updateMinionsAI(this, clampedDt);
     updateTurretsAI(this, clampedDt);
@@ -227,6 +237,7 @@ export class GameWorld {
         if (c.respawnTimer <= 0) {
           c.alive = true;
           c.visualEvent = null;
+          c.pendingAction = null;
           c.respawnTimer = 0;
           c.x = c.spawnX;
           c.y = c.spawnY;
@@ -275,7 +286,7 @@ export class GameWorld {
             c.attackTargetId = null;
           } else {
             const d = dist(c, target);
-            if (d <= stats.attackRange + target.radius * 0.45) {
+            if (d <= stats.attackRange) {
               tryBasicAttack(this, c, target);
             } else if (!isImmobilized(c)) {
               moveUnitToward(c, target.x, target.y, stats.moveSpeed, dt);
@@ -294,7 +305,9 @@ export class GameWorld {
   updateVfx(dt) {
     const next = [];
     for (const v of this.vfx) {
-      v.elapsed += dt;
+      const effectDt = this.phase === 'playing'
+        ? Math.min(dt, Math.max(0, this.elapsedTime - (v.startedAt ?? -Infinity))) : dt;
+      v.elapsed += effectDt;
       if (v.elapsed < v.duration) {
         next.push(v);
       }

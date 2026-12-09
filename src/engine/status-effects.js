@@ -19,7 +19,12 @@ export function isImmobilized(unit) {
 }
 
 export function isActionLocked(unit) {
-  return hasStatus(unit, 'stasis') || hasStatus(unit, 'stun') || Boolean(unit.activeLeap);
+  return hasStatus(unit, 'stasis') || hasStatus(unit, 'stun') || Boolean(unit.activeLeap) || Boolean(unit.pendingAction);
+}
+
+export function cancelPendingAction(unit) {
+  unit.pendingAction = null;
+  if (unit.visualEvent?.phase === 'windup') unit.visualEvent = null;
 }
 
 /**
@@ -28,6 +33,8 @@ export function isActionLocked(unit) {
 export function applyTimedEffect(unit, effect) {
   if (!unit.effects || !unit.alive) return;
   if (unit.kind === 'structure') return; // Structures are immune to CC/debuffs
+
+  if (effect.type === 'stun' || effect.type === 'stasis') cancelPendingAction(unit);
 
   const existing = unit.effects.find(
     (e) => e.type === effect.type && e.tag === effect.tag

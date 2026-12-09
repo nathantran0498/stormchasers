@@ -90,7 +90,8 @@ export function computeUnitStats(unit) {
       baseArmor,
       magicResist,
       attackSpeed,
-      attackRange: s.attackRange,
+      attackRange: unit.championId === 'slayther' && unit.effects.some((effect) => effect.type === 'slaytherW')
+        ? unit.def.abilities.W.attackRange : s.attackRange,
       moveSpeed,
       armorPenPct: getSlaytherArmorPen(unit),
       healReduction,

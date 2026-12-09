@@ -55,8 +55,7 @@ export function createChampion(def, team, isPlayer = false) {
     moveTarget: null,
     attackTargetId: null,
     attackCooldown: 0,
-    windupTimer: 0,
-    pendingAttackTargetId: null,
+    pendingAction: null,
     activeLeap: null,
 
     effects: [],

@@ -37,7 +37,7 @@ export class HudUI {
           <span class="divider">|</span>
           <span id="hud-timer">00:00</span>
         </div>
-        <button class="hud-mini-btn" id="btn-cam-lock" title="Toggle Camera Lock (Y). Free camera: screen edges, middle-drag, arrow keys or minimap.">Cam: Locked</button>
+        <button class="hud-mini-btn" id="btn-cam-lock" title="Toggle Camera Lock (Y). Free camera: screen edges, left-/middle-drag, arrow keys or minimap.">Cam: Locked</button>
         <button class="hud-mini-btn" id="btn-quit-match">Champ Select</button>
       </div>
 
@@ -212,6 +212,7 @@ export class HudUI {
     const portraitSource = getChampionAsset(player.championId).portrait;
     if (portraitImage.src !== portraitSource) portraitImage.src = portraitSource;
     portraitImage.alt = player.name;
+    portraitImage.title = `${player.name} · Attack range ${stats.attackRange} · Windup ${player.def.stats.attackWindup}s · Movement speed ${Math.round(stats.moveSpeed)}`;
     this.root.querySelector('#hud-level').textContent = `${player.level}`;
     const xpPct = Number.isFinite(player.xpToNext)
       ? Math.min(100, (player.xp / player.xpToNext) * 100)

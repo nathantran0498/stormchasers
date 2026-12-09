@@ -3,6 +3,10 @@ import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
 const TAU = Math.PI * 2;
 
 export function drawCombatProjectile(ctx, world, projectile) {
+  if (projectile.kind === 'frostWave') {
+    drawFrostWave(ctx, projectile);
+    return;
+  }
   const owner = world.findUnitById(projectile.ownerId);
   const target = world.findUnitById(projectile.targetId);
   const ice = owner?.championId === 'annalita';
@@ -221,4 +225,106 @@ export function drawChampionBuffs(ctx, world, champion) {
     }
     ctx.restore();
   }
+}
+
+function drawFrostWave(ctx, projectile) {
+  ctx.save();
+  const gradient = ctx.createLinearGradient(projectile.startX, projectile.startY, projectile.x + 0.01, projectile.y + 0.01);
+  gradient.addColorStop(0, 'rgba(100,216,255,0)');
+  gradient.addColorStop(1, 'rgba(148,234,255,0.42)');
+  ctx.strokeStyle = gradient;
+  ctx.lineWidth = projectile.radius * 2;
+  ctx.lineCap = 'butt';
+  ctx.beginPath();
+  ctx.moveTo(projectile.startX, projectile.startY);
+  ctx.lineTo(projectile.x, projectile.y);
+  ctx.stroke();
+  for (let i = -2; i <= 2; i++) {
+    const x = projectile.x - projectile.vy * i * 18;
+    const y = projectile.y + projectile.vx * i * 18;
+    ctx.save();
+    keepArtworkUpright(ctx, x, y);
+    ctx.translate(x, y);
+    const height = 28 + (2 - Math.abs(i)) * 10;
+    const ice = ctx.createLinearGradient(-8, 0, 7, -height);
+    ice.addColorStop(0, '#3f9dcb');
+    ice.addColorStop(0.55, '#9ee8ff');
+    ice.addColorStop(1, '#f3ffff');
+    ctx.fillStyle = ice;
+    ctx.strokeStyle = '#c7f9ff';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-9, 0);
+    ctx.lineTo(2, -height);
+    ctx.lineTo(10, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+export function drawWindup(ctx, world, champion) {
+  const action = champion.pendingAction;
+  const event = champion.visualEvent;
+  if (!action || !event?.windup) return;
+  const progress = Math.min(1, (world.elapsedTime - event.time) / event.windup);
+  const side = Math.cos(champion.facing) < 0 ? -1 : 1;
+  const color = champion.championId === 'annalita' ? '#8cddff' : champion.championId === 'reeva' ? '#e7bb65' : '#f3aa73';
+  ctx.save();
+  ctx.translate(champion.x + side * 24, champion.y - 52);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 10;
+  ctx.globalAlpha = 0.3 + progress * 0.5;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 12 - progress * 6, 0, TAU * progress);
+  ctx.stroke();
+  for (let i = 0; i < 6; i++) {
+    const angle = world.elapsedTime * 4 + i * TAU / 6;
+    const radius = 18 * (1 - progress) + 3;
+    ctx.beginPath();
+    ctx.arc(Math.cos(angle) * radius, Math.sin(angle) * radius, 1.5, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+export function drawMeleeSwing(ctx, effect, progress) {
+  ctx.save();
+  ctx.translate(effect.x, effect.y - 24 / GROUND_Y_SCALE);
+  const angle = effect.angle - 0.8 + progress * 1.2;
+  ctx.strokeStyle = effect.color;
+  ctx.shadowColor = effect.color;
+  ctx.shadowBlur = 9;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    ctx.lineWidth = 7 - i * 2;
+    ctx.globalAlpha *= 0.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, effect.radius - i * 7, angle - 0.7, angle + 0.3);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function drawMuzzleFlash(ctx, effect, progress) {
+  ctx.save();
+  keepArtworkUpright(ctx, effect.x, effect.y);
+  ctx.translate(effect.x, effect.y - 45);
+  ctx.rotate(Math.atan2(Math.sin(effect.angle) * GROUND_Y_SCALE, Math.cos(effect.angle)));
+  ctx.fillStyle = effect.color;
+  ctx.shadowColor = effect.color;
+  ctx.shadowBlur = 14;
+  ctx.beginPath();
+  ctx.moveTo(28 * (1 - progress), 0);
+  ctx.lineTo(-4, -7 * (1 - progress));
+  ctx.lineTo(6, 0);
+  ctx.lineTo(-4, 7 * (1 - progress));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 }
