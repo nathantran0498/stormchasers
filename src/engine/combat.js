@@ -1,0 +1,463 @@
+/**
+ * Combat system: basic attacks, damage application, healing, XP/leveling,
+ * turret aggro switching, projectiles, and death/respawn.
+ */
+
+import {
+  COMBAT,
+  DAMAGE_TYPES,
+  getXpForNextLevel,
+  LEVELING,
+  RESPAWN,
+  TEAMS,
+} from '../data/constants.js';
+import { angleBetween, dist, normalize, projectPointOntoSegment } from './math.js';
+import { createProjectile } from './entities.js';
+import {
+  calculateMitigatedDamage,
+  computeUnitStats,
+  getReevaPenetratingAdMultiplier,
+} from './stats.js';
+import { applyToxinStacks, isActionLocked, isUntargetable } from './status-effects.js';
+
+export function isStructureProtected(world, structure) {
+  if (!structure.requiresId) return false;
+  const required = world.findUnitById(structure.requiresId);
+  return Boolean(required && required.alive);
+}
+
+export function canTargetUnit(world, attacker, target) {
+  if (!target || !target.alive) return false;
+  if (attacker.team === target.team) return false;
+  if (isUntargetable(target)) return false;
+  if (target.kind === 'structure' && isStructureProtected(world, target)) return false;
+  return true;
+}
+
+/**
+ * Applies healing to a unit, respecting Grievous Wounds / Frostbite heal reduction.
+ */
+export function healUnit(world, unit, rawAmount, label = null) {
+  if (!unit || !unit.alive || rawAmount <= 0) return 0;
+  const stats = computeUnitStats(unit);
+  const effectiveHeal = rawAmount * (1 - (stats.healReduction || 0));
+  const missing = Math.max(0, stats.maxHp - unit.hp);
+  const actual = Math.min(missing, effectiveHeal);
+  unit.hp += actual;
+
+  if (actual >= 3) {
+    world.pushVfx({
+      type: 'floatingText',
+      x: unit.x + (Math.random() - 0.5) * 18,
+      y: unit.y - unit.radius - 10,
+      text: `+${Math.round(actual)}`,
+      color: '#6eff9a',
+      duration: 0.75,
+    });
+  }
+  if (label && actual >= 1) {
+    world.pushVfx({
+      type: 'ring',
+      x: unit.x,
+      y: unit.y,
+      radius: unit.radius + 14,
+      color: '#6eff9a',
+      duration: 0.35,
+    });
+  }
+  return actual;
+}
+
+/**
+ * Grants XP to a champion and processes multi-level ups if needed.
+ */
+export function grantXp(world, champion, amount) {
+  if (!champion || champion.kind !== 'champion' || champion.level >= LEVELING.MAX_LEVEL) {
+    return;
+  }
+  champion.xp += amount;
+  while (champion.level < LEVELING.MAX_LEVEL && champion.xp >= champion.xpToNext) {
+    champion.xp -= champion.xpToNext;
+    const prevStats = computeUnitStats(champion);
+    champion.level += 1;
+    champion.skillPoints += 1;
+    champion.xpToNext = getXpForNextLevel(champion.level);
+
+    const nextStats = computeUnitStats(champion);
+    champion.hp = Math.min(nextStats.maxHp, champion.hp + (nextStats.maxHp - prevStats.maxHp));
+    champion.mana = Math.min(
+      nextStats.maxMana,
+      champion.mana + (nextStats.maxMana - prevStats.maxMana)
+    );
+
+    world.pushVfx({
+      type: 'floatingText',
+      x: champion.x,
+      y: champion.y - champion.radius - 26,
+      text: `LEVEL ${champion.level}!`,
+      color: '#ffd966',
+      duration: 1.25,
+    });
+    world.pushVfx({
+      type: 'ring',
+      x: champion.x,
+      y: champion.y,
+      radius: 56,
+      color: '#ffd966',
+      duration: 0.55,
+    });
+  }
+}
+
+/**
+ * Applies damage to a target unit, handles mitigation, turret champion-aggro,
+ * and death rewards.
+ */
+export function dealDamage(world, attacker, target, rawAmount, damageType, options = {}) {
+  if (!target || !target.alive) return 0;
+  if (isUntargetable(target)) return 0;
+  if (target.kind === 'structure' && isStructureProtected(world, target)) return 0;
+
+  const defenderStats = computeUnitStats(target);
+  const attackerStats = attacker ? computeUnitStats(attacker) : null;
+
+  const finalDamage = options.isExecute
+    ? rawAmount
+    : calculateMitigatedDamage(rawAmount, damageType, defenderStats, attackerStats);
+
+  if (finalDamage <= 0) return 0;
+
+  target.hp = Math.max(0, target.hp - finalDamage);
+
+  // Turret aggro: if a champion damages an enemy champion inside an enemy turret's range
+  if (
+    attacker &&
+    attacker.kind === 'champion' &&
+    target.kind === 'champion' &&
+    attacker.team !== target.team
+  ) {
+    for (const s of world.structures) {
+      if (
+        s.alive &&
+        s.structureKind === 'turret' &&
+        s.team === target.team &&
+        dist(s, attacker) <= s.attackRange
+      ) {
+        s.forcedTargetId = attacker.id;
+        s.forcedTargetTimer = COMBAT.TURRET_CHAMPION_AGGRO_DURATION;
+      }
+    }
+  }
+
+  // Floating combat text (skip tiny DoT spam by throttling or showing crisp numbers)
+  const displayThreshold = options.isDoT ? 3 : 1;
+  if (finalDamage >= displayThreshold) {
+    const color =
+      options.isExecute
+        ? '#ff2e4c'
+        : damageType === DAMAGE_TYPES.MAGIC
+        ? '#73c8ff'
+        : damageType === DAMAGE_TYPES.TRUE
+        ? '#ffffff'
+        : '#ff9654';
+
+    world.pushVfx({
+      type: 'floatingText',
+      x: target.x + (Math.random() - 0.5) * 18,
+      y: target.y - target.radius - 8,
+      text: options.isExecute ? `EXECUTE ${Math.round(finalDamage)}` : `${Math.round(finalDamage)}`,
+      color,
+      duration: options.isDoT ? 0.45 : 0.7,
+    });
+  }
+
+  if (target.hp <= 0) {
+    handleUnitDeath(world, target, attacker);
+  }
+
+  return finalDamage;
+}
+
+export function handleUnitDeath(world, victim, killer) {
+  if (!victim.alive) return;
+  victim.alive = false;
+  victim.hp = 0;
+  victim.attackTargetId = null;
+  victim.moveTarget = null;
+  victim.activeLeap = null;
+  victim.effects = [];
+
+  world.pushVfx({
+    type: 'burst',
+    x: victim.x,
+    y: victim.y,
+    radius: victim.radius * 1.8,
+    color: victim.team === TEAMS.BLUE ? '#5ec2ff' : '#ff6b78',
+    duration: 0.55,
+  });
+
+  if (victim.kind === 'champion') {
+    victim.deaths += 1;
+    victim.respawnTimer = Math.min(
+      RESPAWN.MAX_SECONDS,
+      RESPAWN.BASE_SECONDS + victim.level * RESPAWN.PER_LEVEL_SECONDS
+    );
+
+    if (killer && killer.kind === 'champion' && killer.team !== victim.team) {
+      killer.kills += 1;
+      const xp =
+        LEVELING.CHAMPION_KILL_BASE_XP + victim.level * LEVELING.CHAMPION_KILL_PER_LEVEL_XP;
+      grantXp(world, killer, xp);
+    } else {
+      // Credit nearby enemy champion if killed by minion/turret
+      const enemyChamp = world.champions.find((c) => c.team !== victim.team && c.alive);
+      if (enemyChamp) {
+        grantXp(
+          world,
+          enemyChamp,
+          Math.round((LEVELING.CHAMPION_KILL_BASE_XP + victim.level * 25) * 0.75)
+        );
+      }
+    }
+
+    world.addFeedMessage(
+      `${killer ? killer.name : 'Structure'} eliminated ${victim.name}!`,
+      victim.team === TEAMS.RED ? 'good' : 'bad'
+    );
+    return;
+  }
+
+  if (victim.kind === 'minion') {
+    if (killer && killer.kind === 'champion') {
+      killer.cs += 1;
+    }
+    for (const champ of world.champions) {
+      if (
+        champ.alive &&
+        champ.team !== victim.team &&
+        dist(champ, victim) <= LEVELING.MINION_XP_RANGE
+      ) {
+        grantXp(world, champ, victim.xpReward);
+      }
+    }
+    return;
+  }
+
+  if (victim.kind === 'structure') {
+    if (victim.structureKind === 'nexus') {
+      world.winner = victim.team === TEAMS.RED ? TEAMS.BLUE : TEAMS.RED;
+      world.phase = 'ended';
+      world.addFeedMessage(`${victim.name} has been destroyed!`, 'highlight');
+      return;
+    }
+
+    for (const champ of world.champions) {
+      if (champ.team !== victim.team) {
+        grantXp(world, champ, LEVELING.TURRET_DESTROY_XP);
+      }
+    }
+    world.addFeedMessage(`${victim.name} destroyed!`, 'highlight');
+  }
+}
+
+/**
+ * Initiates a basic attack if cooldown is ready and target is in range.
+ */
+export function tryBasicAttack(world, attacker, target) {
+  if (!attacker.alive || !canTargetUnit(world, attacker, target)) return false;
+  if (attacker.kind === 'champion' && isActionLocked(attacker)) return false;
+  if (attacker.attackCooldown > 0) return false;
+
+  const stats = computeUnitStats(attacker);
+  const edgeRange = stats.attackRange + target.radius * 0.45;
+  if (dist(attacker, target) > edgeRange) return false;
+
+  attacker.facing = angleBetween(attacker, target);
+  attacker.attackCooldown = 1 / Math.max(0.2, stats.attackSpeed);
+
+  executeBasicAttackImpactOrLaunch(world, attacker, target, stats);
+  return true;
+}
+
+function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
+  // Check Slayther W empowerment
+  const slaytherW = attacker.effects?.find((e) => e.type === 'slaytherW');
+  // Check Reeva E empowerment
+  const reevaE = attacker.effects?.find((e) => e.type === 'reevaE');
+
+  const projSpeed =
+    attacker.kind === 'champion'
+      ? attacker.def.stats.projectileSpeed
+      : attacker.kind === 'structure'
+      ? 920
+      : attacker.projectileSpeed || 0;
+
+  if (projSpeed > 0) {
+    // Ranged projectile basic attack
+    world.projectiles.push(
+      createProjectile({
+        kind: 'basic',
+        team: attacker.team,
+        ownerId: attacker.id,
+        targetId: target.id,
+        x: attacker.x,
+        y: attacker.y,
+        speed: projSpeed,
+        radius: attacker.kind === 'structure' ? 12 : 7,
+        damage: stats.attackDamage,
+        damageType: DAMAGE_TYPES.PHYSICAL,
+        color:
+          attacker.kind === 'structure'
+            ? attacker.team === TEAMS.BLUE
+              ? '#78d4ff'
+              : '#ff6978'
+            : attacker.kind === 'champion'
+            ? attacker.def.themeColor
+            : attacker.team === TEAMS.BLUE
+            ? '#8cd1ff'
+            : '#ff96a1',
+        reevaEActive: Boolean(reevaE),
+        reevaPierceLength: reevaE ? reevaE.pierceLength : 0,
+        reevaPierceWidth: reevaE ? reevaE.pierceWidth : 0,
+        reevaAdMult: reevaE ? getReevaPenetratingAdMultiplier(attacker, stats.attackDamage) : 1,
+        reevaSecondaryMult: reevaE ? reevaE.secondaryMult : 0.6,
+      })
+    );
+    return;
+  }
+
+  // Melee basic attack
+  let rawDmg = stats.attackDamage;
+  if (slaytherW) {
+    rawDmg = stats.attackDamage * slaytherW.adMultiplier;
+    attacker.effects = attacker.effects.filter((e) => e !== slaytherW);
+  }
+
+  world.pushVfx({
+    type: 'slash',
+    x: attacker.x,
+    y: attacker.y,
+    angle: attacker.facing,
+    radius: stats.attackRange * 0.85,
+    color: slaytherW ? '#ffd27a' : '#ff906e',
+    duration: 0.22,
+  });
+
+  const postDamage = dealDamage(world, attacker, target, rawDmg, DAMAGE_TYPES.PHYSICAL);
+
+  if (slaytherW && postDamage > 0) {
+    const healRatio =
+      target.kind === 'champion' ? slaytherW.championHealRatio : slaytherW.nonChampionHealRatio;
+    healUnit(world, attacker, postDamage * healRatio, 'Iron Discipline');
+  }
+}
+
+export function resolveBasicAttackProjectileHit(world, proj, target) {
+  const attacker = world.findUnitById(proj.ownerId);
+
+  if (proj.reevaEActive && attacker && attacker.kind === 'champion') {
+    const mainRaw = proj.damage * proj.reevaAdMult;
+    dealDamage(world, attacker, target, mainRaw, DAMAGE_TYPES.PHYSICAL);
+    applyToxinStacks(target, attacker, 1);
+
+    // Pierce behind target in a line
+    const dir = normalize(target.x - proj.startX, target.y - proj.startY);
+    const fallDir = dir.len > 0 ? dir : { x: Math.cos(attacker.facing), y: Math.sin(attacker.facing) };
+    const endX = target.x + fallDir.x * proj.reevaPierceLength;
+    const endY = target.y + fallDir.y * proj.reevaPierceLength;
+
+    world.pushVfx({
+      type: 'lineBeam',
+      x1: attacker.x,
+      y1: attacker.y,
+      x2: endX,
+      y2: endY,
+      width: 10,
+      color: '#7bf589',
+      duration: 0.2,
+    });
+
+    const secRaw = mainRaw * proj.reevaSecondaryMult;
+    for (const enemy of world.getEnemiesOf(attacker.team)) {
+      if (enemy.id === target.id || !canTargetUnit(world, attacker, enemy)) continue;
+      const seg = projectPointOntoSegment(enemy.x, enemy.y, target.x, target.y, endX, endY);
+      if (seg.dist <= proj.reevaPierceWidth * 0.5 + enemy.radius) {
+        dealDamage(world, attacker, enemy, secRaw, DAMAGE_TYPES.PHYSICAL);
+        applyToxinStacks(enemy, attacker, 1);
+      }
+    }
+    return;
+  }
+
+  dealDamage(world, attacker, target, proj.damage, proj.damageType);
+
+  if (attacker && attacker.kind === 'champion' && attacker.championId === 'reeva') {
+    applyToxinStacks(target, attacker, 1);
+  }
+}
+
+export function updateProjectiles(world, dt, onSkillshotHitFn) {
+  const next = [];
+  for (const p of world.projectiles) {
+    if (!p.alive) continue;
+
+    if (p.kind === 'basic' || p.kind === 'targetedAbility') {
+      const target = world.findUnitById(p.targetId);
+      if (!target || !target.alive || isUntargetable(target)) {
+        p.alive = false;
+        continue;
+      }
+
+      if (p.startX === undefined) {
+        p.startX = p.x;
+        p.startY = p.y;
+      }
+
+      const dx = target.x - p.x;
+      const dy = target.y - p.y;
+      const d = Math.hypot(dx, dy);
+      const step = p.speed * dt;
+
+      if (d <= step + target.radius * 0.4) {
+        if (p.kind === 'basic') {
+          resolveBasicAttackProjectileHit(world, p, target);
+        } else {
+          onSkillshotHitFn(world, p, target);
+        }
+        p.alive = false;
+        continue;
+      }
+
+      p.x += (dx / d) * step;
+      p.y += (dy / d) * step;
+      next.push(p);
+      continue;
+    }
+
+    if (p.kind === 'skillshot') {
+      const step = p.speed * dt;
+      p.x += p.vx * step;
+      p.y += p.vy * step;
+      p.traveled += step;
+
+      const owner = world.findUnitById(p.ownerId);
+      for (const enemy of world.getEnemiesOf(p.team)) {
+        if (p.hitIds.has(enemy.id)) continue;
+        if (!canTargetUnit(world, { team: p.team }, enemy)) continue;
+        if (dist(p, enemy) <= p.radius + enemy.radius) {
+          p.hitIds.add(enemy.id);
+          onSkillshotHitFn(world, p, enemy, owner);
+          if (!p.pierce) {
+            p.alive = false;
+            break;
+          }
+        }
+      }
+
+      if (p.alive && p.traveled < p.maxRange) {
+        next.push(p);
+      }
+    }
+  }
+  world.projectiles = next;
+}

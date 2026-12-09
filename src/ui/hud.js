@@ -1,0 +1,309 @@
+/**
+ * In-game HUD: stats readout, health/mana bars, P/Q/W/E/R ability bar,
+ * rank-up '+' controls, ability tooltips, match scoreboard, and event feed.
+ */
+
+import { getChampionAsset } from '../../assets/sprites/champions.js';
+import { getAbilityIcon } from '../../assets/icons/ability-icons.js';
+import { TARGET_TYPES } from '../data/constants.js';
+import { computeUnitStats, getReevaPenetratingAdMultiplier, getSlaytherArmorPen } from '../engine/stats.js';
+import {
+  canRankUpAbility,
+  getAbilityCost,
+  rankUpAbility,
+} from '../engine/ability-system.js';
+
+export class HudUI {
+  constructor(rootEl, { camera, uiState, onSelectChampScreen }) {
+    this.root = rootEl;
+    this.camera = camera;
+    this.uiState = uiState;
+    this.onSelectChampScreen = onSelectChampScreen;
+    this.lastBoundChampId = null;
+
+    this.buildShell();
+  }
+
+  buildShell() {
+    this.root.innerHTML = `
+      <div class="hud-top-right">
+        <div class="hud-score-pill">
+          <span class="blue-text" id="hud-blue-kills">0</span>
+          <span class="sep">vs</span>
+          <span class="red-text" id="hud-red-kills">0</span>
+          <span class="divider">|</span>
+          <span>CS <b id="hud-cs">0</b></span>
+          <span class="divider">|</span>
+          <span id="hud-timer">00:00</span>
+        </div>
+        <button class="hud-mini-btn" id="btn-cam-lock" title="Toggle Camera Lock (Y)">Cam: Locked</button>
+        <button class="hud-mini-btn" id="btn-quit-match">Champ Select</button>
+      </div>
+
+      <div class="hud-feed" id="hud-feed"></div>
+      <div class="hud-respawn hidden" id="hud-respawn"></div>
+
+      <div class="hud-bottom-center">
+        <div class="hud-tooltip hidden" id="hud-tooltip"></div>
+
+        <div class="hud-champ-box">
+          <div class="hud-portrait-wrap">
+            <img id="hud-portrait" alt="Champion" />
+            <div class="hud-level-badge" id="hud-level">1</div>
+          </div>
+          <div class="hud-xp-bar"><div class="hud-xp-fill" id="hud-xp-fill"></div></div>
+          <div class="hud-stats-grid">
+            <div class="stat-cell"><span class="stat-k">AD</span><span class="stat-v" id="stat-ad">0</span></div>
+            <div class="stat-cell"><span class="stat-k">AP</span><span class="stat-v" id="stat-ap">0</span></div>
+            <div class="stat-cell"><span class="stat-k">ARM</span><span class="stat-v" id="stat-arm">0</span></div>
+            <div class="stat-cell"><span class="stat-k">MR</span><span class="stat-v" id="stat-mr">0</span></div>
+            <div class="stat-cell"><span class="stat-k">AS</span><span class="stat-v" id="stat-as">0</span></div>
+            <div class="stat-cell"><span class="stat-k">MS</span><span class="stat-v" id="stat-ms">0</span></div>
+          </div>
+        </div>
+
+        <div class="hud-center-deck">
+          <div class="hud-skill-points hidden" id="hud-skill-points"></div>
+          <div class="hud-abilities-row" id="hud-abilities-row"></div>
+          <div class="hud-bars">
+            <div class="hud-bar hp-bar">
+              <div class="hud-bar-fill" id="hud-hp-fill"></div>
+              <span class="hud-bar-text" id="hud-hp-text">0 / 0</span>
+            </div>
+            <div class="hud-bar mana-bar">
+              <div class="hud-bar-fill" id="hud-mana-fill"></div>
+              <span class="hud-bar-text" id="hud-mana-text">0 / 0</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    this.root.querySelector('#btn-cam-lock').addEventListener('click', () => {
+      this.camera.locked = !this.camera.locked;
+    });
+    this.root.querySelector('#btn-quit-match').addEventListener('click', () => {
+      this.onSelectChampScreen();
+    });
+  }
+
+  show() {
+    this.root.classList.remove('hidden');
+  }
+
+  hide() {
+    this.root.classList.add('hidden');
+  }
+
+  buildAbilityButtons(world) {
+    const player = world.player;
+    this.lastBoundChampId = player.championId;
+    const row = this.root.querySelector('#hud-abilities-row');
+    row.innerHTML = ['P', 'Q', 'W', 'E', 'R']
+      .map((slot) => {
+        const ab = player.def.abilities[slot];
+        const maxRank = slot === 'P' ? 0 : ab.maxRank;
+        const pips =
+          maxRank > 0
+            ? `<div class="ab-pips">${Array.from({ length: maxRank }, (_, i) => `<span class="ab-pip" data-pip="${slot}-${i}"></span>`).join('')}</div>`
+            : `<div class="ab-passive-tag">PASSIVE</div>`;
+
+        return `
+          <div class="ab-slot-wrap ${slot === 'P' ? 'is-passive' : ''}" data-slot-wrap="${slot}">
+            ${slot !== 'P' ? `<button class="ab-level-btn hidden" data-rankup="${slot}" title="Rank up ${slot} (Ctrl+${slot})">+</button>` : ''}
+            <button class="ab-btn" data-cast="${slot}">
+              <img src="${getAbilityIcon(player.championId, slot)}" alt="${ab.name}" />
+              <span class="ab-key">${slot}</span>
+              <span class="ab-cost hidden" data-cost="${slot}"></span>
+              <span class="ab-cd hidden" data-cd="${slot}"></span>
+            </button>
+            ${pips}
+          </div>
+        `;
+      })
+      .join('');
+
+    row.querySelectorAll('[data-rankup]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        rankUpAbility(world.player, btn.dataset.rankup);
+      });
+    });
+
+    row.querySelectorAll('[data-cast]').forEach((btn) => {
+      const slot = btn.dataset.cast;
+      btn.addEventListener('mouseenter', () => {
+        this.uiState.hoveredAbilitySlot = slot;
+        this.renderTooltip(world, slot);
+      });
+      btn.addEventListener('mouseleave', () => {
+        if (this.uiState.hoveredAbilitySlot === slot) {
+          this.uiState.hoveredAbilitySlot = null;
+          this.root.querySelector('#hud-tooltip').classList.add('hidden');
+        }
+      });
+
+      if (slot === 'P') return;
+      btn.addEventListener('click', () => {
+        const ab = world.player.def.abilities[slot];
+        if (ab.targetType === TARGET_TYPES.SELF) {
+          this.uiState.pendingCastSlot = null;
+          this.onCastSelf(slot);
+        } else {
+          this.uiState.pendingCastSlot = this.uiState.pendingCastSlot === slot ? null : slot;
+        }
+      });
+    });
+  }
+
+  onCastSelf(slot) {
+    if (this.uiState.onSelfCast) {
+      this.uiState.onSelfCast(slot);
+    }
+  }
+
+  renderTooltip(world, slot) {
+    const tip = this.root.querySelector('#hud-tooltip');
+    const player = world.player;
+    const ab = player.def.abilities[slot];
+    if (!ab) return;
+
+    const stats = computeUnitStats(player);
+    const rank = player.ranks[slot] || 0;
+
+    let extra = '';
+    if (slot !== 'P') {
+      const displayRank = Math.max(1, rank);
+      extra += `<div class="tip-meta">Cooldown: ${ab.cooldown[displayRank - 1]}s • Cost: ${ab.cost[displayRank - 1]} Mana</div>`;
+    }
+
+    if (player.championId === 'slayther' && slot === 'P') {
+      extra += `<div class="tip-live">Current Armor Penetration: ${Math.round(getSlaytherArmorPen(player) * 100)}%</div>`;
+    } else if (player.championId === 'reeva' && slot === 'E') {
+      const mult = getReevaPenetratingAdMultiplier(player, stats.attackDamage);
+      extra += `<div class="tip-live">Current Main Hit: ${Math.round(mult * 100)}% AD (${Math.round(mult * stats.attackDamage)} dmg)</div>`;
+    } else if (player.championId === 'reeva' && slot === 'R' && rank > 0) {
+      const base = ab.baseDamage[rank - 1] + ab.adRatio * stats.attackDamage;
+      const perStack = ab.perStackBaseDamage[rank - 1] + ab.perStackAdRatio * stats.attackDamage;
+      const maxDmg = base + 5 * perStack;
+      extra += `<div class="tip-live">Current Base: ${Math.round(base)} • Max Damage (5 Toxin stacks): ${Math.round(maxDmg)} Physical</div>`;
+    }
+
+    tip.innerHTML = `
+      <div class="tip-title">${slot} — ${ab.name} ${slot !== 'P' ? `(Rank ${rank}/${ab.maxRank})` : ''}</div>
+      ${extra}
+      <div class="tip-desc">${ab.description}</div>
+    `;
+    tip.classList.remove('hidden');
+  }
+
+  update(world) {
+    const player = world.player;
+    if (!player) return;
+
+    if (this.lastBoundChampId !== player.championId) {
+      this.buildAbilityButtons(world);
+    }
+
+    const stats = computeUnitStats(player);
+
+    // Top bar
+    this.root.querySelector('#hud-blue-kills').textContent = `${world.player.kills}`;
+    this.root.querySelector('#hud-red-kills').textContent = `${world.enemyBot.kills}`;
+    this.root.querySelector('#hud-cs').textContent = `${player.cs}`;
+    const mins = Math.floor(world.elapsedTime / 60);
+    const secs = Math.floor(world.elapsedTime % 60);
+    this.root.querySelector('#hud-timer').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    this.root.querySelector('#btn-cam-lock').textContent = this.camera.locked
+      ? 'Cam: Locked (Y)'
+      : 'Cam: Free (Y)';
+
+    // Portrait & stats
+    this.root.querySelector('#hud-portrait').src = getChampionAsset(player.championId).portrait;
+    this.root.querySelector('#hud-level').textContent = `${player.level}`;
+    const xpPct = Number.isFinite(player.xpToNext)
+      ? Math.min(100, (player.xp / player.xpToNext) * 100)
+      : 100;
+    this.root.querySelector('#hud-xp-fill').style.width = `${xpPct}%`;
+
+    this.root.querySelector('#stat-ad').textContent = Math.round(stats.attackDamage);
+    this.root.querySelector('#stat-ap').textContent = Math.round(stats.abilityPower);
+    this.root.querySelector('#stat-arm').textContent = Math.round(stats.armor);
+    this.root.querySelector('#stat-mr').textContent = Math.round(stats.magicResist);
+    this.root.querySelector('#stat-as').textContent = stats.attackSpeed.toFixed(2);
+    this.root.querySelector('#stat-ms').textContent = Math.round(stats.moveSpeed);
+
+    // Health & Mana
+    const hpPct = Math.max(0, Math.min(100, (player.hp / stats.maxHp) * 100));
+    const manaPct = Math.max(0, Math.min(100, (player.mana / stats.maxMana) * 100));
+    this.root.querySelector('#hud-hp-fill').style.width = `${hpPct}%`;
+    this.root.querySelector('#hud-hp-text').textContent = `${Math.ceil(player.hp)} / ${stats.maxHp}`;
+    this.root.querySelector('#hud-mana-fill').style.width = `${manaPct}%`;
+    this.root.querySelector('#hud-mana-text').textContent = `${Math.floor(player.mana)} / ${stats.maxMana}`;
+
+    // Skill points banner
+    const spEl = this.root.querySelector('#hud-skill-points');
+    if (player.skillPoints > 0) {
+      spEl.textContent = `LEVEL UP! +${player.skillPoints} Skill Point`;
+      spEl.classList.remove('hidden');
+    } else {
+      spEl.classList.add('hidden');
+    }
+
+    // Ability slots
+    for (const slot of ['Q', 'W', 'E', 'R']) {
+      const rank = player.ranks[slot];
+      const cd = player.cooldowns[slot];
+      const cost = getAbilityCost(player, slot);
+
+      const rankUpBtn = this.root.querySelector(`[data-rankup="${slot}"]`);
+      if (rankUpBtn) {
+        rankUpBtn.classList.toggle('hidden', !canRankUpAbility(player, slot));
+      }
+
+      const castBtn = this.root.querySelector(`[data-cast="${slot}"]`);
+      const cdEl = this.root.querySelector(`[data-cd="${slot}"]`);
+      const costEl = this.root.querySelector(`[data-cost="${slot}"]`);
+
+      castBtn.classList.toggle('is-unlearned', rank === 0);
+      castBtn.classList.toggle('is-oom', rank > 0 && player.mana < cost);
+      castBtn.classList.toggle('is-aiming', this.uiState.pendingCastSlot === slot);
+
+      if (rank > 0) {
+        costEl.textContent = `${cost}`;
+        costEl.classList.remove('hidden');
+      } else {
+        costEl.classList.add('hidden');
+      }
+
+      if (cd > 0.05) {
+        cdEl.textContent = cd >= 10 ? `${Math.ceil(cd)}` : cd.toFixed(1);
+        cdEl.classList.remove('hidden');
+      } else {
+        cdEl.classList.add('hidden');
+      }
+
+      const maxRank = player.def.abilities[slot].maxRank;
+      for (let i = 0; i < maxRank; i += 1) {
+        const pip = this.root.querySelector(`[data-pip="${slot}-${i}"]`);
+        if (pip) pip.classList.toggle('is-filled', i < rank);
+      }
+    }
+
+    // Respawn banner
+    const respawnEl = this.root.querySelector('#hud-respawn');
+    if (!player.alive) {
+      respawnEl.textContent = `YOU ARE DEAD • Respawning in ${Math.ceil(player.respawnTimer)}s`;
+      respawnEl.classList.remove('hidden');
+    } else {
+      respawnEl.classList.add('hidden');
+    }
+
+    // Event Feed
+    const feedEl = this.root.querySelector('#hud-feed');
+    feedEl.innerHTML = world.feed
+      .slice(0, 4)
+      .map((f) => `<div class="feed-item tone-${f.tone}">${f.text}</div>`)
+      .join('');
+  }
+}

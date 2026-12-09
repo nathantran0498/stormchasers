@@ -1,0 +1,181 @@
+/**
+ * Status effect management: CC (root, slow, stasis), armor shred,
+ * Annalita's Frostbite + immunity, Reeva's Toxin stacks, and self-buffs.
+ */
+
+import { DAMAGE_TYPES } from '../data/constants.js';
+import { getReevaToxinDpsPerStack } from './stats.js';
+
+export function hasStatus(unit, type) {
+  return unit.effects?.some((e) => e.type === type) || false;
+}
+
+export function isUntargetable(unit) {
+  return hasStatus(unit, 'stasis');
+}
+
+export function isImmobilized(unit) {
+  return hasStatus(unit, 'stasis') || hasStatus(unit, 'root');
+}
+
+export function isActionLocked(unit) {
+  return hasStatus(unit, 'stasis') || Boolean(unit.activeLeap);
+}
+
+/**
+ * Adds or refreshes a timed effect (slow, root, stasis, armorShred, msBonus, etc.).
+ */
+export function applyTimedEffect(unit, effect) {
+  if (!unit.effects || !unit.alive) return;
+  if (unit.kind === 'structure') return; // Structures are immune to CC/debuffs
+
+  const existing = unit.effects.find(
+    (e) => e.type === effect.type && e.tag === effect.tag
+  );
+
+  if (existing) {
+    existing.remaining = Math.max(existing.remaining, effect.remaining);
+    if (effect.pct !== undefined) {
+      existing.pct = Math.max(existing.pct || 0, effect.pct);
+    }
+    return;
+  }
+
+  unit.effects.push({ ...effect });
+}
+
+/**
+ * Applies or refreshes Annalita's Frostbite passive mark.
+ */
+export function applyFrostbite(target, source, params, { fromWZone = false } = {}) {
+  if (!target.alive || target.kind === 'structure') return null;
+
+  const immune = target.effects.find((e) => e.type === 'frostbiteImmunity');
+  if (immune) return null;
+
+  let mark = target.effects.find((e) => e.type === 'frostbite');
+  if (mark) {
+    if (fromWZone) {
+      // Constantly refresh duration while preserving Unstable status if already reached
+      if (mark.isUnstable) {
+        mark.remaining = Math.max(mark.remaining, params.duration - params.unstableDelay);
+      } else {
+        mark.remaining = Math.max(mark.remaining, params.duration);
+      }
+    }
+    return mark;
+  }
+
+  mark = {
+    type: 'frostbite',
+    tag: 'frostbite',
+    sourceId: source.id,
+    elapsed: 0,
+    remaining: params.duration,
+    unstableDelay: params.unstableDelay,
+    unstableExtend: params.unstableExtend,
+    immunityDuration: params.immunityDuration,
+    healReduction: params.healReduction,
+    isUnstable: false,
+  };
+  target.effects.push(mark);
+  return mark;
+}
+
+/**
+ * Checks whether target has Unstable Frostbite; if so, extends Unstable duration by 2.5s
+ * and returns true so the calling ability is empowered.
+ */
+export function triggerUnstableFrostbite(target, params) {
+  if (!target.effects) return false;
+  const mark = target.effects.find((e) => e.type === 'frostbite');
+  if (!mark || !mark.isUnstable) return false;
+
+  mark.remaining += params.unstableExtend;
+  return true;
+}
+
+/**
+ * Applies Reeva's Toxin stacks (max 5, 4s duration, True DPS scaling by Reeva's level).
+ */
+export function applyToxinStacks(target, reeva, stacksToAdd = 1) {
+  if (!target.alive || target.kind === 'structure') return null;
+
+  const p = reeva.def.abilities.P.params;
+  const dpsPerStack = getReevaToxinDpsPerStack(reeva);
+
+  let toxin = target.effects.find((e) => e.type === 'toxin');
+  if (toxin) {
+    toxin.stacks = Math.min(p.maxStacks, toxin.stacks + stacksToAdd);
+    toxin.remaining = p.duration;
+    toxin.dpsPerStack = dpsPerStack;
+    toxin.sourceId = reeva.id;
+    return toxin;
+  }
+
+  toxin = {
+    type: 'toxin',
+    tag: 'toxin',
+    sourceId: reeva.id,
+    stacks: Math.min(p.maxStacks, stacksToAdd),
+    remaining: p.duration,
+    dpsPerStack,
+    tickAccum: 0,
+  };
+  target.effects.push(toxin);
+  return toxin;
+}
+
+export function getToxinStacks(target) {
+  const toxin = target.effects?.find((e) => e.type === 'toxin');
+  return toxin ? toxin.stacks : 0;
+}
+
+/**
+ * Advances all status effects on a unit by `dt` seconds.
+ * Handles Frostbite unstable transition + immunity, and Toxin True DPS ticks.
+ */
+export function updateUnitEffects(world, unit, dt, applyDamageFn) {
+  if (!unit.effects || unit.effects.length === 0) return;
+
+  const nextEffects = [];
+  for (const eff of unit.effects) {
+    eff.remaining -= dt;
+
+    if (eff.type === 'frostbite') {
+      eff.elapsed += dt;
+      if (!eff.isUnstable && eff.elapsed >= eff.unstableDelay) {
+        eff.isUnstable = true;
+      }
+      if (eff.remaining <= 0) {
+        // Apply 12s Frostbite immunity upon expiration
+        nextEffects.push({
+          type: 'frostbiteImmunity',
+          tag: 'frostbiteImmunity',
+          remaining: eff.immunityDuration,
+        });
+        continue;
+      }
+    }
+
+    if (eff.type === 'toxin' && unit.alive && !isUntargetable(unit)) {
+      eff.tickAccum += dt;
+      if (eff.tickAccum >= 0.5) {
+        const ticks = Math.floor(eff.tickAccum / 0.5);
+        eff.tickAccum -= ticks * 0.5;
+        const dmg = eff.stacks * eff.dpsPerStack * 0.5 * ticks;
+        const source = world.findUnitById(eff.sourceId);
+        applyDamageFn(world, source, unit, dmg, DAMAGE_TYPES.TRUE, {
+          isDoT: true,
+          label: 'Toxin',
+        });
+      }
+    }
+
+    if (eff.remaining > 0) {
+      nextEffects.push(eff);
+    }
+  }
+
+  unit.effects = nextEffects;
+}

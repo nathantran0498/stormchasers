@@ -1,0 +1,125 @@
+/**
+ * Application entry point: coordinates Champion Select, match lifecycle,
+ * simulation loop, Canvas rendering, and HUD updates.
+ */
+
+import { GameWorld } from './engine/game-world.js';
+import { castAbility } from './engine/ability-system.js';
+import { Camera } from './render/camera.js';
+import { WorldRenderer } from './render/world-renderer.js';
+import { MinimapRenderer } from './render/minimap-renderer.js';
+import { InputController } from './input/input-controller.js';
+import { ChampSelectUI } from './ui/champ-select.js';
+import { HudUI } from './ui/hud.js';
+import { TargetPanelUI } from './ui/target-panel.js';
+import { EndScreenUI } from './ui/end-screen.js';
+
+const gameScreen = document.getElementById('game-screen');
+const champSelectRoot = document.getElementById('champ-select-screen');
+const hudRoot = document.getElementById('hud-root');
+const targetPanelRoot = document.getElementById('target-panel');
+const endScreenRoot = document.getElementById('end-screen');
+const worldCanvas = document.getElementById('world-canvas');
+const minimapCanvas = document.getElementById('minimap-canvas');
+
+const camera = new Camera();
+const worldRenderer = new WorldRenderer(worldCanvas);
+const minimapRenderer = new MinimapRenderer(minimapCanvas);
+
+let world = null;
+let lastMatchConfig = { playerChampionId: 'annalita', enemyChampionId: 'slayther' };
+
+const uiState = {
+  pendingCastSlot: null,
+  hoveredAbilitySlot: null,
+  mouseWorld: null,
+  onSelfCast: (slot) => {
+    if (world && world.player) {
+      castAbility(world, world.player, slot, {});
+    }
+  },
+};
+
+const targetPanel = new TargetPanelUI(targetPanelRoot);
+
+const hud = new HudUI(hudRoot, {
+  camera,
+  uiState,
+  onSelectChampScreen: returnToChampSelect,
+});
+
+const endScreen = new EndScreenUI(endScreenRoot, {
+  onPlayAgain: () => startMatch(lastMatchConfig),
+  onChampSelect: returnToChampSelect,
+});
+
+const champSelect = new ChampSelectUI(champSelectRoot, {
+  onStartMatch: startMatch,
+});
+
+const input = new InputController({
+  canvas: worldCanvas,
+  minimapCanvas,
+  camera,
+  getWorld: () => world,
+  uiState,
+  onHudDirty: () => {
+    if (world) hud.update(world);
+  },
+});
+
+function resizeCanvas() {
+  worldCanvas.width = window.innerWidth;
+  worldCanvas.height = window.innerHeight;
+  camera.resize(worldCanvas.width, worldCanvas.height);
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function startMatch(config) {
+  lastMatchConfig = config;
+  world = new GameWorld(config);
+  uiState.pendingCastSlot = null;
+  uiState.hoveredAbilitySlot = null;
+  camera.locked = true;
+  camera.snapTo(world.player);
+
+  champSelect.hide();
+  gameScreen.classList.remove('hidden');
+  hud.show();
+  endScreen.reset();
+  hud.update(world);
+  targetPanel.update(world);
+}
+
+function returnToChampSelect() {
+  world = null;
+  endScreen.reset();
+  hud.hide();
+  gameScreen.classList.add('hidden');
+  champSelect.show();
+}
+
+let lastTime = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  if (world) {
+    world.step(dt);
+    camera.update(dt, world.player, input.panKeys, input.spaceHeld);
+    worldRenderer.render(world, camera, uiState);
+    minimapRenderer.render(world, camera);
+    hud.update(world);
+    targetPanel.update(world);
+
+    if (world.phase === 'ended') {
+      endScreen.show(world);
+    }
+  }
+
+  requestAnimationFrame(frame);
+}
+
+champSelect.show();
+requestAnimationFrame(frame);

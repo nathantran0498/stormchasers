@@ -1,0 +1,71 @@
+/**
+ * 2D Camera controller with lock/unlock toggle and viewport projection.
+ */
+
+import { WORLD_SIZE } from '../data/map-config.js';
+import { clamp, lerp } from '../engine/math.js';
+
+export class Camera {
+  constructor() {
+    this.x = 400;
+    this.y = 2400;
+    this.width = 1280;
+    this.height = 720;
+    this.locked = true;
+    this.panSpeed = 950;
+  }
+
+  resize(width, height) {
+    this.width = Math.max(1, width);
+    this.height = Math.max(1, height);
+    this.clampPosition();
+  }
+
+  snapTo(target) {
+    if (!target) return;
+    this.x = target.x;
+    this.y = target.y;
+    this.clampPosition();
+  }
+
+  update(dt, target, panKeys = { up: false, down: false, left: false, right: false }, spaceHeld = false) {
+    if ((this.locked || spaceHeld) && target) {
+      const alpha = Math.min(1, dt * 12);
+      this.x = lerp(this.x, target.x, alpha);
+      this.y = lerp(this.y, target.y, alpha);
+    } else {
+      let dx = 0;
+      let dy = 0;
+      if (panKeys.left) dx -= 1;
+      if (panKeys.right) dx += 1;
+      if (panKeys.up) dy -= 1;
+      if (panKeys.down) dy += 1;
+      if (dx !== 0 || dy !== 0) {
+        const len = Math.hypot(dx, dy);
+        this.x += (dx / len) * this.panSpeed * dt;
+        this.y += (dy / len) * this.panSpeed * dt;
+      }
+    }
+    this.clampPosition();
+  }
+
+  clampPosition() {
+    const pad = 120;
+    this.x = clamp(this.x, -pad, WORLD_SIZE + pad);
+    this.y = clamp(this.y, -pad, WORLD_SIZE + pad);
+  }
+
+  worldToScreen(wx, wy) {
+    return {
+      x: wx - this.x + this.width * 0.5,
+      y: wy - this.y + this.height * 0.5,
+    };
+  }
+
+  screenToWorld(sx, sy) {
+    return {
+      x: sx - this.width * 0.5 + this.x,
+      y: sy - this.height * 0.5 + this.y,
+    };
+  }
+}

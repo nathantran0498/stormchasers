@@ -1,0 +1,80 @@
+/**
+ * Global gameplay balance and simulation constants.
+ * Pure data module with zero DOM/rendering dependencies.
+ */
+
+export const TEAMS = {
+  BLUE: 'blue',
+  RED: 'red',
+};
+
+export const DAMAGE_TYPES = {
+  PHYSICAL: 'physical',
+  MAGIC: 'magic',
+  TRUE: 'true',
+};
+
+export const TARGET_TYPES = {
+  SELF: 'self',
+  POINT: 'point',
+  DIRECTION: 'direction',
+  UNIT_ENEMY: 'unit_enemy',
+  UNIT_ENEMY_CHAMPION: 'unit_enemy_champion',
+};
+
+export const LEVELING = {
+  MAX_LEVEL: 18,
+  PASSIVE_XP_PER_SEC: 7,
+  MINION_XP_RANGE: 900,
+  BASE_XP_TO_LEVEL: 160,
+  XP_STEP_PER_LEVEL: 65,
+  CHAMPION_KILL_BASE_XP: 220,
+  CHAMPION_KILL_PER_LEVEL_XP: 35,
+  TURRET_DESTROY_XP: 200,
+  ULTIMATE_UNLOCK_LEVELS: [6, 11, 16],
+};
+
+export const RESPAWN = {
+  BASE_SECONDS: 6,
+  PER_LEVEL_SECONDS: 1.0,
+  MAX_SECONDS: 24,
+  FOUNTAIN_HEAL_PCT_PER_SEC: 0.14,
+  FOUNTAIN_MANA_PCT_PER_SEC: 0.16,
+  FOUNTAIN_RADIUS: 220,
+};
+
+export const COMBAT = {
+  BASE_ATTACK_WINDUP_RATIO: 0.28,
+  MIN_ATTACK_SPEED: 0.35,
+  MAX_ATTACK_SPEED: 2.5,
+  MIN_MOVE_SPEED: 110,
+  GRIEVOUS_DEFAULT_REDUCTION: 0.4,
+  TURRET_CHAMPION_AGGRO_DURATION: 3.0,
+};
+
+/**
+ * Returns total XP needed to advance from `level` to `level + 1`.
+ * @param {number} level
+ * @returns {number}
+ */
+export function getXpForNextLevel(level) {
+  if (level >= LEVELING.MAX_LEVEL) return Infinity;
+  return LEVELING.BASE_XP_TO_LEVEL + (level - 1) * LEVELING.XP_STEP_PER_LEVEL;
+}
+
+/**
+ * Returns maximum allowed rank for an ability slot at a given champion level.
+ * @param {'Q'|'W'|'E'|'R'} slot
+ * @param {number} level
+ * @returns {number}
+ */
+export function getMaxRankAtLevel(slot, level) {
+  if (slot === 'R') {
+    let unlocked = 0;
+    for (const req of LEVELING.ULTIMATE_UNLOCK_LEVELS) {
+      if (level >= req) unlocked += 1;
+    }
+    return unlocked;
+  }
+  return Math.min(5, Math.ceil(level / 2));
+}

@@ -1,0 +1,48 @@
+/**
+ * Placeholder portrait & token visual definitions for champions.
+ */
+
+function portraitSvg(gradA, gradB, ring, emblem) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${gradA}"/><stop offset="100%" stop-color="${gradB}"/></linearGradient></defs><rect width="120" height="120" rx="18" fill="url(#bg)"/><circle cx="60" cy="60" r="44" fill="none" stroke="${ring}" stroke-width="3" stroke-opacity="0.65"/>${emblem}</svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+export const CHAMPION_ASSETS = {
+  annalita: {
+    portrait: portraitSvg(
+      '#133b5c',
+      '#081829',
+      '#67e2ff',
+      '<polygon points="60,20 82,56 60,96 38,56" fill="#63dcff" fill-opacity="0.45" stroke="#bdf4ff" stroke-width="3"/><circle cx="60" cy="56" r="11" fill="#e8fbff"/>'
+    ),
+    bodyColor: '#36b5e8',
+    coreColor: '#b8f2ff',
+    weaponLabel: 'Frost Staff',
+  },
+  slayther: {
+    portrait: portraitSvg(
+      '#5c1b14',
+      '#1f0907',
+      '#ff7052',
+      '<path d="M36 86L80 34l8 8L44 92z" fill="#dce5ed"/><path d="M56 26c18 2 28 16 24 34-12-6-20-16-24-34z" fill="#ff6647" stroke="#ffc0b0" stroke-width="2"/>'
+    ),
+    bodyColor: '#d94d38',
+    coreColor: '#ffb7a3',
+    weaponLabel: 'Forged Greataxe',
+  },
+  reeva: {
+    portrait: portraitSvg(
+      '#174d22',
+      '#091f0d',
+      '#6ef076',
+      '<circle cx="60" cy="60" r="22" fill="#44c950" fill-opacity="0.35" stroke="#a6ffaa" stroke-width="3"/><circle cx="52" cy="52" r="7" fill="#beffbf"/><circle cx="70" cy="62" r="5" fill="#8eff93"/><circle cx="57" cy="73" r="6" fill="#7df084"/>'
+    ),
+    bodyColor: '#45bf55',
+    coreColor: '#c3ffc7',
+    weaponLabel: 'Toxin Rifle',
+  },
+};
+
+export function getChampionAsset(id) {
+  return CHAMPION_ASSETS[id] || CHAMPION_ASSETS.annalita;
+}

@@ -1,0 +1,152 @@
+/**
+ * Stat computation, level scaling, penetration, and damage mitigation formulas.
+ */
+
+import { COMBAT, DAMAGE_TYPES, LEVELING } from '../data/constants.js';
+import { clamp } from './math.js';
+
+/**
+ * Counts how many milestone levels (6, 11, 16) a champion has reached.
+ */
+export function getMilestoneTierCount(level, milestones = LEVELING.ULTIMATE_UNLOCK_LEVELS) {
+  let count = 0;
+  for (const m of milestones) {
+    if (level >= m) count += 1;
+  }
+  return count;
+}
+
+/**
+ * Computes Slayther's passive Armor Penetration ratio (0.15 -> 0.30).
+ */
+export function getSlaytherArmorPen(champion) {
+  if (!champion || champion.championId !== 'slayther') return 0;
+  const p = champion.def.abilities.P.params;
+  return p.baseArmorPen + getMilestoneTierCount(champion.level, p.tierLevels) * p.perTierArmorPen;
+}
+
+/**
+ * Computes Reeva's Toxin True DPS per stack (2 -> 8).
+ */
+export function getReevaToxinDpsPerStack(champion) {
+  const p = champion.def.abilities.P.params;
+  return p.baseTrueDpsPerStack + getMilestoneTierCount(champion.level, p.tierLevels) * p.perTierTrueDps;
+}
+
+/**
+ * Computes Reeva's E Penetrating Shots main-target AD multiplier.
+ */
+export function getReevaPenetratingAdMultiplier(champion, currentAd) {
+  const e = champion.def.abilities.E;
+  const tiers = getMilestoneTierCount(champion.level, e.tierLevels);
+  return e.baseAdRatio + tiers * e.tierBonusPerMilestone + (currentAd / 100) * e.per100AdBonus;
+}
+
+/**
+ * Computes effective live stats for any unit (champion, minion, structure).
+ */
+export function computeUnitStats(unit) {
+  if (unit.kind === 'champion') {
+    const s = unit.def.stats;
+    const lvOffset = unit.level - 1;
+
+    const maxHp = Math.round(s.maxHp + s.hpPerLevel * lvOffset);
+    const maxMana = Math.round(s.maxMana + s.manaPerLevel * lvOffset);
+    const hpRegen = s.hpRegen + s.hpRegenPerLevel * lvOffset;
+    const manaRegen = s.manaRegen + s.manaRegenPerLevel * lvOffset;
+    const attackDamage = s.attackDamage + s.adPerLevel * lvOffset;
+    const abilityPower = s.abilityPower + s.apPerLevel * lvOffset;
+    const baseArmor = s.armor + s.armorPerLevel * lvOffset;
+    const magicResist = s.magicResist + s.mrPerLevel * lvOffset;
+
+    const asBonusRatio = (s.asGrowthPctPerLevel / 100) * lvOffset;
+    const attackSpeed = clamp(
+      s.attackSpeed * (1 + asBonusRatio),
+      COMBAT.MIN_ATTACK_SPEED,
+      COMBAT.MAX_ATTACK_SPEED
+    );
+
+    const armorShredPct = getMaxEffectValue(unit, 'armorShred', 'pct');
+    const armor = Math.max(0, baseArmor * (1 - armorShredPct));
+
+    const slowPct = getMaxEffectValue(unit, 'slow', 'pct');
+    const msBonusPct = getMaxEffectValue(unit, 'msBonus', 'pct');
+    const moveSpeed = Math.max(
+      COMBAT.MIN_MOVE_SPEED,
+      s.moveSpeed * (1 + msBonusPct) * (1 - slowPct)
+    );
+
+    const frostbite = unit.effects.find((e) => e.type === 'frostbite');
+    const healReduction = frostbite ? frostbite.healReduction : 0;
+
+    return {
+      maxHp,
+      maxMana,
+      hpRegen,
+      manaRegen,
+      attackDamage,
+      abilityPower,
+      armor,
+      baseArmor,
+      magicResist,
+      attackSpeed,
+      attackRange: s.attackRange,
+      moveSpeed,
+      armorPenPct: getSlaytherArmorPen(unit),
+      healReduction,
+      slowPct,
+    };
+  }
+
+  // Minion or Structure
+  const armorShredPct = getMaxEffectValue(unit, 'armorShred', 'pct');
+  const slowPct = getMaxEffectValue(unit, 'slow', 'pct');
+  const frostbite = unit.effects?.find((e) => e.type === 'frostbite');
+
+  return {
+    maxHp: unit.maxHp,
+    maxMana: 0,
+    hpRegen: 0,
+    manaRegen: 0,
+    attackDamage: unit.attackDamage,
+    abilityPower: 0,
+    armor: Math.max(0, unit.armor * (1 - armorShredPct)),
+    baseArmor: unit.armor,
+    magicResist: unit.magicResist,
+    attackSpeed: unit.attackSpeed,
+    attackRange: unit.attackRange,
+    moveSpeed: unit.moveSpeed ? Math.max(COMBAT.MIN_MOVE_SPEED, unit.moveSpeed * (1 - slowPct)) : 0,
+    armorPenPct: 0,
+    healReduction: frostbite ? frostbite.healReduction : 0,
+    slowPct,
+  };
+}
+
+function getMaxEffectValue(unit, type, key) {
+  if (!unit.effects || unit.effects.length === 0) return 0;
+  let maxVal = 0;
+  for (const eff of unit.effects) {
+    if (eff.type === type && eff[key] > maxVal) {
+      maxVal = eff[key];
+    }
+  }
+  return maxVal;
+}
+
+/**
+ * Calculates post-mitigation damage using LoL-inspired Armor / MR formulas.
+ */
+export function calculateMitigatedDamage(rawDamage, damageType, defenderStats, attackerStats = null) {
+  if (rawDamage <= 0) return 0;
+  if (damageType === DAMAGE_TYPES.TRUE) return rawDamage;
+
+  if (damageType === DAMAGE_TYPES.MAGIC) {
+    const mr = Math.max(0, defenderStats.magicResist);
+    return rawDamage * (100 / (100 + mr));
+  }
+
+  // Physical damage
+  const pen = attackerStats ? attackerStats.armorPenPct || 0 : 0;
+  const effectiveArmor = Math.max(0, defenderStats.armor * (1 - pen));
+  return rawDamage * (100 / (100 + effectiveArmor));
+}

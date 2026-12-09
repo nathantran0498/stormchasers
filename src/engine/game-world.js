@@ -1,0 +1,303 @@
+/**
+ * Core simulation world container and fixed-timestep update loop.
+ * Pure gameplay logic — no DOM, Canvas, or browser APIs.
+ */
+
+import { LEVELING, RESPAWN, TEAMS } from '../data/constants.js';
+import { MAP_CONFIG } from '../data/map-config.js';
+import { MINION_WAVE_CONFIG } from '../data/minions-data.js';
+import { getChampionDef } from '../data/champions/index.js';
+import { dist } from './math.js';
+import { computeUnitStats } from './stats.js';
+import { isActionLocked, isImmobilized, updateUnitEffects } from './status-effects.js';
+import {
+  createChampion,
+  createMinion,
+  createStructure,
+  resetEntityIds,
+} from './entities.js';
+import {
+  canTargetUnit,
+  dealDamage,
+  grantXp,
+  healUnit,
+  tryBasicAttack,
+  updateProjectiles,
+} from './combat.js';
+import { onAbilityProjectileHit, updateChampionLeaps, updateZones } from './ability-system.js';
+import {
+  moveUnitToward,
+  updateBotChampionsAI,
+  updateMinionsAI,
+  updateTurretsAI,
+} from './ai.js';
+
+export class GameWorld {
+  constructor({ playerChampionId, enemyChampionId }) {
+    resetEntityIds();
+
+    this.phase = 'playing'; // 'playing' | 'ended'
+    this.winner = null;
+    this.elapsedTime = 0;
+
+    this.champions = [];
+    this.minions = [];
+    this.structures = [];
+    this.projectiles = [];
+    this.zones = [];
+    this.vfx = [];
+    this.feed = [];
+    this.selectedTargetId = null;
+
+    // Spawn structures (2 turrets + 1 nexus per team)
+    for (const cfg of MAP_CONFIG.structures) {
+      this.structures.push(createStructure(cfg));
+    }
+
+    // Spawn Player (Blue Team) and Enemy Bot (Red Team)
+    const playerDef = getChampionDef(playerChampionId);
+    const botDef = getChampionDef(enemyChampionId);
+
+    this.player = createChampion(playerDef, TEAMS.BLUE, true);
+    this.enemyBot = createChampion(botDef, TEAMS.RED, false);
+    this.champions.push(this.player, this.enemyBot);
+
+    // Wave spawner state
+    this.nextWaveTime = MINION_WAVE_CONFIG.initialDelay;
+    this.waveCount = 0;
+    this.pendingSpawns = [];
+
+    this.addFeedMessage(
+      `Match started: ${this.player.name} (Blue) vs ${this.enemyBot.name} (Red)!`,
+      'highlight'
+    );
+  }
+
+  getAllUnits() {
+    return [...this.champions, ...this.minions, ...this.structures];
+  }
+
+  findUnitById(id) {
+    if (!id) return null;
+    for (const c of this.champions) if (c.id === id) return c;
+    for (const m of this.minions) if (m.id === id) return m;
+    for (const s of this.structures) if (s.id === id) return s;
+    return null;
+  }
+
+  getEnemiesOf(team) {
+    const result = [];
+    for (const c of this.champions) if (c.alive && c.team !== team) result.push(c);
+    for (const m of this.minions) if (m.alive && m.team !== team) result.push(m);
+    for (const s of this.structures) if (s.alive && s.team !== team) result.push(s);
+    return result;
+  }
+
+  pushVfx(effect) {
+    this.vfx.push({
+      ...effect,
+      elapsed: 0,
+    });
+  }
+
+  addFeedMessage(text, tone = 'normal') {
+    this.feed.unshift({
+      text,
+      tone,
+      time: this.elapsedTime,
+    });
+    if (this.feed.length > 6) this.feed.pop();
+  }
+
+  issuePlayerMove(x, y) {
+    if (this.phase !== 'playing' || !this.player.alive) return;
+    if (isActionLocked(this.player)) return;
+    this.player.attackTargetId = null;
+    this.player.moveTarget = { x, y };
+    this.pushVfx({
+      type: 'moveClick',
+      x,
+      y,
+      radius: 18,
+      color: '#57e39c',
+      duration: 0.42,
+    });
+  }
+
+  issuePlayerSelectAndAttack(targetUnit) {
+    if (!targetUnit) {
+      this.selectedTargetId = null;
+      return;
+    }
+    this.selectedTargetId = targetUnit.id;
+    if (this.phase !== 'playing' || !this.player.alive) return;
+    if (isActionLocked(this.player)) return;
+
+    if (canTargetUnit(this, this.player, targetUnit)) {
+      this.player.attackTargetId = targetUnit.id;
+      this.player.moveTarget = null;
+    }
+  }
+
+  stopPlayerActions() {
+    if (!this.player) return;
+    this.player.moveTarget = null;
+    this.player.attackTargetId = null;
+  }
+
+  step(dt) {
+    if (this.phase !== 'playing') {
+      this.updateVfx(dt);
+      return;
+    }
+
+    const clampedDt = Math.min(dt, 0.05);
+    this.elapsedTime += clampedDt;
+
+    this.updateWaveSpawner(clampedDt);
+    this.updateChampions(clampedDt);
+    updateChampionLeaps(this, clampedDt);
+    updateZones(this, clampedDt);
+    updateProjectiles(this, clampedDt, onAbilityProjectileHit);
+
+    // Update effects on all living units
+    for (const unit of this.getAllUnits()) {
+      if (unit.alive) {
+        if (unit.attackCooldown > 0) {
+          unit.attackCooldown = Math.max(0, unit.attackCooldown - clampedDt);
+        }
+        updateUnitEffects(this, unit, clampedDt, dealDamage);
+      }
+    }
+
+    updateMinionsAI(this, clampedDt);
+    updateTurretsAI(this, clampedDt);
+    updateBotChampionsAI(this, clampedDt);
+
+    // Clean up dead minions
+    this.minions = this.minions.filter((m) => m.alive);
+    this.updateVfx(clampedDt);
+  }
+
+  updateWaveSpawner(dt) {
+    if (this.elapsedTime >= this.nextWaveTime) {
+      this.waveCount += 1;
+      this.nextWaveTime += MINION_WAVE_CONFIG.spawnInterval;
+      const elapsedMin = this.elapsedTime / 60;
+
+      for (let i = 0; i < MINION_WAVE_CONFIG.meleeCount; i += 1) {
+        this.pendingSpawns.push({
+          delay: i * MINION_WAVE_CONFIG.spawnStaggerSeconds,
+          type: 'melee',
+          elapsedMin,
+        });
+      }
+      for (let i = 0; i < MINION_WAVE_CONFIG.casterCount; i += 1) {
+        this.pendingSpawns.push({
+          delay:
+            (MINION_WAVE_CONFIG.meleeCount + i) * MINION_WAVE_CONFIG.spawnStaggerSeconds,
+          type: 'caster',
+          elapsedMin,
+        });
+      }
+
+      if (this.waveCount === 1) {
+        this.addFeedMessage('Minions have spawned!', 'normal');
+      }
+    }
+
+    const remaining = [];
+    for (const item of this.pendingSpawns) {
+      item.delay -= dt;
+      if (item.delay <= 0) {
+        this.minions.push(createMinion(item.type, TEAMS.BLUE, item.elapsedMin));
+        this.minions.push(createMinion(item.type, TEAMS.RED, item.elapsedMin));
+      } else {
+        remaining.push(item);
+      }
+    }
+    this.pendingSpawns = remaining;
+  }
+
+  updateChampions(dt) {
+    for (const c of this.champions) {
+      // Respawn timer
+      if (!c.alive) {
+        c.respawnTimer -= dt;
+        if (c.respawnTimer <= 0) {
+          c.alive = true;
+          c.respawnTimer = 0;
+          c.x = c.spawnX;
+          c.y = c.spawnY;
+          c.effects = [];
+          const stats = computeUnitStats(c);
+          c.hp = stats.maxHp;
+          c.mana = stats.maxMana;
+          this.addFeedMessage(`${c.name} has respawned!`, 'normal');
+        }
+        continue;
+      }
+
+      // Ability cooldowns
+      for (const slot of ['Q', 'W', 'E', 'R']) {
+        if (c.cooldowns[slot] > 0) {
+          c.cooldowns[slot] = Math.max(0, c.cooldowns[slot] - dt);
+        }
+      }
+
+      // Passive XP trickle after waves begin
+      if (this.elapsedTime >= MINION_WAVE_CONFIG.initialDelay) {
+        grantXp(this, c, LEVELING.PASSIVE_XP_PER_SEC * dt);
+      }
+
+      const stats = computeUnitStats(c);
+
+      // Base regen
+      c.hp = Math.min(stats.maxHp, c.hp + stats.hpRegen * dt * (1 - stats.healReduction));
+      c.mana = Math.min(stats.maxMana, c.mana + stats.manaRegen * dt);
+
+      // Fountain healing
+      const fountain = MAP_CONFIG.fountains[c.team];
+      if (dist(c, fountain) <= fountain.radius) {
+        const healAmt = stats.maxHp * RESPAWN.FOUNTAIN_HEAL_PCT_PER_SEC * dt;
+        c.hp = Math.min(stats.maxHp, c.hp + healAmt);
+        c.mana = Math.min(stats.maxMana, c.mana + stats.maxMana * RESPAWN.FOUNTAIN_MANA_PCT_PER_SEC * dt);
+      }
+
+      if (isActionLocked(c)) continue;
+
+      // Player movement & basic attack target execution
+      if (c.isPlayer) {
+        if (c.attackTargetId) {
+          const target = this.findUnitById(c.attackTargetId);
+          if (!canTargetUnit(this, c, target)) {
+            c.attackTargetId = null;
+          } else {
+            const d = dist(c, target);
+            if (d <= stats.attackRange + target.radius * 0.45) {
+              tryBasicAttack(this, c, target);
+            } else if (!isImmobilized(c)) {
+              moveUnitToward(c, target.x, target.y, stats.moveSpeed, dt);
+            }
+          }
+        } else if (c.moveTarget && !isImmobilized(c)) {
+          const arrived = moveUnitToward(c, c.moveTarget.x, c.moveTarget.y, stats.moveSpeed, dt);
+          if (arrived) {
+            c.moveTarget = null;
+          }
+        }
+      }
+    }
+  }
+
+  updateVfx(dt) {
+    const next = [];
+    for (const v of this.vfx) {
+      v.elapsed += dt;
+      if (v.elapsed < v.duration) {
+        next.push(v);
+      }
+    }
+    this.vfx = next;
+  }
+}

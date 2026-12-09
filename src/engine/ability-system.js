@@ -1,0 +1,661 @@
+/**
+ * Data-driven ability validation, casting, skillshots, ground zones, and leaps.
+ */
+
+import { DAMAGE_TYPES, getMaxRankAtLevel, TARGET_TYPES } from '../data/constants.js';
+import {
+  angleBetween,
+  clamp,
+  constrainToPlayableLane,
+  dist,
+  normalize,
+  projectPointOntoSegment,
+} from './math.js';
+import { createProjectile, createZone } from './entities.js';
+import { computeUnitStats } from './stats.js';
+import {
+  applyFrostbite,
+  applyTimedEffect,
+  applyToxinStacks,
+  getToxinStacks,
+  isActionLocked,
+  isImmobilized,
+  triggerUnstableFrostbite,
+} from './status-effects.js';
+import { canTargetUnit, dealDamage } from './combat.js';
+
+export function canRankUpAbility(champion, slot) {
+  if (!champion || champion.skillPoints <= 0) return false;
+  const def = champion.def.abilities[slot];
+  if (!def) return false;
+  const maxForLevel = getMaxRankAtLevel(slot, champion.level);
+  return champion.ranks[slot] < Math.min(def.maxRank, maxForLevel);
+}
+
+export function rankUpAbility(champion, slot) {
+  if (!canRankUpAbility(champion, slot)) return false;
+  champion.ranks[slot] += 1;
+  champion.skillPoints -= 1;
+  return true;
+}
+
+export function getAbilityCost(champion, slot) {
+  const rank = champion.ranks[slot];
+  if (rank <= 0) return 0;
+  const ab = champion.def.abilities[slot];
+  return ab.cost[rank - 1] ?? 0;
+}
+
+export function getAbilityMaxCooldown(champion, slot) {
+  const rank = champion.ranks[slot];
+  if (rank <= 0) return 0;
+  const ab = champion.def.abilities[slot];
+  return ab.cooldown[rank - 1] ?? 0;
+}
+
+export function canCastAbility(world, champion, slot, payload = {}) {
+  if (!champion || !champion.alive || isActionLocked(champion)) return { ok: false, reason: 'locked' };
+  const rank = champion.ranks[slot];
+  if (rank <= 0) return { ok: false, reason: 'unlearned' };
+  if (champion.cooldowns[slot] > 0) return { ok: false, reason: 'cooldown' };
+
+  const cost = getAbilityCost(champion, slot);
+  if (champion.mana < cost) return { ok: false, reason: 'mana' };
+
+  const ab = champion.def.abilities[slot];
+  if (ab.targetType === TARGET_TYPES.UNIT_ENEMY || ab.targetType === TARGET_TYPES.UNIT_ENEMY_CHAMPION) {
+    const target = world.findUnitById(payload.targetId);
+    if (!target || !canTargetUnit(world, champion, target)) {
+      return { ok: false, reason: 'no_target' };
+    }
+    if (ab.targetType === TARGET_TYPES.UNIT_ENEMY_CHAMPION && target.kind !== 'champion') {
+      return { ok: false, reason: 'need_champion' };
+    }
+    if (dist(champion, target) > ab.range + target.radius * 0.5) {
+      return { ok: false, reason: 'out_of_range' };
+    }
+    if (champion.championId === 'slayther' && slot === 'R' && isImmobilized(champion)) {
+      return { ok: false, reason: 'rooted' };
+    }
+  }
+
+  return { ok: true };
+}
+
+export function castAbility(world, champion, slot, payload = {}) {
+  const check = canCastAbility(world, champion, slot, payload);
+  if (!check.ok) return check;
+
+  const rank = champion.ranks[slot];
+  const ab = champion.def.abilities[slot];
+  const stats = computeUnitStats(champion);
+
+  champion.mana -= getAbilityCost(champion, slot);
+  champion.cooldowns[slot] = getAbilityMaxCooldown(champion, slot);
+
+  // Face cast point or target when directional/targeted
+  if (payload.targetId) {
+    const t = world.findUnitById(payload.targetId);
+    if (t) champion.facing = angleBetween(champion, t);
+  } else if (payload.x !== undefined && payload.y !== undefined) {
+    if (dist(champion, payload) > 4) {
+      champion.facing = angleBetween(champion, payload);
+    }
+  }
+
+  const key = `${champion.championId}_${slot}`;
+  switch (key) {
+    case 'annalita_Q':
+      castAnnalitaQ(world, champion, ab, rank, stats, payload);
+      break;
+    case 'annalita_W':
+      castAnnalitaW(world, champion, ab, payload);
+      break;
+    case 'annalita_E':
+      castAnnalitaE(world, champion, ab, rank, stats, payload);
+      break;
+    case 'annalita_R':
+      castAnnalitaR(world, champion, ab, rank, stats, payload);
+      break;
+
+    case 'slayther_Q':
+      castSlaytherQ(world, champion, ab, rank, stats);
+      break;
+    case 'slayther_W':
+      castSlaytherW(world, champion, ab, rank);
+      break;
+    case 'slayther_E':
+      castSlaytherE(world, champion, ab, rank);
+      break;
+    case 'slayther_R':
+      castSlaytherR(world, champion, ab, rank, stats, payload);
+      break;
+
+    case 'reeva_Q':
+      castReevaQ(world, champion, ab, rank, stats, payload);
+      break;
+    case 'reeva_W':
+      castReevaW(world, champion, ab, payload);
+      break;
+    case 'reeva_E':
+      castReevaE(world, champion, ab);
+      break;
+    case 'reeva_R':
+      castReevaR(world, champion, ab, rank, stats);
+      break;
+  }
+
+  return { ok: true };
+}
+
+/* ==================== ANNALITA ==================== */
+
+function castAnnalitaQ(world, caster, ab, rank, stats, payload) {
+  const dir = getCastDirection(caster, payload);
+  const startX = caster.x + dir.x * 20;
+  const startY = caster.y + dir.y * 20;
+  const endX = caster.x + dir.x * ab.range;
+  const endY = caster.y + dir.y * ab.range;
+  const pParams = caster.def.abilities.P.params;
+  const rawDmg = ab.baseDamage[rank - 1] + ab.apRatio * stats.abilityPower;
+
+  world.pushVfx({
+    type: 'spikeLine',
+    x1: startX,
+    y1: startY,
+    x2: endX,
+    y2: endY,
+    width: ab.width,
+    tipStartRatio: ab.tipStartRatio,
+    color: '#6ce3ff',
+    duration: 0.45,
+  });
+
+  for (const enemy of world.getEnemiesOf(caster.team)) {
+    if (!canTargetUnit(world, caster, enemy)) continue;
+    const seg = projectPointOntoSegment(enemy.x, enemy.y, startX, startY, endX, endY);
+    if (seg.dist <= ab.width * 0.5 + enemy.radius) {
+      const empowered = triggerUnstableFrostbite(enemy, pParams);
+      dealDamage(world, caster, enemy, rawDmg, DAMAGE_TYPES.MAGIC);
+      applyTimedEffect(enemy, {
+        type: 'slow',
+        tag: 'annalita_q_slow',
+        pct: ab.slowPct,
+        remaining: ab.slowDuration,
+      });
+
+      if (seg.t >= ab.tipStartRatio) {
+        const rootDur = empowered ? ab.empoweredRootDuration : ab.rootDuration;
+        applyTimedEffect(enemy, {
+          type: 'root',
+          tag: 'annalita_q_root',
+          remaining: rootDur,
+        });
+        world.pushVfx({
+          type: 'floatingText',
+          x: enemy.x,
+          y: enemy.y - enemy.radius - 24,
+          text: empowered ? 'EMPOWERED ROOT!' : 'ROOTED',
+          color: '#b8f5ff',
+          duration: 0.9,
+        });
+      }
+      applyFrostbite(enemy, caster, pParams);
+    }
+  }
+}
+
+function castAnnalitaW(world, caster, ab, payload) {
+  const pos = clampTargetPoint(caster, payload, ab.range);
+  world.zones.push(
+    createZone({
+      kind: 'pillar_of_ice',
+      team: caster.team,
+      ownerId: caster.id,
+      x: pos.x,
+      y: pos.y,
+      radius: ab.radius,
+      coreRadius: ab.coreRadius,
+      auraRadius: ab.auraRadius,
+      duration: ab.duration,
+      slowPct: ab.slowPct,
+      allyMsBonusPct: ab.allyMsBonusPct,
+      color: '#67e0ff',
+    })
+  );
+}
+
+function castAnnalitaE(world, caster, ab, rank, stats, payload) {
+  const dir = getCastDirection(caster, payload);
+  world.projectiles.push(
+    createProjectile({
+      kind: 'skillshot',
+      abilityKey: 'annalita_E',
+      team: caster.team,
+      ownerId: caster.id,
+      x: caster.x + dir.x * 24,
+      y: caster.y + dir.y * 24,
+      vx: dir.x,
+      vy: dir.y,
+      speed: ab.speed,
+      maxRange: ab.range,
+      radius: ab.projectileRadius,
+      pierce: false,
+      color: '#8cecff',
+      normalDamage: ab.baseDamage[rank - 1] + ab.apRatio * stats.abilityPower,
+      empoweredDamage: ab.empoweredBaseDamage[rank - 1] + ab.empoweredApRatio * stats.abilityPower,
+    })
+  );
+}
+
+function castAnnalitaR(world, caster, ab, rank, stats, payload) {
+  const target = world.findUnitById(payload.targetId);
+  if (!target) return;
+  const pParams = caster.def.abilities.P.params;
+  const empowered = triggerUnstableFrostbite(target, pParams);
+  const rawDmg = ab.baseDamage[rank - 1] + ab.apRatio * stats.abilityPower;
+
+  dealDamage(world, caster, target, rawDmg, DAMAGE_TYPES.MAGIC);
+  if (target.alive) {
+    applyFrostbite(target, caster, pParams);
+    applyTimedEffect(target, {
+      type: 'stasis',
+      tag: 'annalita_r_stasis',
+      remaining: ab.stasisDuration,
+    });
+    target.moveTarget = null;
+    target.attackTargetId = null;
+
+    world.pushVfx({
+      type: 'floatingText',
+      x: target.x,
+      y: target.y - target.radius - 26,
+      text: empowered ? 'CRYSTALLIZED!' : 'STASIS',
+      color: '#d4f7ff',
+      duration: 1.2,
+    });
+  }
+
+  world.pushVfx({
+    type: 'ring',
+    x: target.x,
+    y: target.y,
+    radius: 75,
+    color: '#99e6ff',
+    duration: 0.55,
+  });
+}
+
+/* ==================== SLAYTHER ==================== */
+
+function castSlaytherQ(world, caster, ab, rank, stats) {
+  const rawDmg = ab.baseDamage[rank - 1] + ab.adRatio[rank - 1] * stats.attackDamage;
+
+  world.pushVfx({
+    type: 'ring',
+    x: caster.x,
+    y: caster.y,
+    radius: ab.radius,
+    color: '#ff714d',
+    duration: 0.3,
+    fillAlpha: 0.22,
+  });
+
+  for (const enemy of world.getEnemiesOf(caster.team)) {
+    if (!canTargetUnit(world, caster, enemy)) continue;
+    if (dist(caster, enemy) <= ab.radius + enemy.radius) {
+      dealDamage(world, caster, enemy, rawDmg, DAMAGE_TYPES.PHYSICAL);
+    }
+  }
+}
+
+function castSlaytherW(world, caster, ab, rank) {
+  applyTimedEffect(caster, {
+    type: 'slaytherW',
+    tag: 'slayther_w',
+    remaining: ab.buffDuration,
+    adMultiplier: ab.adMultiplier[rank - 1],
+    championHealRatio: ab.championHealRatio,
+    nonChampionHealRatio: ab.nonChampionHealRatio,
+  });
+  // Crisp basic-attack reset
+  caster.attackCooldown = 0;
+
+  world.pushVfx({
+    type: 'ring',
+    x: caster.x,
+    y: caster.y,
+    radius: 44,
+    color: '#ffb76b',
+    duration: 0.35,
+  });
+}
+
+function castSlaytherE(world, caster, ab, rank) {
+  const shredPct = ab.armorShredPct[rank - 1];
+
+  world.pushVfx({
+    type: 'ring',
+    x: caster.x,
+    y: caster.y,
+    radius: ab.radius,
+    color: '#ff5268',
+    duration: 0.4,
+    fillAlpha: 0.16,
+  });
+
+  for (const enemy of world.getEnemiesOf(caster.team)) {
+    if (!canTargetUnit(world, caster, enemy)) continue;
+    if (dist(caster, enemy) <= ab.radius + enemy.radius) {
+      applyTimedEffect(enemy, {
+        type: 'armorShred',
+        tag: 'slayther_e_shred',
+        pct: shredPct,
+        remaining: ab.duration,
+      });
+      applyTimedEffect(enemy, {
+        type: 'slow',
+        tag: 'slayther_e_slow',
+        pct: ab.slowPct,
+        remaining: ab.duration,
+      });
+    }
+  }
+}
+
+function castSlaytherR(world, caster, ab, rank, stats, payload) {
+  const target = world.findUnitById(payload.targetId);
+  if (!target) return;
+
+  const threshold = ab.baseThreshold[rank - 1] + ab.adRatio * stats.attackDamage;
+  caster.moveTarget = null;
+  caster.activeLeap = {
+    startX: caster.x,
+    startY: caster.y,
+    targetId: target.id,
+    elapsed: 0,
+    duration: ab.leapDuration,
+    threshold,
+  };
+}
+
+/* ==================== REEVA ==================== */
+
+function castReevaQ(world, caster, ab, rank, stats, payload) {
+  const target = world.findUnitById(payload.targetId);
+  if (!target) return;
+  const rawDmg = ab.baseDamage[rank - 1] + ab.adRatio * stats.attackDamage;
+
+  world.projectiles.push(
+    createProjectile({
+      kind: 'targetedAbility',
+      abilityKey: 'reeva_Q',
+      team: caster.team,
+      ownerId: caster.id,
+      targetId: target.id,
+      x: caster.x,
+      y: caster.y,
+      speed: ab.projectileSpeed,
+      radius: 10,
+      damage: rawDmg,
+      toxinStacks: ab.toxinStacks,
+      color: '#82ff85',
+    })
+  );
+}
+
+function castReevaW(world, caster, ab, payload) {
+  const pos = clampTargetPoint(caster, payload, ab.range);
+  world.zones.push(
+    createZone({
+      kind: 'chemical_strand',
+      team: caster.team,
+      ownerId: caster.id,
+      x: pos.x,
+      y: pos.y,
+      radius: ab.radius,
+      duration: ab.duration,
+      slowPct: ab.slowPct,
+      toxinTickInterval: ab.toxinTickInterval,
+      endRootDuration: ab.endRootDuration,
+      color: '#5ce35f',
+    })
+  );
+}
+
+function castReevaE(world, caster, ab) {
+  applyTimedEffect(caster, {
+    type: 'reevaE',
+    tag: 'reeva_e',
+    remaining: ab.duration,
+    pierceLength: ab.pierceLength,
+    pierceWidth: ab.pierceWidth,
+    secondaryMult: ab.secondaryDamageMultiplier,
+  });
+
+  world.pushVfx({
+    type: 'ring',
+    x: caster.x,
+    y: caster.y,
+    radius: 44,
+    color: '#6effa8',
+    duration: 0.35,
+  });
+}
+
+function castReevaR(world, caster, ab, rank, stats) {
+  const baseDmg = ab.baseDamage[rank - 1] + ab.adRatio * stats.attackDamage;
+  const perStackDmg = ab.perStackBaseDamage[rank - 1] + ab.perStackAdRatio * stats.attackDamage;
+
+  world.pushVfx({
+    type: 'ring',
+    x: caster.x,
+    y: caster.y,
+    radius: ab.radius,
+    color: '#84ff4d',
+    duration: 0.45,
+    fillAlpha: 0.24,
+  });
+
+  for (const enemy of world.getEnemiesOf(caster.team)) {
+    if (!canTargetUnit(world, caster, enemy)) continue;
+    if (dist(caster, enemy) <= ab.radius + enemy.radius) {
+      const stacks = getToxinStacks(enemy);
+      const totalRaw = baseDmg + stacks * perStackDmg;
+      dealDamage(world, caster, enemy, totalRaw, DAMAGE_TYPES.PHYSICAL);
+      applyToxinStacks(enemy, caster, 1);
+    }
+  }
+}
+
+/* ==================== PROJECTILE, ZONE, LEAP UPDATES ==================== */
+
+export function onAbilityProjectileHit(world, proj, target, owner) {
+  if (!owner) return;
+
+  if (proj.abilityKey === 'annalita_E') {
+    const pParams = owner.def.abilities.P.params;
+    const empowered = triggerUnstableFrostbite(target, pParams);
+    const dmg = empowered ? proj.empoweredDamage : proj.normalDamage;
+    dealDamage(world, owner, target, dmg, DAMAGE_TYPES.MAGIC);
+    applyFrostbite(target, owner, pParams);
+
+    world.pushVfx({
+      type: 'burst',
+      x: target.x,
+      y: target.y,
+      radius: empowered ? 54 : 34,
+      color: empowered ? '#ffffff' : '#7ae8ff',
+      duration: 0.3,
+    });
+    return;
+  }
+
+  if (proj.abilityKey === 'reeva_Q') {
+    dealDamage(world, owner, target, proj.damage, DAMAGE_TYPES.PHYSICAL);
+    applyToxinStacks(target, owner, proj.toxinStacks);
+    world.pushVfx({
+      type: 'burst',
+      x: target.x,
+      y: target.y,
+      radius: 30,
+      color: '#7bf589',
+      duration: 0.25,
+    });
+  }
+}
+
+export function updateZones(world, dt) {
+  const nextZones = [];
+
+  for (const z of world.zones) {
+    z.elapsed += dt;
+    z.tickAccum += dt;
+    const owner = world.findUnitById(z.ownerId);
+
+    if (z.kind === 'pillar_of_ice') {
+      if (owner && owner.alive && dist(owner, z) <= z.auraRadius) {
+        applyTimedEffect(owner, {
+          type: 'msBonus',
+          tag: 'annalita_w_ms',
+          pct: z.allyMsBonusPct,
+          remaining: 0.25,
+        });
+      }
+
+      const pParams = owner?.def?.abilities?.P?.params;
+      for (const enemy of world.getEnemiesOf(z.team)) {
+        if (!canTargetUnit(world, { team: z.team }, enemy)) continue;
+        if (dist(enemy, z) <= z.radius + enemy.radius) {
+          applyTimedEffect(enemy, {
+            type: 'slow',
+            tag: 'annalita_w_slow',
+            pct: z.slowPct,
+            remaining: 0.25,
+          });
+          if (owner && pParams) {
+            applyFrostbite(enemy, owner, pParams, { fromWZone: true });
+          }
+        }
+      }
+    }
+
+    if (z.kind === 'chemical_strand') {
+      const applyTickToxin = z.tickAccum >= z.toxinTickInterval;
+      if (applyTickToxin) {
+        z.tickAccum -= z.toxinTickInterval;
+      }
+
+      for (const enemy of world.getEnemiesOf(z.team)) {
+        if (!canTargetUnit(world, { team: z.team }, enemy)) continue;
+        if (dist(enemy, z) <= z.radius + enemy.radius) {
+          applyTimedEffect(enemy, {
+            type: 'slow',
+            tag: 'reeva_w_slow',
+            pct: z.slowPct,
+            remaining: 0.25,
+          });
+          if (applyTickToxin && owner) {
+            applyToxinStacks(enemy, owner, 1);
+          }
+        }
+      }
+
+      // Root on dissipation
+      if (z.elapsed >= z.duration) {
+        for (const enemy of world.getEnemiesOf(z.team)) {
+          if (!canTargetUnit(world, { team: z.team }, enemy)) continue;
+          if (dist(enemy, z) <= z.radius + enemy.radius) {
+            applyTimedEffect(enemy, {
+              type: 'root',
+              tag: 'reeva_w_root',
+              remaining: z.endRootDuration,
+            });
+            world.pushVfx({
+              type: 'floatingText',
+              x: enemy.x,
+              y: enemy.y - enemy.radius - 22,
+              text: 'ROOTED',
+              color: '#9aff96',
+              duration: 0.85,
+            });
+          }
+        }
+      }
+    }
+
+    if (z.elapsed < z.duration) {
+      nextZones.push(z);
+    }
+  }
+
+  world.zones = nextZones;
+}
+
+export function updateChampionLeaps(world, dt) {
+  for (const champ of world.champions) {
+    if (!champ.alive || !champ.activeLeap) continue;
+
+    const leap = champ.activeLeap;
+    const target = world.findUnitById(leap.targetId);
+    leap.elapsed += dt;
+    const t = clamp(leap.elapsed / leap.duration, 0, 1);
+
+    if (target && target.alive) {
+      const dir = normalize(target.x - leap.startX, target.y - leap.startY);
+      const stopDist = Math.max(0, dir.len - (champ.radius + target.radius + 8));
+      const destX = leap.startX + dir.x * stopDist;
+      const destY = leap.startY + dir.y * stopDist;
+      champ.x = leap.startX + (destX - leap.startX) * t;
+      champ.y = leap.startY + (destY - leap.startY) * t;
+      champ.facing = Math.atan2(dir.y, dir.x);
+    }
+
+    if (t >= 1) {
+      champ.activeLeap = null;
+      if (target && target.alive && canTargetUnit(world, champ, target)) {
+        const shouldExecute = target.hp < leap.threshold;
+        if (shouldExecute) {
+          dealDamage(world, champ, target, target.hp + 999, DAMAGE_TYPES.TRUE, {
+            isExecute: true,
+          });
+        } else {
+          dealDamage(world, champ, target, leap.threshold, DAMAGE_TYPES.PHYSICAL);
+        }
+
+        world.pushVfx({
+          type: 'burst',
+          x: target.x,
+          y: target.y,
+          radius: shouldExecute ? 90 : 58,
+          color: shouldExecute ? '#ff2942' : '#ff8052',
+          duration: 0.45,
+        });
+      }
+    }
+  }
+}
+
+/* ==================== HELPERS ==================== */
+
+function getCastDirection(caster, payload) {
+  if (payload.x !== undefined && payload.y !== undefined) {
+    const n = normalize(payload.x - caster.x, payload.y - caster.y);
+    if (n.len > 1e-3) return { x: n.x, y: n.y };
+  }
+  return { x: Math.cos(caster.facing), y: Math.sin(caster.facing) };
+}
+
+function clampTargetPoint(caster, payload, maxRange) {
+  const tx = payload.x ?? caster.x;
+  const ty = payload.y ?? caster.y;
+  const d = Math.hypot(tx - caster.x, ty - caster.y);
+  let rx = tx;
+  let ry = ty;
+  if (d > maxRange) {
+    const n = normalize(tx - caster.x, ty - caster.y);
+    rx = caster.x + n.x * maxRange;
+    ry = caster.y + n.y * maxRange;
+  }
+  return constrainToPlayableLane(rx, ry, 24);
+}
