@@ -3,28 +3,27 @@
  */
 
 import { getMovementDestination, steerAroundStructures } from './collision.js';
-import { TEAMS } from '../data/constants.js';
+import { TEAMS, LANE_COMBAT_RANGE } from '../data/constants.js';
 import { MAP_CONFIG } from '../data/map-config.js';
 import { angleBetween, constrainToPlayableLane, dist, normalize } from './math.js';
 import { computeUnitStats } from './stats.js';
-import { isActionLocked, isImmobilized, isUntargetable } from './status-effects.js';
+import { cancelPendingAction, isActionLocked, isImmobilized, isUntargetable } from './status-effects.js';
 import { canTargetUnit, tryBasicAttack } from './combat.js';
 import { canCastAbility, canRankUpAbility, castAbility, rankUpAbility } from './ability-system.js';
 
 export function updateMinionsAI(world, dt) {
   for (const m of world.minions) {
     if (!m.alive) continue;
-    if (isActionLocked(m)) continue;
 
     const stats = computeUnitStats(m);
-    const aggroRange = Math.max(360, stats.attackRange + 80);
-
-    // Find best enemy target
-    let target = world.findUnitById(m.attackTargetId);
-    if (!canTargetUnit(world, m, target) || dist(m, target) > aggroRange + 60) {
-      target = findMinionTarget(world, m, aggroRange);
-      m.attackTargetId = target ? target.id : null;
-    }
+    const forced = world.findUnitById(m.championAggroId);
+    const defending = canTargetUnit(world, m, forced) && dist(m, forced) <= LANE_COMBAT_RANGE;
+    if (!defending) m.championAggroId = null;
+    // Re-evaluate priorities so an arriving minion immediately outranks a champion.
+    const target = defending ? forced : findMinionTarget(world, m, LANE_COMBAT_RANGE);
+    if (m.pendingAction?.kind === 'attack' && m.pendingAction.targetId !== target?.id) cancelPendingAction(m);
+    m.attackTargetId = target?.id ?? null;
+    if (isActionLocked(m)) continue;
 
     if (target) {
       const d = dist(m, target);
@@ -56,13 +55,11 @@ function findMinionTarget(world, minion, range) {
   if (enemies.length === 0) return null;
 
   const minions = enemies.filter((e) => e.kind === 'minion');
-  if (minions.length > 0) return closestTo(minion, minions);
-
   const structures = enemies.filter((e) => e.kind === 'structure');
   const champs = enemies.filter((e) => e.kind === 'champion');
-  if (champs.length > 0 && structures.length === 0) return closestTo(minion, champs);
-  if (structures.length > 0) return closestTo(minion, structures);
-  return closestTo(minion, enemies);
+  const candidates = minions.length ? minions : structures.length ? structures : champs;
+  // Retain an equally ranked target so slight motion cannot restart every swing.
+  return candidates.find(e => e.id === minion.attackTargetId) ?? closestTo(minion, candidates);
 }
 
 export function updateTurretsAI(world, dt) {

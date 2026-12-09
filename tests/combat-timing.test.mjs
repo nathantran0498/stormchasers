@@ -186,7 +186,7 @@ test('Slayther Q/E/R wait before applying their effects', () => {
 });
 
 test('drawing ratio, new movement speeds and attack ranges match the requested values', () => {
-  assert.equal(CHAMPION_DRAW_HEIGHT / TURRET_DRAW_HEIGHT, 0.6);
+  assert.equal(CHAMPION_DRAW_HEIGHT / TURRET_DRAW_HEIGHT, 0.4);
   for (const [id, range, speed] of [['annalita', 325, 285], ['slayther', 155, 280], ['reeva', 350, 290]]) {
     const world = setup(id);
     const stats = computeUnitStats(world.player);

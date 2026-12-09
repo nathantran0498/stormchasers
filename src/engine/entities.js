@@ -102,6 +102,7 @@ export function createMinion(typeKey, team, elapsedMinutes = 0) {
 
     pendingAction: null,
     waypointIndex: 0,
+    championAggroId: null,
     attackTargetId: null,
     attackCooldown: 0,
     effects: [],

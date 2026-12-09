@@ -8,6 +8,9 @@ export const TEAMS = {
   RED: 'red',
 };
 
+// Center-to-center acquisition, protection, disengage and turret range.
+export const LANE_COMBAT_RANGE = 380;
+
 export const DAMAGE_TYPES = {
   PHYSICAL: 'physical',
   MAGIC: 'magic',

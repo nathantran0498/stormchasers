@@ -3,10 +3,10 @@ import { CHAMPION_DRAW_HEIGHT } from '../../assets/sprites/unit-sizes.js';
 import { resolveSpriteFacing } from './sprite-direction.js';
 import { hasStatus } from '../engine/status-effects.js';
 
+import { CHAMPION_ACTION_ROWS as ACTION_ROWS, CHAMPION_FRAME_COUNT as COLUMNS, championActionPhase } from './champion-animation.js';
+import { prepareChampionFrames } from './champion-frames.js';
 const SHEETS = { annalita: ANNALITA_SHEET, slayther: SLAYTHER_SHEET, reeva: REEVA_SHEET };
-const CAST_ROWS = { Q: 3, W: 4, E: 5, R: 6 };
-const COLUMNS = 6;
-const ROWS = 8;
+const CAST_ROWS = ACTION_ROWS;
 
 export class ChampionSprite {
   constructor() {
@@ -22,47 +22,49 @@ export class ChampionSprite {
     const moving = distance > 0.05 && !unit.activeLeap;
     const stride = (previous?.stride ?? 0) + distance / 90 * COLUMNS;
     const direction = resolveSpriteFacing(unit.facing, previous?.direction ?? (unit.team === 'blue' ? 1 : -1));
-    this.states.set(unit, { x: unit.x, y: unit.y, stride, direction });
+    const state = previous ?? {};
+    Object.assign(state, { x: unit.x, y: unit.y, stride, direction });
+    this.states.set(unit, state);
     const event = unit.visualEvent;
     const age = event ? world.elapsedTime - event.time : Infinity;
     const active = event && age < event.duration;
     let row = moving ? 1 : 0;
-    let phase = moving ? stride % COLUMNS : world.elapsedTime * 2 % COLUMNS;
+    let phase = moving ? stride % COLUMNS : world.elapsedTime * 7 % COLUMNS;
     let looping = true;
-    let lift = moving ? Math.abs(Math.sin(phase * Math.PI / 3)) * 1.5 : 0;
+    let lift = moving ? Math.abs(Math.sin(phase * Math.PI / 5)) * 1.5 : 0;
 
     if (!unit.alive) {
-      row = 7;
-      phase = Math.min(5, 2 + age * 4);
+      row = ACTION_ROWS.death;
+      phase = Math.min(9, age / 0.95 * 9);
       looping = false;
     } else if (hasStatus(unit, 'stun') || hasStatus(unit, 'stasis')) {
-      row = 7;
-      phase = 1;
-      looping = false;
+      row = ACTION_ROWS.stun;
+      phase = world.elapsedTime * 8 % COLUMNS;
     } else if (active) {
       looping = false;
       row = event.type === 'cast' ? CAST_ROWS[event.slot] : 2;
       if (event.type === 'hit') {
-        row = 7;
-        phase = 0;
+        row = ACTION_ROWS.hit;
+        phase = Math.min(9, age / event.duration * 9);
       } else if (event.phase === 'windup') {
-        phase = Math.min(2, age / Math.max(0.001, event.windup) * 3);
+        phase = championActionPhase('windup', age, event.windup);
       } else {
-        phase = Math.min(5, 3 + age / event.duration * 3);
+        phase = championActionPhase('release', age, event.duration);
       }
     }
     if (unit.activeLeap) {
       row = 6;
-      phase = 3 + Math.min(2, unit.activeLeap.elapsed / unit.activeLeap.duration * 2);
+      phase = championActionPhase('release', unit.activeLeap.elapsed, unit.activeLeap.duration);
       looping = false;
       lift += Math.sin(Math.PI * unit.activeLeap.elapsed / unit.activeLeap.duration) * 70;
     }
 
     const frame = Math.floor(phase);
-    const next = looping ? (frame + 1) % COLUMNS : Math.min(frame + 1, 5);
+    const next = looping ? (frame + 1) % COLUMNS : Math.min(frame + 1, 9);
     const mix = phase - frame;
     const image = SHEETS[unit.championId].image;
-    this.blendFrames(image, row, frame, next, mix);
+    this.blendFrames(prepareChampionFrames(image, unit.championId), row, frame, next, mix);
+    this.blendTransition(state, row, world.elapsedTime);
     ctx.save();
     ctx.translate(unit.x, unit.y - lift);
     ctx.scale(direction, 1);
@@ -73,20 +75,47 @@ export class ChampionSprite {
     if (hasStatus(unit, 'stun')) this.drawStun(ctx, unit, world.elapsedTime);
   }
 
-  blendFrames(image, row, frame, next, mix) {
+  blendFrames(frames, row, frame, next, mix) {
     const ctx = this.blendContext;
-    const width = image.naturalWidth / COLUMNS;
-    const height = image.naturalHeight / ROWS;
     const eased = mix * mix * (3 - 2 * mix);
     ctx.clearRect(0, 0, 192, 192);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1 - eased;
-    ctx.drawImage(image, frame * width, row * height, width, height, 0, 0, 192, 192);
+    ctx.drawImage(frames[row * COLUMNS + frame], 0, 0);
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = eased;
-    ctx.drawImage(image, next * width, row * height, width, height, 0, 0, 192, 192);
+    ctx.drawImage(frames[row * COLUMNS + next], 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+  }
+
+  blendTransition(state, row, time) {
+    if (!state.pose) {
+      state.pose = document.createElement('canvas');
+      state.from = document.createElement('canvas');
+      state.pose.width = state.pose.height = state.from.width = state.from.height = 192;
+    } else if (state.row !== row) {
+      const from = state.from.getContext('2d');
+      from.clearRect(0, 0, 192, 192);
+      from.drawImage(state.pose, 0, 0);
+      state.changedAt = time;
+    }
+    const transition = Math.min(1, (time - (state.changedAt ?? -Infinity)) / 0.08);
+    if (transition < 1) {
+      const ctx = this.blendContext;
+      ctx.globalCompositeOperation = 'destination-in';
+      ctx.globalAlpha = transition;
+      ctx.fillRect(0, 0, 192, 192);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 1 - transition;
+      ctx.drawImage(state.from, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    const pose = state.pose.getContext('2d');
+    pose.clearRect(0, 0, 192, 192);
+    pose.drawImage(this.blendCanvas, 0, 0);
+    state.row = row;
   }
 
   drawStun(ctx, unit, time) {

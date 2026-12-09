@@ -3,7 +3,7 @@
  * World coordinates use Canvas convention: (0, 0) top-left, (WORLD_SIZE, WORLD_SIZE) bottom-right.
  */
 
-import { TEAMS } from './constants.js';
+import { TEAMS, LANE_COMBAT_RANGE } from './constants.js';
 
 export const WORLD_SIZE = 2800;
 export const LANE_HALF_WIDTH = 240;
@@ -61,7 +61,7 @@ export const MAP_CONFIG = {
       maxHp: 2200,
       attackDamage: 125,
       attackSpeed: 0.83,
-      attackRange: 440,
+      attackRange: LANE_COMBAT_RANGE,
       armor: 40,
       magicResist: 40,
       requiresId: null,
@@ -77,7 +77,7 @@ export const MAP_CONFIG = {
       maxHp: 2600,
       attackDamage: 150,
       attackSpeed: 0.85,
-      attackRange: 450,
+      attackRange: LANE_COMBAT_RANGE,
       armor: 50,
       magicResist: 50,
       requiresId: 'blue_outer_turret',
@@ -111,7 +111,7 @@ export const MAP_CONFIG = {
       maxHp: 2200,
       attackDamage: 125,
       attackSpeed: 0.83,
-      attackRange: 440,
+      attackRange: LANE_COMBAT_RANGE,
       armor: 40,
       magicResist: 40,
       requiresId: null,
@@ -127,7 +127,7 @@ export const MAP_CONFIG = {
       maxHp: 2600,
       attackDamage: 150,
       attackSpeed: 0.85,
-      attackRange: 450,
+      attackRange: LANE_COMBAT_RANGE,
       armor: 50,
       magicResist: 50,
       requiresId: 'red_outer_turret',

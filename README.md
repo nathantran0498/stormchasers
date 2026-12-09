@@ -24,14 +24,14 @@ Because modern browsers block ES module imports over `file://`, serve the folder
 
 - `src/data/`: Pure data-driven configs (`constants.js`, `map-config.js`, `minions-data.js`, `champions/*.js`).
 - `assets/`: Separate placeholder SVG icons and sprite definitions (`icons/ability-icons.js`, `sprites/*.js`).
-- `assets/art/`: Generated PNG terrain, blue/red structure and minion atlas (4×2), and champion animation atlases (6×8). Champion action sheets contain 48 frames in a 6×8 grid. Images load before Champion Select. Portrait images are generated reframings of the supplied splash references.
+- `assets/art/`: Generated PNG terrain, blue/red structure and minion atlas (4×2), and champion animation atlases with 10 actions × 10 source poses (100 per champion). Atlas guides register uneven gutters, isolate silhouettes and align feet. Images and prepared frame caches load before Champion Select. Portrait images are generated reframings of the supplied splash references.
 - `src/engine/`: Pure gameplay simulation (`game-world.js`, `combat.js`, `ability-system.js`, `status-effects.js`, `stats.js`, `ai.js`, `entities.js`, `math.js`).
 - `src/render/`: Canvas 2D world & minimap renderers (`camera.js`, `world-renderer.js`, `minimap-renderer.js`).
 - `src/input/` & `src/ui/`: Input controller, Champion Select, HUD, Target Panel, Victory/Defeat modal.
 
 ## Combat timing
 
-Champion sprite frames are 124.8 px tall, 60% of the turret's 208 px draw height. Idle/run, basic attack, Q/W/E/R, hit, stun and death use separate animation rows. Windups show the first three action poses, release begins at the fourth pose, and recovery uses the remaining poses. Movement animation follows distance traveled.
+Champion sprite frames are 83.2 px tall, 40% of the turret's 208 px draw height. Idle/run, basic attack, Q/W/E/R, hit, stun and death use separate animation rows. Windups show poses 1–5, release begins at pose 6, and recovery uses poses 7–10. Frame interpolation and an 80ms action transition soften pose changes without delaying the release event. Movement animation follows distance traveled.
 
 | Champion | Basic range | Basic windup | Projectile speed | Movement speed |
 | --- | ---: | ---: | ---: | ---: |
@@ -60,3 +60,11 @@ Run the regressions with `node --test tests/*.test.mjs`.
 Living champions and minions separate using ground-circle footprints with a 6-unit gap. Buildings stay fixed. Movement steers around living buildings and projects destinations inside buildings to a reachable point outside them. Airborne leaps separate from ground bodies after landing.
 
 Targeted missiles keep their selected target and register contact at the body boundary. Directional missiles use swept segment/circle contact ordered by first impact. Piercing waves track unit IDs so each unit is hit once. Minion health bars snap to screen pixels and use bounded integer fill widths to avoid subpixel shimmer during movement.
+
+## Minion targeting and VFX
+
+All turrets have a 380-unit center-to-center attack range. Both minion types acquire targets within 380 units, prioritizing enemy minions, then targetable structures, then champions. They retain an equally ranked target to avoid interrupted swings. A champion starting a basic attack against an allied champion, or dealing champion damage, draws defensive minion aggro within 380. Defensive aggro overrides normal priorities until the attacker dies, becomes untargetable, or moves beyond 380; returning inside does not restore the old aggro.
+
+The chemical pool has ten looping liquid frames, small seeded bubbles and soft vapor. Impact flipbooks interpolate premultiplied alpha and composite once with source-over. Isolated cells, transparent gutters, alpha cleanup and feathering remove rectangular texture borders. AoE and pool particles clip to their ground hit disks, frost waves clip to their traveled hit strip, and impact particles clip to the declared impact radius around the visible contact point. Upright character status art has its own local visual volume.
+
+Canvas regressions can be run with `python tests/rendering-browser.py` using Python Playwright and Chromium at `/usr/bin/chromium`. They check 300 distinct champion poses, 34 VFX cells, transparent borders, loop continuity and pixel containment. Gameplay regressions use `node --test tests/*.test.mjs`.

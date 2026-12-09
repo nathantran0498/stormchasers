@@ -1,5 +1,6 @@
-import { drawVfxTexture } from './fx-textures.js';
+import { drawVfxTexture, clipEffectDisk, clipEffectStrip } from './fx-textures.js';
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
+import { CHAMPION_DRAW_HEIGHT } from '../../assets/sprites/unit-sizes.js';
 
 const TAU = Math.PI * 2;
 
@@ -20,16 +21,21 @@ export function drawCombatProjectile(ctx, world, projectile) {
   const startY = projectile.startY ?? owner?.y ?? projectile.y;
   const distance = target ? Math.hypot(target.x - startX, target.y - startY) : 1;
   const progress = target ? Math.min(1, Math.hypot(projectile.x - startX, projectile.y - startY) / Math.max(1, distance)) : 0;
-  const launchHeight = owner?.kind === 'structure' ? 125 : owner?.kind === 'minion' ? 27 : 45;
-  const targetHeight = target?.kind === 'structure' ? 65 : 35;
+  const launchHeight = owner?.kind === 'structure' ? 125 : owner?.kind === 'minion' ? 27 : CHAMPION_DRAW_HEIGHT * 0.36;
+  const targetHeight = target?.kind === 'structure' ? 65 : 25;
 
   ctx.save();
   keepArtworkUpright(ctx, projectile.x, projectile.y);
   ctx.translate(projectile.x, projectile.y - launchHeight * (1 - progress) - targetHeight * progress);
   ctx.rotate(angle);
+  const radius = projectile.radius ?? 7;
+  const traveled = Math.hypot(projectile.x - startX, projectile.y - startY);
+  const length = Math.min(traveled, chemical ? (projectile.reevaEActive ? 54 : 32) : ice ? 34 : 24);
+  ctx.beginPath();
+  ctx.rect(-length - radius, -radius, length + radius * 2, radius * 2);
+  ctx.clip();
   ctx.shadowColor = color;
   ctx.shadowBlur = projectile.reevaEActive ? 18 : 9;
-  const length = chemical ? (projectile.reevaEActive ? 54 : 32) : ice ? 34 : 24;
   const gradient = ctx.createLinearGradient(-length, 0, 10, 0);
   gradient.addColorStop(0, 'transparent');
   gradient.addColorStop(1, color);
@@ -42,7 +48,7 @@ export function drawCombatProjectile(ctx, world, projectile) {
   ctx.stroke();
 
   if (ice) {
-    const size = projectile.abilityKey === 'annalita_E' ? 19 : 11;
+    const size = Math.min(radius - 1, projectile.abilityKey === 'annalita_E' ? 19 : 7);
     ctx.fillStyle = '#c9f8ff';
     ctx.strokeStyle = '#51bdf0';
     ctx.lineWidth = 1;
@@ -81,11 +87,22 @@ export function drawCombatProjectile(ctx, world, projectile) {
 export function drawImpact(ctx, effect, progress) {
   ctx.save();
   keepArtworkUpright(ctx, effect.x, effect.y);
-  ctx.translate(effect.x, effect.y - 38);
+  ctx.translate(effect.x, effect.y - 25);
   const ice = effect.style === 'annalita';
   const chemical = effect.style === 'reeva';
-  const size = (effect.radius ?? 36) * 2.4;
-  drawVfxTexture(ctx, ice ? 0 : chemical ? 2 : 1, progress, 0, 14, size, size);
+  const radius = effect.radius ?? 36;
+  clipEffectDisk(ctx, 0, 0, radius);
+  const expansion = 0.45 + Math.sin(Math.min(1, progress * 2) * Math.PI / 2) * 0.55;
+  const size = radius * 2 * expansion;
+  drawVfxTexture(ctx, ice ? 0 : chemical ? 2 : 1, progress, 0, 0, size, size, 0.5);
+  const flash = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 0.7);
+  flash.addColorStop(0, ice ? 'rgba(226,253,255,0.8)' : 'rgba(255,226,153,0.65)');
+  flash.addColorStop(1, 'rgba(255,220,150,0)');
+  ctx.save();
+  ctx.globalAlpha *= Math.pow(1 - progress, 4);
+  ctx.fillStyle = flash;
+  ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+  ctx.restore();
   const color = ice ? '#b6f2ff' : chemical ? '#efc274' : '#ffd3a0';
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
@@ -94,9 +111,9 @@ export function drawImpact(ctx, effect, progress) {
   ctx.lineWidth = 2 * (1 - progress) + 0.5;
   for (let i = 0; i < 9; i++) {
     const angle = i * TAU / 9 + 0.3;
-    const distance = 6 + progress * (effect.radius ?? 36);
+    const distance = radius * (0.12 + (1 - Math.pow(1 - progress, 2)) * 0.66);
     const x = Math.cos(angle) * distance;
-    const y = Math.sin(angle) * distance - progress * progress * 10;
+    const y = Math.sin(angle) * distance + progress * progress * radius * 0.18;
     ctx.beginPath();
     if (chemical) {
       ctx.arc(x, y, 0.5 + (1 - progress) * 1.2, 0, TAU);
@@ -113,16 +130,17 @@ export function drawImpact(ctx, effect, progress) {
 export function drawAbilityEffect(ctx, effect, progress) {
   const key = effect.abilityKey;
   ctx.save();
+  if (effect.radius > 0 && key !== 'reeva_W') clipEffectDisk(ctx, effect.x, effect.y, effect.radius);
   if (key === 'slayther_Q' || key === 'slayther_E' || (key === 'slayther_R' && effect.landing)) {
     ctx.save();
     keepArtworkUpright(ctx, effect.x, effect.y);
     ctx.globalAlpha *= 0.75;
-    drawVfxTexture(ctx, 1, progress, effect.x, effect.y + 12, effect.radius * 2.1, effect.radius * 1.15);
+    drawVfxTexture(ctx, 1, progress, effect.x, effect.y, effect.radius * 2, effect.radius * 1.15, 0.5);
     ctx.restore();
   } else if (key === 'reeva_R') {
     ctx.save();
     keepArtworkUpright(ctx, effect.x, effect.y);
-    drawVfxTexture(ctx, 2, progress, effect.x, effect.y, effect.radius * 2, effect.radius * 1.25);
+    drawVfxTexture(ctx, 2, progress, effect.x, effect.y, effect.radius * 2, effect.radius * 1.25, 0.5);
     ctx.restore();
   }
   ctx.translate(effect.x, effect.y);
@@ -224,6 +242,11 @@ export function drawChampionBuffs(ctx, world, champion) {
 
 function drawFrostWave(ctx, projectile) {
   ctx.save();
+  const dx = projectile.x - projectile.startX;
+  const dy = projectile.y - projectile.startY;
+  const length = Math.hypot(dx, dy);
+  if (length < 0.01) { ctx.restore(); return; }
+  clipEffectStrip(ctx, projectile.startX, projectile.startY, projectile.x, projectile.y, projectile.radius);
   const gradient = ctx.createLinearGradient(projectile.startX, projectile.startY, projectile.x + 0.01, projectile.y + 0.01);
   gradient.addColorStop(0, 'rgba(100,216,255,0)');
   gradient.addColorStop(1, 'rgba(148,234,255,0.42)');
@@ -235,8 +258,11 @@ function drawFrostWave(ctx, projectile) {
   ctx.lineTo(projectile.x, projectile.y);
   ctx.stroke();
   ctx.save();
-  keepArtworkUpright(ctx, projectile.x, projectile.y);
-  drawVfxTexture(ctx, 0, 0.22, projectile.x, projectile.y + 5, 108, 92);
+  // The crest stays behind the leading hit plane, inside the swept strip.
+  ctx.translate(projectile.x, projectile.y);
+  ctx.rotate(Math.atan2(dy, dx));
+  drawVfxTexture(ctx, 0, 0.22, -projectile.radius * 0.5, 0,
+    projectile.radius * 2, projectile.radius * 2, 0.5);
   ctx.restore();
 
   ctx.restore();
@@ -250,7 +276,8 @@ export function drawWindup(ctx, world, champion) {
   const side = Math.cos(champion.facing) < 0 ? -1 : 1;
   const color = champion.championId === 'annalita' ? '#8cddff' : champion.championId === 'reeva' ? '#e7bb65' : '#f3aa73';
   ctx.save();
-  ctx.translate(champion.x + side * 24, champion.y - 52);
+  ctx.translate(champion.x + side * 16, champion.y - CHAMPION_DRAW_HEIGHT * 0.42);
+  clipEffectDisk(ctx, 0, 0, 28);
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
   ctx.shadowColor = color;
@@ -272,7 +299,8 @@ export function drawWindup(ctx, world, champion) {
 
 export function drawMeleeSwing(ctx, effect, progress) {
   ctx.save();
-  ctx.translate(effect.x, effect.y - 24 / GROUND_Y_SCALE);
+  clipEffectDisk(ctx, effect.x, effect.y, effect.radius);
+  ctx.translate(effect.x, effect.y);
   const angle = effect.angle - 0.8 + progress * 1.2;
   ctx.strokeStyle = effect.color;
   ctx.shadowColor = effect.color;
@@ -282,7 +310,7 @@ export function drawMeleeSwing(ctx, effect, progress) {
     ctx.lineWidth = 7 - i * 2;
     ctx.globalAlpha *= 0.8;
     ctx.beginPath();
-    ctx.arc(0, 0, effect.radius - i * 7, angle - 0.7, angle + 0.3);
+    ctx.arc(0, 0, Math.max(1, effect.radius - 5 - i * 7), angle - 0.7, angle + 0.3);
     ctx.stroke();
   }
   ctx.restore();
@@ -291,7 +319,8 @@ export function drawMeleeSwing(ctx, effect, progress) {
 export function drawMuzzleFlash(ctx, effect, progress) {
   ctx.save();
   keepArtworkUpright(ctx, effect.x, effect.y);
-  ctx.translate(effect.x, effect.y - 45);
+  ctx.translate(effect.x, effect.y - CHAMPION_DRAW_HEIGHT * 0.36);
+  clipEffectDisk(ctx, 0, 0, 28);
   ctx.rotate(Math.atan2(Math.sin(effect.angle) * GROUND_Y_SCALE, Math.cos(effect.angle)));
   ctx.fillStyle = effect.color;
   ctx.shadowColor = effect.color;

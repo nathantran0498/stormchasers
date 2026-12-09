@@ -14,7 +14,8 @@ import { dist } from '../engine/math.js';
 import { TERRAIN, UNIT_SHEET, drawSheetCell } from '../../assets/sprites/visual-assets.js';
 import { drawCombatProjectile, drawImpact, drawAbilityEffect, drawChampionBuffs, drawWindup, drawMeleeSwing, drawMuzzleFlash } from './combat-effects.js';
 import { MinionSprite } from './minion-sprite.js';
-import { drawVfxTexture } from './fx-textures.js';
+import { drawVfxTexture, clipEffectDisk, clipEffectStrip } from './fx-textures.js';
+import { drawChemicalPool } from './chemical-pool.js';
 import { ChampionSprite } from './champion-sprite.js';
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
 
@@ -112,10 +113,10 @@ export class WorldRenderer {
 
   drawZones(ctx, world) {
     for (const z of world.zones) {
-      const progress = Math.min(1, z.elapsed / z.duration);
       ctx.save();
 
       if (z.kind === 'pillar_of_ice') {
+        clipEffectDisk(ctx, z.x, z.y, z.radius);
         ctx.fillStyle = 'rgba(92, 218, 255, 0.08)';
         ctx.strokeStyle = 'rgba(130, 236, 255, 0.3)';
         ctx.lineWidth = 2;
@@ -129,48 +130,10 @@ export class WorldRenderer {
         const growth = Math.min(1, z.elapsed / 0.24);
         const remaining = z.duration - z.elapsed;
         const frameProgress = remaining < 0.25 ? 0.7 + (1 - remaining / 0.25) * 0.3 : growth * 0.38;
-        drawVfxTexture(ctx, 3, frameProgress, z.x, z.y + 9, 136, 158);
+        drawVfxTexture(ctx, 3, frameProgress, z.x, z.y + 9, 114, 124);
         ctx.restore();
       } else if (z.kind === 'chemical_strand') {
-        ctx.fillStyle = 'rgba(94, 142, 58, 0.10)';
-        ctx.strokeStyle = 'rgba(164, 190, 113, 0.4)';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = 'rgba(212, 177, 73, 0.3)';
-        for (let i = 0; i < 16; i++) {
-          const angle = i * Math.PI * 2 / 16 + 0.6;
-          const distance = z.radius * (0.25 + (i % 4) * 0.19);
-          const pulse = (z.elapsed * 0.8 + i * 0.17) % 1;
-          ctx.globalAlpha = (1 - pulse) * 0.6;
-          ctx.beginPath();
-          ctx.arc(z.x + Math.cos(angle) * distance, z.y + Math.sin(angle) * distance,
-            4 + pulse * 13, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-
-        ctx.save();
-        keepArtworkUpright(ctx, z.x, z.y);
-        ctx.globalAlpha = Math.min(0.62, z.elapsed * 2) * Math.min(1, (z.duration - z.elapsed) * 2);
-        drawVfxTexture(ctx, 2, 0.45, z.x + Math.sin(world.elapsedTime) * 8, z.y, z.radius * 2, z.radius * 1.1);
-        ctx.restore();
-
-        // Dissipation countdown ring
-        ctx.strokeStyle = '#d4ff8a';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(
-          z.x,
-          z.y,
-          z.radius - 6,
-          -Math.PI / 2,
-          -Math.PI / 2 + Math.PI * 2 * (1 - progress)
-        );
-        ctx.stroke();
+        drawChemicalPool(ctx, z);
       }
 
       ctx.restore();
@@ -450,12 +413,14 @@ export class WorldRenderer {
       } else if (v.type === 'impact') {
         drawImpact(ctx, v, t);
       } else if (v.type === 'moveClick') {
+        clipEffectDisk(ctx, v.x, v.y, v.radius);
         ctx.strokeStyle = v.color;
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(v.x, v.y, v.radius * (0.4 + t * 0.9), 0, Math.PI * 2);
+        ctx.arc(v.x, v.y, v.radius * (0.4 + t * 0.6), 0, Math.PI * 2);
         ctx.stroke();
       } else if (v.type === 'ring') {
+        clipEffectDisk(ctx, v.x, v.y, v.radius);
         ctx.strokeStyle = v.color;
         ctx.lineWidth = 3;
         ctx.beginPath();
@@ -474,6 +439,7 @@ export class WorldRenderer {
       } else if (v.type === 'muzzle') {
         drawMuzzleFlash(ctx, v, t);
       } else if (v.type === 'spikeLine') {
+        clipEffectStrip(ctx, v.x1, v.y1, v.x2, v.y2, v.width / 2);
         const tipX = v.x1 + (v.x2 - v.x1) * v.tipStartRatio;
         const tipY = v.y1 + (v.y2 - v.y1) * v.tipStartRatio;
         ctx.lineCap = 'round';
@@ -508,6 +474,8 @@ export class WorldRenderer {
           ctx.stroke();
         }
       } else if (v.type === 'lineBeam') {
+        clipEffectStrip(ctx, v.x1, v.y1, v.x2, v.y2, v.width / 2);
+        ctx.lineCap = 'butt';
         ctx.strokeStyle = v.color;
         ctx.lineWidth = v.width;
         ctx.beginPath();

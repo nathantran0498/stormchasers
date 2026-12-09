@@ -13,7 +13,9 @@ import { ChampSelectUI } from './ui/champ-select.js';
 import { HudUI } from './ui/hud.js';
 import { TargetPanelUI } from './ui/target-panel.js';
 import { EndScreenUI } from './ui/end-screen.js';
-import { visualAssetsReady, ANNALITA_PORTRAIT, createChampionPortrait } from '../assets/sprites/visual-assets.js';
+import { visualAssetsReady, ANNALITA_PORTRAIT, createChampionPortrait, ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET, VFX_SHEET, CHEMICAL_POOL_SHEET } from '../assets/sprites/visual-assets.js';
+import { prepareChampionFrames } from './render/champion-frames.js';
+import { prepareEffectFrames } from './render/fx-textures.js';
 import { CHAMPION_ASSETS } from '../assets/sprites/champions.js';
 
 const gameScreen = document.getElementById('game-screen');
@@ -133,6 +135,11 @@ Promise.all([
   document.fonts.load('400 14px "Be Vietnam Pro"', 'Stormchasers Đấu trường'),
   document.fonts.load('700 14px "Be Vietnam Pro"', 'Stormchasers Đấu trường'),
 ]).then(() => {
+  for (const [id, sheet] of Object.entries({ annalita: ANNALITA_SHEET, slayther: SLAYTHER_SHEET, reeva: REEVA_SHEET })) {
+    prepareChampionFrames(sheet.image, id);
+  }
+  prepareEffectFrames(VFX_SHEET.image, 6, 4);
+  prepareEffectFrames(CHEMICAL_POOL_SHEET.image, 5, 2);
   CHAMPION_ASSETS.annalita.portrait = ANNALITA_PORTRAIT.image.src;
   CHAMPION_ASSETS.slayther.portrait = createChampionPortrait(0);
   CHAMPION_ASSETS.reeva.portrait = createChampionPortrait(1);

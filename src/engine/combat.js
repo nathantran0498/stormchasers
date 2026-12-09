@@ -5,6 +5,7 @@
 
 import {
   COMBAT,
+  LANE_COMBAT_RANGE,
   DAMAGE_TYPES,
   getXpForNextLevel,
   LEVELING,
@@ -140,6 +141,7 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
     target.kind === 'champion' &&
     attacker.team !== target.team
   ) {
+    alertDefendingMinions(world, attacker, target);
     for (const s of world.structures) {
       if (
         s.alive &&
@@ -267,9 +269,20 @@ export function handleUnitDeath(world, victim, killer) {
   }
 }
 
-/**
- * Initiates a basic attack if cooldown is ready and target is in range.
- */
+// Champion aggression temporarily overrides the lane minions' normal priorities.
+function alertDefendingMinions(world, attacker, target) {
+  if (attacker?.kind !== 'champion' || target?.kind !== 'champion' || attacker.team === target.team) return;
+  for (const minion of world.minions) {
+    if (!minion.alive || minion.team !== target.team || dist(minion, attacker) > LANE_COMBAT_RANGE) continue;
+    minion.championAggroId = attacker.id;
+    minion.attackTargetId = attacker.id;
+    if (minion.pendingAction?.kind === 'attack' && minion.pendingAction.targetId !== attacker.id) {
+      cancelPendingAction(minion);
+    }
+  }
+}
+
+/** Initiates a basic attack if cooldown is ready and target is in range. */
 export function tryBasicAttack(world, attacker, target) {
   if (world.phase !== 'playing' || !attacker.alive || !canTargetUnit(world, attacker, target)) return false;
   if (isActionLocked(attacker)) return false;
@@ -278,6 +291,8 @@ export function tryBasicAttack(world, attacker, target) {
   const stats = computeUnitStats(attacker);
   const edgeRange = stats.attackRange + (attacker.kind === 'champion' ? 0 : target.radius * 0.45);
   if (dist(attacker, target) > edgeRange) return false;
+
+  alertDefendingMinions(world, attacker, target);
 
   attacker.facing = angleBetween(attacker, target);
   attacker.attackCooldown = 1 / Math.max(0.2, stats.attackSpeed);
