@@ -10,6 +10,7 @@ import { TARGET_TYPES } from '../data/constants.js';
 import { dist } from '../engine/math.js';
 import { isUntargetable } from '../engine/status-effects.js';
 import { canCastAbility, castAbility, rankUpAbility } from '../engine/ability-system.js';
+import { GROUND_Y_SCALE } from '../render/projection.js';
 
 export class InputController {
   constructor({ canvas, minimapCanvas, camera, getWorld, uiState, onHudDirty }) {
@@ -207,8 +208,8 @@ export class InputController {
       if (enemiesOnly && u.team === world.player.team) return false;
       if (championsOnly && u.kind !== 'champion') return false;
       const pickPad = u.kind === 'structure' ? 12 : 16;
-      const spriteHeight = u.kind === 'structure' ? (u.structureKind === 'nexus' ? 160 : 188)
-        : u.kind === 'minion' ? 55 : u.championId === 'annalita' ? 100 : 0;
+      const spriteHeight = (u.kind === 'structure' ? (u.structureKind === 'nexus' ? 160 : 188)
+        : u.kind === 'minion' ? 55 : u.championId === 'annalita' ? 100 : 0) / GROUND_Y_SCALE;
       if (spriteHeight > 0) {
         const halfWidth = u.kind === 'structure' ? u.radius + 12 : u.radius + 4;
         const centerY = u.y - spriteHeight / 2;

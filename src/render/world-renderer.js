@@ -13,6 +13,7 @@ import { isStructureProtected } from '../engine/combat.js';
 import { dist } from '../engine/math.js';
 import { TERRAIN, UNIT_SHEET, drawSheetCell } from '../../assets/sprites/visual-assets.js';
 import { AnnalitaSprite } from './annalita-sprite.js';
+import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
 
 export class WorldRenderer {
   constructor(canvas) {
@@ -31,7 +32,8 @@ export class WorldRenderer {
     ctx.fillRect(0, 0, w, h);
 
     // Apply camera transform
-    ctx.translate(w * 0.5 - camera.x, h * 0.5 - camera.y);
+    ctx.translate(w * 0.5 - camera.x, h * 0.5 - camera.y * GROUND_Y_SCALE);
+    ctx.scale(1, GROUND_Y_SCALE);
 
     this.drawMapTerrain(ctx, camera, world);
     this.drawZones(ctx, world);
@@ -50,9 +52,12 @@ export class WorldRenderer {
       if (u.id === world.selectedTargetId) {
         this.drawSelectionRing(ctx, u);
       }
+      ctx.save();
+      keepArtworkUpright(ctx, u.x, u.y);
       if (u.kind === 'structure') this.drawStructure(ctx, world, u);
       else if (u.kind === 'minion') this.drawMinion(ctx, world, u);
       else if (u.kind === 'champion') this.drawChampion(ctx, world, u);
+      ctx.restore();
     }
 
     this.drawProjectiles(ctx, world);
@@ -61,9 +66,12 @@ export class WorldRenderer {
     // Overhead unit bars rendered on top of sprites
     for (const u of units) {
       if (!u.alive) continue;
+      ctx.save();
+      keepArtworkUpright(ctx, u.x, u.y);
       if (u.kind === 'structure') this.drawStructureBar(ctx, world, u);
       else if (u.kind === 'minion') this.drawMinionBar(ctx, u);
       else if (u.kind === 'champion') this.drawChampionBar(ctx, world, u);
+      ctx.restore();
     }
 
     ctx.restore();
@@ -113,6 +121,8 @@ export class WorldRenderer {
         ctx.stroke();
 
         // Three faceted spires rise from the spell's ground footprint.
+        ctx.save();
+        keepArtworkUpright(ctx, z.x, z.y);
         for (let i = -1; i <= 1; i++) {
           const x = z.x + i * 22;
           const height = (i === 0 ? 112 : 72) * Math.min(1, z.elapsed * 5);
@@ -137,6 +147,7 @@ export class WorldRenderer {
           ctx.lineTo(x, z.y + 4);
           ctx.stroke();
         }
+        ctx.restore();
       } else if (z.kind === 'chemical_strand') {
         ctx.fillStyle = 'rgba(72, 224, 92, 0.22)';
         ctx.strokeStyle = 'rgba(142, 255, 130, 0.72)';
@@ -237,7 +248,7 @@ export class WorldRenderer {
     const color = structure.team === TEAMS.BLUE ? '#62d5ff' : '#ff687b';
     ctx.save();
     ctx.translate(structure.x, structure.y);
-    this.drawShadow(ctx, width * 0.38, 22);
+    this.drawShadow(ctx, width * 0.38);
     if (!structure.alive) {
       ctx.globalAlpha = 0.45;
       ctx.filter = 'grayscale(1) brightness(0.55)';
@@ -264,12 +275,12 @@ export class WorldRenderer {
     ctx.restore();
   }
 
-  drawShadow(ctx, radius, depth) {
+  drawShadow(ctx, radius) {
     const shadow = ctx.createRadialGradient(0, 0, 1, 0, 0, radius);
     shadow.addColorStop(0, 'rgba(0,0,0,0.48)');
     shadow.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.save();
-    ctx.scale(1, depth / radius);
+    ctx.scale(1, GROUND_Y_SCALE);
     ctx.fillStyle = shadow;
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
@@ -285,7 +296,7 @@ export class WorldRenderer {
     const bob = attacking ? Math.sin(age / event.duration * Math.PI) * 5 : Math.sin(cadence) * 1.4;
     ctx.save();
     ctx.translate(minion.x, minion.y);
-    this.drawShadow(ctx, 22, 8);
+    this.drawShadow(ctx, 22);
     ctx.scale(Math.cos(minion.facing) < 0 ? -1 : 1, 1);
     ctx.translate(attacking ? Math.sin(age / event.duration * Math.PI) * 5 : 0, -bob);
     ctx.rotate(Math.sin(cadence) * 0.025);
@@ -305,13 +316,13 @@ export class WorldRenderer {
     ctx.strokeStyle = c.team === TEAMS.BLUE ? '#4db8ff' : '#ff596a';
     ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.arc(c.x, c.y, c.radius + 4, 0, Math.PI * 2);
+    ctx.ellipse(c.x, c.y, c.radius + 4, (c.radius + 4) * GROUND_Y_SCALE, 0, 0, Math.PI * 2);
     ctx.stroke();
 
     if (c.championId === 'annalita') {
       ctx.save();
       ctx.translate(c.x, c.y);
-      this.drawShadow(ctx, 33, 11);
+      this.drawShadow(ctx, 33);
       ctx.restore();
       this.annalitaSprite.draw(ctx, world, c);
       if (stasis) {
@@ -554,6 +565,7 @@ export class WorldRenderer {
         ctx.lineTo(v.x2, v.y2);
         ctx.stroke();
       } else if (v.type === 'floatingText') {
+        keepArtworkUpright(ctx, v.x, v.y);
         ctx.fillStyle = v.color;
         ctx.font = 'bold 14px Inter, sans-serif';
         ctx.textAlign = 'center';

@@ -52,10 +52,12 @@ export class MinimapRenderer {
     }
 
     // Camera viewport box
-    const vx = (camera.x - camera.width * 0.5) * scale;
-    const vy = (camera.y - camera.height * 0.5) * scale;
-    const vw = camera.width * scale;
-    const vh = camera.height * scale;
+    const topLeft = camera.screenToWorld(0, 0);
+    const bottomRight = camera.screenToWorld(camera.width, camera.height);
+    const vx = topLeft.x * scale;
+    const vy = topLeft.y * scale;
+    const vw = (bottomRight.x - topLeft.x) * scale;
+    const vh = (bottomRight.y - topLeft.y) * scale;
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
     ctx.lineWidth = 1.2;
     ctx.strokeRect(vx, vy, vw, vh);

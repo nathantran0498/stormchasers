@@ -4,6 +4,7 @@
 
 import { WORLD_SIZE } from '../data/map-config.js';
 import { clamp, lerp } from '../engine/math.js';
+import { GROUND_Y_SCALE } from './projection.js';
 
 export class Camera {
   constructor() {
@@ -43,7 +44,7 @@ export class Camera {
       if (dx !== 0 || dy !== 0) {
         const len = Math.hypot(dx, dy);
         this.x += (dx / len) * this.panSpeed * dt;
-        this.y += (dy / len) * this.panSpeed * dt;
+        this.y += (dy / len) * this.panSpeed * dt / GROUND_Y_SCALE;
       }
     }
     this.clampPosition();
@@ -51,7 +52,7 @@ export class Camera {
 
   clampPosition() {
     const halfWidth = Math.min(this.width, WORLD_SIZE) / 2;
-    const halfHeight = Math.min(this.height, WORLD_SIZE) / 2;
+    const halfHeight = Math.min(this.height / GROUND_Y_SCALE, WORLD_SIZE) / 2;
     this.x = clamp(this.x, halfWidth, WORLD_SIZE - halfWidth);
     this.y = clamp(this.y, halfHeight, WORLD_SIZE - halfHeight);
   }
@@ -59,14 +60,14 @@ export class Camera {
   worldToScreen(wx, wy) {
     return {
       x: wx - this.x + this.width * 0.5,
-      y: wy - this.y + this.height * 0.5,
+      y: (wy - this.y) * GROUND_Y_SCALE + this.height * 0.5,
     };
   }
 
   screenToWorld(sx, sy) {
     return {
       x: sx - this.width * 0.5 + this.x,
-      y: sy - this.height * 0.5 + this.y,
+      y: (sy - this.height * 0.5) / GROUND_Y_SCALE + this.y,
     };
   }
 }
