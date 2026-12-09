@@ -28,7 +28,7 @@ body {
   overflow: hidden;
   background: var(--bg-deep);
   color: var(--text-main);
-  font-family: 'Segoe UI', Inter, system-ui, -apple-system, sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
 }
 
 .hidden {
@@ -46,5 +46,11 @@ body {
   display: block;
   width: 100%;
   height: 100%;
-  cursor: crosshair;
+  cursor: var(--cursor-ground), crosshair;
 }
+
+#world-canvas.cursor-attack { cursor: var(--cursor-attack), crosshair; }
+#world-canvas.cursor-cast { cursor: var(--cursor-cast), crosshair; }
+#world-canvas.cursor-pan { cursor: grabbing; }
+
+button, input, select, textarea { font-family: inherit; }

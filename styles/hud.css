@@ -126,6 +126,8 @@
 }
 
 #hud-portrait {
+  object-fit: cover;
+  object-position: center;
   width: 58px;
   height: 58px;
   border-radius: 10px;

@@ -352,6 +352,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
     duration: 0.22,
   });
 
+  world.pushVfx({ type: 'impact', style: attacker.championId ?? 'physical', x: target.x, y: target.y, radius: 36, duration: 0.3 });
   const postDamage = dealDamage(world, attacker, target, rawDmg, DAMAGE_TYPES.PHYSICAL);
 
   if (slaytherW && postDamage > 0) {
@@ -363,6 +364,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
 
 export function resolveBasicAttackProjectileHit(world, proj, target) {
   const attacker = world.findUnitById(proj.ownerId);
+  world.pushVfx({ type: 'impact', style: attacker?.championId ?? 'physical', x: target.x, y: target.y, radius: 30, duration: 0.3 });
 
   if (proj.reevaEActive && attacker && attacker.kind === 'champion') {
     const mainRaw = proj.damage * proj.reevaAdMult;
@@ -431,7 +433,7 @@ export function updateProjectiles(world, dt, onSkillshotHitFn) {
         if (p.kind === 'basic') {
           resolveBasicAttackProjectileHit(world, p, target);
         } else {
-          onSkillshotHitFn(world, p, target);
+          onSkillshotHitFn(world, p, target, world.findUnitById(p.ownerId));
         }
         p.alive = false;
         continue;

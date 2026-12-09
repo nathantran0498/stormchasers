@@ -2,6 +2,7 @@
  * Selected Target Inspection Frame (Top-Left HUD).
  */
 
+import { formatPercent } from './ability-description.js';
 import { TEAMS } from '../data/constants.js';
 import { computeUnitStats } from '../engine/stats.js';
 import { isStructureProtected } from '../engine/combat.js';
@@ -39,7 +40,7 @@ export class TargetPanelUI {
     }
     const shred = unit.effects?.find((e) => e.type === 'armorShred');
     if (shred) {
-      badges.push(`<span class="tp-badge shred">-${Math.round(shred.pct * 100)}% Armor</span>`);
+      badges.push(`<span class="tp-badge shred">${formatPercent(shred.pct)} Armor reduction</span>`);
     }
 
     this.root.innerHTML = `

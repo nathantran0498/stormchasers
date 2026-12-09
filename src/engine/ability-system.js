@@ -12,6 +12,7 @@ import {
   projectPointOntoSegment,
 } from './math.js';
 import { createProjectile, createZone } from './entities.js';
+import { getAbilityValues } from './ability-values.js';
 import { computeUnitStats } from './stats.js';
 import {
   applyFrostbite,
@@ -146,6 +147,18 @@ export function castAbility(world, champion, slot, payload = {}) {
       break;
   }
 
+  const visualTarget = payload.targetId ? world.findUnitById(payload.targetId)
+    : (slot === 'W' ? clampTargetPoint(champion, payload, ab.range ?? 0) : champion);
+  world.pushVfx({
+    type: 'ability',
+    abilityKey: key,
+    x: champion.x,
+    y: champion.y,
+    targetX: visualTarget?.x ?? champion.x,
+    targetY: visualTarget?.y ?? champion.y,
+    radius: ab.radius ?? 60,
+    duration: key === 'reeva_W' ? 0.35 : 0.55,
+  });
   return { ok: true };
 }
 
@@ -158,7 +171,7 @@ function castAnnalitaQ(world, caster, ab, rank, stats, payload) {
   const endX = caster.x + dir.x * ab.range;
   const endY = caster.y + dir.y * ab.range;
   const pParams = caster.def.abilities.P.params;
-  const rawDmg = ab.baseDamage[rank - 1] + ab.apRatio * stats.abilityPower;
+  const rawDmg = getAbilityValues(caster, ab.slot, rank, stats).damage;
 
   world.pushVfx({
     type: 'spikeLine',
@@ -243,8 +256,8 @@ function castAnnalitaE(world, caster, ab, rank, stats, payload) {
       radius: ab.projectileRadius,
       pierce: false,
       color: '#8cecff',
-      normalDamage: ab.baseDamage[rank - 1] + ab.apRatio * stats.abilityPower,
-      empoweredDamage: ab.empoweredBaseDamage[rank - 1] + ab.empoweredApRatio * stats.abilityPower,
+      normalDamage: getAbilityValues(caster, ab.slot, rank, stats).damage,
+      empoweredDamage: getAbilityValues(caster, ab.slot, rank, stats).empoweredDamage,
     })
   );
 }
@@ -254,7 +267,7 @@ function castAnnalitaR(world, caster, ab, rank, stats, payload) {
   if (!target) return;
   const pParams = caster.def.abilities.P.params;
   const empowered = triggerUnstableFrostbite(target, pParams);
-  const rawDmg = ab.baseDamage[rank - 1] + ab.apRatio * stats.abilityPower;
+  const rawDmg = getAbilityValues(caster, ab.slot, rank, stats).damage;
 
   dealDamage(world, caster, target, rawDmg, DAMAGE_TYPES.MAGIC);
   if (target.alive) {
@@ -290,7 +303,7 @@ function castAnnalitaR(world, caster, ab, rank, stats, payload) {
 /* ==================== SLAYTHER ==================== */
 
 function castSlaytherQ(world, caster, ab, rank, stats) {
-  const rawDmg = ab.baseDamage[rank - 1] + ab.adRatio[rank - 1] * stats.attackDamage;
+  const rawDmg = getAbilityValues(caster, ab.slot, rank, stats).damage;
 
   world.pushVfx({
     type: 'ring',
@@ -368,7 +381,7 @@ function castSlaytherR(world, caster, ab, rank, stats, payload) {
   const target = world.findUnitById(payload.targetId);
   if (!target) return;
 
-  const threshold = ab.baseThreshold[rank - 1] + ab.adRatio * stats.attackDamage;
+  const threshold = getAbilityValues(caster, ab.slot, rank, stats).threshold;
   caster.moveTarget = null;
   caster.activeLeap = {
     startX: caster.x,
@@ -385,7 +398,7 @@ function castSlaytherR(world, caster, ab, rank, stats, payload) {
 function castReevaQ(world, caster, ab, rank, stats, payload) {
   const target = world.findUnitById(payload.targetId);
   if (!target) return;
-  const rawDmg = ab.baseDamage[rank - 1] + ab.adRatio * stats.attackDamage;
+  const rawDmg = getAbilityValues(caster, ab.slot, rank, stats).damage;
 
   world.projectiles.push(
     createProjectile({
@@ -445,8 +458,8 @@ function castReevaE(world, caster, ab) {
 }
 
 function castReevaR(world, caster, ab, rank, stats) {
-  const baseDmg = ab.baseDamage[rank - 1] + ab.adRatio * stats.attackDamage;
-  const perStackDmg = ab.perStackBaseDamage[rank - 1] + ab.perStackAdRatio * stats.attackDamage;
+  const baseDmg = getAbilityValues(caster, ab.slot, rank, stats).damage;
+  const perStackDmg = getAbilityValues(caster, ab.slot, rank, stats).perStackDamage;
 
   world.pushVfx({
     type: 'ring',
@@ -473,6 +486,7 @@ function castReevaR(world, caster, ab, rank, stats) {
 
 export function onAbilityProjectileHit(world, proj, target, owner) {
   if (!owner) return;
+  world.pushVfx({ type: 'impact', style: owner.championId, x: target.x, y: target.y, radius: 38, duration: 0.35 });
 
   if (proj.abilityKey === 'annalita_E') {
     const pParams = owner.def.abilities.P.params;
@@ -624,6 +638,15 @@ export function updateChampionLeaps(world, dt) {
           dealDamage(world, champ, target, leap.threshold, DAMAGE_TYPES.PHYSICAL);
         }
 
+        world.pushVfx({
+          type: 'ability',
+          abilityKey: 'slayther_R',
+          landing: true,
+          x: target.x,
+          y: target.y,
+          radius: shouldExecute ? 125 : 90,
+          duration: 0.6,
+        });
         world.pushVfx({
           type: 'burst',
           x: target.x,

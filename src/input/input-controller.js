@@ -10,7 +10,37 @@ import { TARGET_TYPES } from '../data/constants.js';
 import { dist } from '../engine/math.js';
 import { isUntargetable } from '../engine/status-effects.js';
 import { canCastAbility, castAbility, rankUpAbility } from '../engine/ability-system.js';
+import { canTargetUnit } from '../engine/combat.js';
 import { GROUND_Y_SCALE } from '../render/projection.js';
+
+function createGameCursor(color) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 36;
+  canvas.height = 42;
+  const ctx = canvas.getContext('2d');
+  ctx.shadowColor = '#000';
+  ctx.shadowBlur = 4;
+  ctx.fillStyle = color;
+  ctx.strokeStyle = '#08111e';
+  ctx.lineWidth = 4;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(4, 3);
+  ctx.lineTo(7, 31);
+  ctx.lineTo(13, 24);
+  ctx.lineTo(20, 38);
+  ctx.lineTo(26, 35);
+  ctx.lineTo(19, 22);
+  ctx.lineTo(31, 21);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#fff8e9';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  return `url("${canvas.toDataURL()}") 4 3`;
+}
 
 export class InputController {
   constructor({ canvas, minimapCanvas, camera, getWorld, uiState, onHudDirty }) {
@@ -25,6 +55,11 @@ export class InputController {
     this.spaceHeld = false;
     this.mouseScreen = { x: 0, y: 0 };
 
+    this.mouseInside = false;
+    this.drag = null;
+    for (const [name, color] of Object.entries({ ground: '#eacb80', attack: '#ff6e67', cast: '#7cddff' })) {
+      this.canvas.style.setProperty(`--cursor-${name}`, createGameCursor(color));
+    }
     this.bindEvents();
   }
 
@@ -36,7 +71,13 @@ export class InputController {
       const rect = this.canvas.getBoundingClientRect();
       this.mouseScreen.x = e.clientX - rect.left;
       this.mouseScreen.y = e.clientY - rect.top;
+      this.mouseInside = true;
       this.uiState.mouseWorld = this.camera.screenToWorld(this.mouseScreen.x, this.mouseScreen.y);
+    });
+
+    this.canvas.addEventListener('mouseleave', () => {
+      this.mouseInside = false;
+      this.canvas.classList.remove('cursor-attack', 'cursor-cast');
     });
 
     this.canvas.addEventListener('mousedown', (e) => {
@@ -48,10 +89,25 @@ export class InputController {
       const sy = e.clientY - rect.top;
       const wp = this.camera.screenToWorld(sx, sy);
 
+      if (e.button === 1) {
+        e.preventDefault();
+        if (!this.camera.locked) {
+          this.drag = { x: e.clientX, y: e.clientY };
+          this.canvas.classList.add('cursor-pan');
+        }
+        return;
+      }
+
       if (e.button === 2) {
-        // Right-click: cancel pending cast and move
+        // Right-click switches to a valid enemy or issues a ground move.
         this.uiState.pendingCastSlot = null;
-        world.issuePlayerMove(wp.x, wp.y);
+        const target = this.pickUnitAt(world, wp.x, wp.y, { enemiesOnly: true });
+        if (target && canTargetUnit(world, world.player, target)) {
+          world.issuePlayerSelectAndAttack(target);
+        } else {
+          world.issuePlayerMove(wp.x, wp.y);
+        }
+        this.onHudDirty();
         return;
       }
 
@@ -89,8 +145,59 @@ export class InputController {
       }
     });
 
+    window.addEventListener('mousemove', (e) => {
+      if (!this.drag) return;
+      if (this.camera.locked || !this.getWorld()) {
+        this.resetPointer();
+        return;
+      }
+      this.camera.x -= e.clientX - this.drag.x;
+      this.camera.y -= (e.clientY - this.drag.y) / GROUND_Y_SCALE;
+      this.drag = { x: e.clientX, y: e.clientY };
+      this.camera.clampPosition();
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (e.button !== 1) return;
+      this.drag = null;
+      this.canvas.classList.remove('cursor-pan');
+    });
+    window.addEventListener('blur', () => {
+      this.resetPointer();
+      this.panKeys = { up: false, down: false, left: false, right: false };
+      this.spaceHeld = false;
+    });
+
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
     window.addEventListener('keyup', (e) => this.onKeyUp(e));
+  }
+
+  resetPointer() {
+    this.mouseInside = false;
+    this.drag = null;
+    this.canvas.classList.remove('cursor-attack', 'cursor-cast', 'cursor-pan');
+  }
+
+  getPanInput() {
+    const { x, y } = this.mouseScreen;
+    const edge = 28;
+    const enabled = this.mouseInside && !this.drag && !this.camera.locked;
+    return {
+      left: this.panKeys.left || (enabled && x < edge),
+      right: this.panKeys.right || (enabled && x > this.canvas.clientWidth - edge),
+      up: this.panKeys.up || (enabled && y < edge),
+      down: this.panKeys.down || (enabled && y > this.canvas.clientHeight - edge),
+    };
+  }
+
+  updatePointer() {
+    if (!this.mouseInside) return;
+    this.uiState.mouseWorld = this.camera.screenToWorld(this.mouseScreen.x, this.mouseScreen.y);
+    const world = this.getWorld();
+    if (!world) return;
+    const point = this.uiState.mouseWorld;
+    const enemy = this.pickUnitAt(world, point.x, point.y, { enemiesOnly: true });
+    this.canvas.classList.toggle('cursor-attack', Boolean(enemy && canTargetUnit(world, world.player, enemy)));
+    this.canvas.classList.toggle('cursor-cast', Boolean(this.uiState.pendingCastSlot));
   }
 
   onKeyDown(e) {
@@ -209,7 +316,7 @@ export class InputController {
       if (championsOnly && u.kind !== 'champion') return false;
       const pickPad = u.kind === 'structure' ? 12 : 16;
       const spriteHeight = (u.kind === 'structure' ? (u.structureKind === 'nexus' ? 160 : 188)
-        : u.kind === 'minion' ? 55 : u.championId === 'annalita' ? 100 : 0) / GROUND_Y_SCALE;
+        : u.kind === 'minion' ? 55 : u.kind === 'champion' ? (u.championId === 'slayther' ? 110 : 100) : 0) / GROUND_Y_SCALE;
       if (spriteHeight > 0) {
         const halfWidth = u.kind === 'structure' ? u.radius + 12 : u.radius + 4;
         const centerY = u.y - spriteHeight / 2;

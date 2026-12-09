@@ -106,6 +106,8 @@
 }
 
 .cs-card-portrait {
+  object-fit: cover;
+  object-position: center;
   width: 56px;
   height: 56px;
   border-radius: 10px;
@@ -171,6 +173,8 @@
 }
 
 .cs-hero-portrait {
+  object-fit: cover;
+  object-position: center;
   width: 92px;
   height: 92px;
   border-radius: 14px;

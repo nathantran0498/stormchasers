@@ -6,20 +6,20 @@
 import { TEAMS } from '../data/constants.js';
 import { MAP_CONFIG, WORLD_SIZE } from '../data/map-config.js';
 import { MAP_VISUAL_ASSETS } from '../../assets/sprites/map-props.js';
-import { getChampionAsset } from '../../assets/sprites/champions.js';
 import { computeUnitStats } from '../engine/stats.js';
 import { isImmobilized, isUntargetable } from '../engine/status-effects.js';
 import { isStructureProtected } from '../engine/combat.js';
 import { dist } from '../engine/math.js';
 import { TERRAIN, UNIT_SHEET, drawSheetCell } from '../../assets/sprites/visual-assets.js';
-import { AnnalitaSprite } from './annalita-sprite.js';
+import { drawCombatProjectile, drawImpact, drawAbilityEffect, drawChampionBuffs } from './combat-effects.js';
+import { ChampionSprite } from './champion-sprite.js';
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
 
 export class WorldRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.annalitaSprite = new AnnalitaSprite();
+    this.championSprite = new ChampionSprite();
   }
 
   render(world, camera, uiState = {}) {
@@ -45,7 +45,7 @@ export class WorldRenderer {
       ...world.structures,
       ...world.minions.filter((m) => m.alive),
       ...world.champions.filter((c) => c.alive ||
-        (c.championId === 'annalita' && world.elapsedTime - c.visualEvent?.time < 2.4)),
+        (world.elapsedTime - c.visualEvent?.time < 2.4)),
     ].sort((a, b) => a.y - b.y);
 
     for (const u of units) {
@@ -156,6 +156,19 @@ export class WorldRenderer {
         ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+
+        ctx.fillStyle = 'rgba(212, 177, 73, 0.3)';
+        for (let i = 0; i < 16; i++) {
+          const angle = i * Math.PI * 2 / 16 + 0.6;
+          const distance = z.radius * (0.25 + (i % 4) * 0.19);
+          const pulse = (z.elapsed * 0.8 + i * 0.17) % 1;
+          ctx.globalAlpha = (1 - pulse) * 0.6;
+          ctx.beginPath();
+          ctx.arc(z.x + Math.cos(angle) * distance, z.y + Math.sin(angle) * distance,
+            4 + pulse * 13, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
 
         // Dissipation countdown ring
         ctx.strokeStyle = '#d4ff8a';
@@ -306,9 +319,7 @@ export class WorldRenderer {
   }
 
   drawChampion(ctx, world, c) {
-    const asset = getChampionAsset(c.championId);
-    const stasis = isUntargetable(c);
-    const rooted = isImmobilized(c) && !stasis;
+    const rooted = isImmobilized(c) && !isUntargetable(c);
 
     ctx.save();
 
@@ -319,63 +330,19 @@ export class WorldRenderer {
     ctx.ellipse(c.x, c.y, c.radius + 4, (c.radius + 4) * GROUND_Y_SCALE, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    if (c.championId === 'annalita') {
-      ctx.save();
-      ctx.translate(c.x, c.y);
-      this.drawShadow(ctx, 33);
-      ctx.restore();
-      this.annalitaSprite.draw(ctx, world, c);
-      if (stasis) {
-        ctx.strokeStyle = '#b8f3ff';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(c.x, c.y - 43, 37, 57, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      } else if (rooted) {
-        ctx.strokeStyle = '#ffd266';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(c.x, c.y, c.radius + 8, 12, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.restore();
-      return;
-    }
-
-    // Body circle
-    ctx.fillStyle = stasis ? '#b5ecff' : asset.bodyColor;
-    ctx.beginPath();
-    ctx.arc(c.x, c.y, c.radius, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Inner emblem & facing pointer
-    ctx.fillStyle = asset.coreColor;
-    ctx.beginPath();
-    ctx.arc(
-      c.x + Math.cos(c.facing) * (c.radius * 0.52),
-      c.y + Math.sin(c.facing) * (c.radius * 0.52),
-      6.5,
-      0,
-      Math.PI * 2
-    );
-    ctx.fill();
-
-    // Status overlays
-    if (stasis) {
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(c.x, c.y, c.radius + 9, 0, Math.PI * 2);
-      ctx.stroke();
-    } else if (rooted) {
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    this.drawShadow(ctx, 33);
+    ctx.restore();
+    this.championSprite.draw(ctx, world, c);
+    drawChampionBuffs(ctx, world, c);
+    if (rooted) {
       ctx.strokeStyle = '#ffd266';
-      ctx.setLineDash([5, 4]);
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(c.x, c.y, c.radius + 8, 0, Math.PI * 2);
+      ctx.ellipse(c.x, c.y, c.radius + 8, 12, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
-
     ctx.restore();
   }
 
@@ -402,7 +369,7 @@ export class WorldRenderer {
 
     if (isStructureProtected(world, s)) {
       ctx.fillStyle = '#dbe7f3';
-      ctx.font = 'bold 10px Inter, sans-serif';
+      ctx.font = 'bold 10px "Be Vietnam Pro", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('INVULNERABLE', s.x, y - 5);
     }
@@ -412,11 +379,11 @@ export class WorldRenderer {
     const stats = computeUnitStats(c);
     const w = 84;
     const x = c.x - w / 2;
-    const y = c.championId === 'annalita' ? c.y - 111 : c.y - c.radius - 30;
+    const y = c.y - (c.championId === 'slayther' ? 120 : 111);
 
     // Name & Level
     ctx.fillStyle = '#e8f1fa';
-    ctx.font = 'bold 11px Inter, sans-serif';
+    ctx.font = 'bold 11px "Be Vietnam Pro", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(`Lv.${c.level} ${c.name}`, c.x, y - 5);
 
@@ -461,29 +428,22 @@ export class WorldRenderer {
     let offsetX = x;
     if (frost) {
       ctx.fillStyle = frost.isUnstable ? '#d9faff' : '#53c8ff';
-      ctx.font = 'bold 10px Inter, sans-serif';
+      ctx.font = 'bold 10px "Be Vietnam Pro", sans-serif';
       ctx.textAlign = 'left';
       ctx.fillText(frost.isUnstable ? '❄ UNSTABLE' : '❄ Frostbite', offsetX, y + 8);
       offsetX += 64;
     }
     if (toxin) {
       ctx.fillStyle = '#85ff7a';
-      ctx.font = 'bold 10px Inter, sans-serif';
+      ctx.font = 'bold 10px "Be Vietnam Pro", sans-serif';
       ctx.textAlign = 'left';
       ctx.fillText(`☠x${toxin.stacks}`, offsetX, y + 8);
     }
   }
 
   drawProjectiles(ctx, world) {
-    for (const p of world.projectiles) {
-      ctx.save();
-      ctx.fillStyle = p.color || '#ffffff';
-      ctx.shadowColor = p.color || '#ffffff';
-      ctx.shadowBlur = 10;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+    for (const projectile of world.projectiles) {
+      drawCombatProjectile(ctx, world, projectile);
     }
   }
 
@@ -494,7 +454,11 @@ export class WorldRenderer {
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      if (v.type === 'moveClick') {
+      if (v.type === 'ability') {
+        drawAbilityEffect(ctx, v, t);
+      } else if (v.type === 'impact') {
+        drawImpact(ctx, v, t);
+      } else if (v.type === 'moveClick') {
         ctx.strokeStyle = v.color;
         ctx.lineWidth = 2.5;
         ctx.beginPath();
@@ -567,7 +531,7 @@ export class WorldRenderer {
       } else if (v.type === 'floatingText') {
         keepArtworkUpright(ctx, v.x, v.y);
         ctx.fillStyle = v.color;
-        ctx.font = 'bold 14px Inter, sans-serif';
+        ctx.font = 'bold 14px "Be Vietnam Pro", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(v.text, v.x, v.y - t * 24);
       }

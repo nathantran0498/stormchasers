@@ -13,7 +13,7 @@ import { ChampSelectUI } from './ui/champ-select.js';
 import { HudUI } from './ui/hud.js';
 import { TargetPanelUI } from './ui/target-panel.js';
 import { EndScreenUI } from './ui/end-screen.js';
-import { visualAssetsReady, createAnnalitaPortrait } from '../assets/sprites/visual-assets.js';
+import { visualAssetsReady, ANNALITA_PORTRAIT, createChampionPortrait } from '../assets/sprites/visual-assets.js';
 import { CHAMPION_ASSETS } from '../assets/sprites/champions.js';
 
 const gameScreen = document.getElementById('game-screen');
@@ -81,6 +81,7 @@ resizeCanvas();
 function startMatch(config) {
   lastMatchConfig = config;
   world = new GameWorld(config);
+  input.resetPointer();
   uiState.pendingCastSlot = null;
   uiState.hoveredAbilitySlot = null;
   camera.locked = true;
@@ -96,6 +97,7 @@ function startMatch(config) {
 
 function returnToChampSelect() {
   world = null;
+  input.resetPointer();
   endScreen.reset();
   hud.hide();
   gameScreen.classList.add('hidden');
@@ -109,7 +111,8 @@ function frame(now) {
 
   if (world) {
     world.step(dt);
-    camera.update(dt, world.player, input.panKeys, input.spaceHeld);
+    camera.update(dt, world.player, input.getPanInput(), input.spaceHeld);
+    input.updatePointer();
     worldRenderer.render(world, camera, uiState);
     minimapRenderer.render(world, camera);
     hud.update(world);
@@ -125,13 +128,19 @@ function frame(now) {
 
 champSelectRoot.textContent = 'Loading Stormchasers…';
 champSelectRoot.setAttribute('role', 'status');
-visualAssetsReady.then(() => {
-  CHAMPION_ASSETS.annalita.portrait = createAnnalitaPortrait();
+Promise.all([
+  visualAssetsReady,
+  document.fonts.load('400 14px "Be Vietnam Pro"', 'Stormchasers Đấu trường'),
+  document.fonts.load('700 14px "Be Vietnam Pro"', 'Stormchasers Đấu trường'),
+]).then(() => {
+  CHAMPION_ASSETS.annalita.portrait = ANNALITA_PORTRAIT.image.src;
+  CHAMPION_ASSETS.slayther.portrait = createChampionPortrait(0);
+  CHAMPION_ASSETS.reeva.portrait = createChampionPortrait(1);
   champSelectRoot.removeAttribute('role');
   champSelect.show();
   lastTime = performance.now();
   requestAnimationFrame(frame);
 }).catch((error) => {
   console.error(error);
-  champSelectRoot.textContent = 'Game artwork could not load. Refresh to try again.';
+  champSelectRoot.textContent = 'Game resources could not load. Refresh to try again.';
 });

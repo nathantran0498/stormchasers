@@ -2,6 +2,7 @@
  * Champion Select screen controller.
  */
 
+import { describeAbility } from './ability-description.js';
 import { CHAMPION_LIST, getChampionDef } from '../data/champions/index.js';
 import { getChampionAsset } from '../../assets/sprites/champions.js';
 import { getAbilityIcon } from '../../assets/icons/ability-icons.js';
@@ -26,6 +27,10 @@ export class ChampSelectUI {
   render() {
     const playerDef = getChampionDef(this.selectedPlayerId);
     const enemyOptions = CHAMPION_LIST;
+    const preview = {
+      kind: 'champion', championId: playerDef.id, def: playerDef,
+      level: 1, effects: [], ranks: { Q: 1, W: 1, E: 1, R: 1 },
+    };
 
     this.root.innerHTML = `
       <div class="cs-shell">
@@ -35,10 +40,11 @@ export class ChampSelectUI {
             <h1 class="cs-title">CHAMPION SELECT</h1>
           </div>
           <div class="cs-controls-pill">
-            <span><strong>Right-Click</strong> Move</span>
+            <span><strong>Right-Click</strong> Move / Attack</span>
             <span><strong>Left-Click</strong> Target &amp; Attack</span>
             <span><strong>Q / W / E / R</strong> Cast</span>
             <span><strong>+ / Ctrl+Key</strong> Rank Up</span>
+            <span><strong>Y</strong> Unlock camera · Edges / Middle-drag to pan</span>
           </div>
         </header>
 
@@ -100,7 +106,7 @@ export class ChampSelectUI {
                   const meta =
                     slot === 'P'
                       ? 'Passive'
-                      : `CD: ${ab.cooldown.join('/')}s • Cost: ${ab.cost.join('/')} Mana`;
+                      : `Lv. 1 · Rank 1 · CD ${ab.cooldown[0]}s · ${ab.cost[0]} Mana`;
                   return `
                     <div class="cs-ability-row">
                       <img class="cs-ab-icon" src="${getAbilityIcon(playerDef.id, slot)}" alt="${ab.name}" />
@@ -110,7 +116,7 @@ export class ChampSelectUI {
                           <span class="cs-ab-name">${ab.name}</span>
                           <span class="cs-ab-meta">${meta}</span>
                         </div>
-                        <div class="cs-ab-desc">${ab.description}</div>
+                        <div class="cs-ab-desc">${describeAbility(preview, slot)}</div>
                       </div>
                     </div>
                   `;

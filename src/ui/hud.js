@@ -6,7 +6,8 @@
 import { getChampionAsset } from '../../assets/sprites/champions.js';
 import { getAbilityIcon } from '../../assets/icons/ability-icons.js';
 import { TARGET_TYPES } from '../data/constants.js';
-import { computeUnitStats, getReevaPenetratingAdMultiplier, getSlaytherArmorPen } from '../engine/stats.js';
+import { describeAbility } from './ability-description.js';
+import { computeUnitStats } from '../engine/stats.js';
 import {
   canRankUpAbility,
   getAbilityCost,
@@ -36,7 +37,7 @@ export class HudUI {
           <span class="divider">|</span>
           <span id="hud-timer">00:00</span>
         </div>
-        <button class="hud-mini-btn" id="btn-cam-lock" title="Toggle Camera Lock (Y)">Cam: Locked</button>
+        <button class="hud-mini-btn" id="btn-cam-lock" title="Toggle Camera Lock (Y). Free camera: screen edges, middle-drag, arrow keys or minimap.">Cam: Locked</button>
         <button class="hud-mini-btn" id="btn-quit-match">Champ Select</button>
       </div>
 
@@ -168,31 +169,19 @@ export class HudUI {
     const ab = player.def.abilities[slot];
     if (!ab) return;
 
-    const stats = computeUnitStats(player);
     const rank = player.ranks[slot] || 0;
 
     let extra = '';
     if (slot !== 'P') {
       const displayRank = Math.max(1, rank);
-      extra += `<div class="tip-meta">Cooldown: ${ab.cooldown[displayRank - 1]}s • Cost: ${ab.cost[displayRank - 1]} Mana</div>`;
-    }
-
-    if (player.championId === 'slayther' && slot === 'P') {
-      extra += `<div class="tip-live">Current Armor Penetration: ${Math.round(getSlaytherArmorPen(player) * 100)}%</div>`;
-    } else if (player.championId === 'reeva' && slot === 'E') {
-      const mult = getReevaPenetratingAdMultiplier(player, stats.attackDamage);
-      extra += `<div class="tip-live">Current Main Hit: ${Math.round(mult * 100)}% AD (${Math.round(mult * stats.attackDamage)} dmg)</div>`;
-    } else if (player.championId === 'reeva' && slot === 'R' && rank > 0) {
-      const base = ab.baseDamage[rank - 1] + ab.adRatio * stats.attackDamage;
-      const perStack = ab.perStackBaseDamage[rank - 1] + ab.perStackAdRatio * stats.attackDamage;
-      const maxDmg = base + 5 * perStack;
-      extra += `<div class="tip-live">Current Base: ${Math.round(base)} • Max Damage (5 Toxin stacks): ${Math.round(maxDmg)} Physical</div>`;
+      extra += `<div class="tip-meta">${rank === 0 ? 'Rank 1 preview · ' : ''}Cooldown: ${ab.cooldown[displayRank - 1]}s • Cost: ${ab.cost[displayRank - 1]} Mana</div>`;
     }
 
     tip.innerHTML = `
       <div class="tip-title">${slot} — ${ab.name} ${slot !== 'P' ? `(Rank ${rank}/${ab.maxRank})` : ''}</div>
       ${extra}
-      <div class="tip-desc">${ab.description}</div>
+      <div class="tip-desc">${describeAbility(player, slot)}</div>
+      <div class="tip-meta">Damage shown before armor and magic resistance.</div>
     `;
     tip.classList.remove('hidden');
   }
@@ -219,7 +208,10 @@ export class HudUI {
       : 'Cam: Free (Y)';
 
     // Portrait & stats
-    this.root.querySelector('#hud-portrait').src = getChampionAsset(player.championId).portrait;
+    const portraitImage = this.root.querySelector('#hud-portrait');
+    const portraitSource = getChampionAsset(player.championId).portrait;
+    if (portraitImage.src !== portraitSource) portraitImage.src = portraitSource;
+    portraitImage.alt = player.name;
     this.root.querySelector('#hud-level').textContent = `${player.level}`;
     const xpPct = Number.isFinite(player.xpToNext)
       ? Math.min(100, (player.xp / player.xpToNext) * 100)
@@ -305,5 +297,7 @@ export class HudUI {
       .slice(0, 4)
       .map((f) => `<div class="feed-item tone-${f.tone}">${f.text}</div>`)
       .join('');
+    if (this.uiState.hoveredAbilitySlot) this.renderTooltip(world, this.uiState.hoveredAbilitySlot);
+
   }
 }

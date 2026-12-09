@@ -1,0 +1,224 @@
+import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
+
+const TAU = Math.PI * 2;
+
+export function drawCombatProjectile(ctx, world, projectile) {
+  const owner = world.findUnitById(projectile.ownerId);
+  const target = world.findUnitById(projectile.targetId);
+  const ice = owner?.championId === 'annalita';
+  const chemical = owner?.championId === 'reeva';
+  const dx = target ? target.x - projectile.x : projectile.vx ?? Math.cos(owner?.facing ?? 0);
+  const dy = target ? target.y - projectile.y : projectile.vy ?? Math.sin(owner?.facing ?? 0);
+  const angle = Math.atan2(dy * GROUND_Y_SCALE, dx);
+  const color = ice ? '#93e9ff' : chemical ? '#ffc76b' : projectile.color ?? '#d8efff';
+  const startX = projectile.startX ?? owner?.x ?? projectile.x;
+  const startY = projectile.startY ?? owner?.y ?? projectile.y;
+  const distance = target ? Math.hypot(target.x - startX, target.y - startY) : 1;
+  const progress = target ? Math.min(1, Math.hypot(projectile.x - startX, projectile.y - startY) / Math.max(1, distance)) : 0;
+  const launchHeight = owner?.kind === 'structure' ? 125 : owner?.kind === 'minion' ? 27 : 45;
+  const targetHeight = target?.kind === 'structure' ? 65 : 35;
+
+  ctx.save();
+  keepArtworkUpright(ctx, projectile.x, projectile.y);
+  ctx.translate(projectile.x, projectile.y - launchHeight * (1 - progress) - targetHeight * progress);
+  ctx.rotate(angle);
+  ctx.shadowColor = color;
+  ctx.shadowBlur = projectile.reevaEActive ? 18 : 9;
+  const length = chemical ? (projectile.reevaEActive ? 54 : 32) : ice ? 34 : 24;
+  const gradient = ctx.createLinearGradient(-length, 0, 10, 0);
+  gradient.addColorStop(0, 'transparent');
+  gradient.addColorStop(1, color);
+  ctx.strokeStyle = gradient;
+  ctx.lineCap = 'round';
+  ctx.lineWidth = chemical ? 3 : 5;
+  ctx.beginPath();
+  ctx.moveTo(-length, 0);
+  ctx.lineTo(6, 0);
+  ctx.stroke();
+
+  if (ice) {
+    const size = projectile.abilityKey === 'annalita_E' ? 19 : 11;
+    ctx.fillStyle = '#c9f8ff';
+    ctx.strokeStyle = '#51bdf0';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(size, 0);
+    ctx.lineTo(-size * 0.6, -size * 0.36);
+    ctx.lineTo(-size * 0.25, 0);
+    ctx.lineTo(-size * 0.6, size * 0.36);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (chemical) {
+    ctx.fillStyle = '#f9b548';
+    ctx.strokeStyle = '#fff1b8';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(-9, -3, 18, 6, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#91d251';
+    for (let i = 0; i < 4; i++) {
+      ctx.globalAlpha = 0.7 - i * 0.15;
+      ctx.beginPath();
+      ctx.arc(-12 - i * 9, Math.sin(world.elapsedTime * 18 - i) * 3, 2 + i * 0.4, 0, TAU);
+      ctx.fill();
+    }
+  } else {
+    ctx.fillStyle = '#eefcff';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, owner?.kind === 'structure' ? 12 : 6, 4, 0, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+export function drawImpact(ctx, effect, progress) {
+  ctx.save();
+  keepArtworkUpright(ctx, effect.x, effect.y);
+  ctx.translate(effect.x, effect.y - 38);
+  const ice = effect.style === 'annalita';
+  const chemical = effect.style === 'reeva';
+  const color = ice ? '#b6f2ff' : chemical ? '#efc274' : '#ffd3a0';
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 7;
+  ctx.lineWidth = 2 * (1 - progress) + 0.5;
+  for (let i = 0; i < 9; i++) {
+    const angle = i * TAU / 9 + 0.3;
+    const distance = 6 + progress * (effect.radius ?? 36);
+    const x = Math.cos(angle) * distance;
+    const y = Math.sin(angle) * distance - progress * progress * 10;
+    ctx.beginPath();
+    if (chemical) {
+      ctx.arc(x, y, 2 + (1 - progress) * 2, 0, TAU);
+      ctx.fill();
+    } else {
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(angle) * (ice ? 8 : 13), y + Math.sin(angle) * 8);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+export function drawAbilityEffect(ctx, effect, progress) {
+  const key = effect.abilityKey;
+  ctx.save();
+  ctx.translate(effect.x, effect.y);
+  if (key === 'slayther_Q') {
+    ctx.rotate(progress * TAU * 1.5);
+    ctx.strokeStyle = '#f9d8a0';
+    ctx.shadowColor = '#de7d43';
+    ctx.shadowBlur = 14;
+    for (let i = 0; i < 3; i++) {
+      ctx.lineWidth = 12 - i * 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, effect.radius * (0.78 + i * 0.09), i * 0.25, Math.PI * 1.35 + i * 0.25);
+      ctx.stroke();
+    }
+  } else if (key === 'slayther_E') {
+    ctx.strokeStyle = '#ff956f';
+    for (let i = 0; i < 3; i++) {
+      ctx.lineWidth = 3 - i * 0.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, effect.radius * Math.max(0, progress - i * 0.13), 0, TAU);
+      ctx.stroke();
+    }
+  } else if (key === 'slayther_R' && effect.landing) {
+    ctx.strokeStyle = '#ffc294';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 12; i++) {
+      const angle = i * TAU / 12;
+      const radius = effect.radius * progress;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(angle) * radius * 0.4, Math.sin(angle) * radius * 0.4);
+      ctx.lineTo(Math.cos(angle + 0.08) * radius, Math.sin(angle + 0.08) * radius);
+      ctx.stroke();
+    }
+  } else if (key === 'reeva_R') {
+    ctx.globalAlpha *= 0.65;
+    for (let i = 0; i < 24; i++) {
+      const angle = i * TAU / 24;
+      const distance = effect.radius * progress;
+      const size = (1 - progress) * 16 + 2;
+      ctx.fillStyle = i % 2 ? '#b4c765' : '#dfb45a';
+      ctx.beginPath();
+      ctx.arc(Math.cos(angle) * distance, Math.sin(angle) * distance, size, 0, TAU);
+      ctx.fill();
+    }
+  } else if (key === 'reeva_W') {
+    ctx.restore();
+    ctx.save();
+    const x = effect.x + (effect.targetX - effect.x) * progress;
+    const y = effect.y + (effect.targetY - effect.y) * progress;
+    keepArtworkUpright(ctx, x, y);
+    ctx.translate(x, y - 40 - Math.sin(progress * Math.PI) * 85);
+    ctx.rotate(progress * TAU);
+    ctx.fillStyle = '#dba747';
+    ctx.strokeStyle = '#ffe5ac';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-6, -9, 12, 20, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#795638';
+    ctx.fillRect(-4, -13, 8, 5);
+  }
+  ctx.restore();
+}
+
+export function drawChampionBuffs(ctx, world, champion) {
+  if (!champion.alive) return;
+  const time = world.elapsedTime;
+  for (const effect of champion.effects) {
+    ctx.save();
+    ctx.translate(champion.x, champion.y);
+    if (effect.type === 'stasis') {
+      const gradient = ctx.createLinearGradient(-35, -100, 35, 0);
+      gradient.addColorStop(0, 'rgba(220,252,255,0.55)');
+      gradient.addColorStop(0.5, 'rgba(80,173,240,0.12)');
+      gradient.addColorStop(1, 'rgba(116,227,255,0.5)');
+      ctx.fillStyle = gradient;
+      ctx.strokeStyle = '#b3f3ff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -117);
+      ctx.lineTo(36, -81);
+      ctx.lineTo(31, -7);
+      ctx.lineTo(0, 7);
+      ctx.lineTo(-31, -7);
+      ctx.lineTo(-36, -81);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -117);
+      ctx.lineTo(-8, -43);
+      ctx.lineTo(0, 7);
+      ctx.stroke();
+    } else if (effect.type === 'slaytherW' || effect.type === 'reevaE') {
+      const chemical = effect.type === 'reevaE';
+      ctx.strokeStyle = chemical ? '#e7c573' : '#ffb47e';
+      ctx.shadowColor = ctx.strokeStyle;
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.55 + Math.sin(time * 7) * 0.2;
+      ctx.beginPath();
+      ctx.ellipse(0, -33, 40, 22, Math.sin(time) * 0.2, -Math.PI * 0.9, Math.PI * 0.7);
+      ctx.stroke();
+    } else if (effect.type === 'frostbite' || effect.type === 'toxin') {
+      const ice = effect.type === 'frostbite';
+      const count = ice ? 6 : effect.stacks;
+      ctx.fillStyle = ice ? (effect.isUnstable ? '#f3ffff' : '#8edcff') : '#b5d55e';
+      for (let i = 0; i < count; i++) {
+        const angle = time * 1.4 + i * TAU / count;
+        ctx.beginPath();
+        ctx.arc(Math.cos(angle) * 25, -40 + Math.sin(angle) * 25, ice ? 2 : 3, 0, TAU);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+}

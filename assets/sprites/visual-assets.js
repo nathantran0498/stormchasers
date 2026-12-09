@@ -10,11 +10,14 @@ function loadImage(path) {
 }
 
 export const TERRAIN = loadImage('../art/lane.png');
+export const ANNALITA_PORTRAIT = loadImage('../art/annalita-portrait.png');
 export const ANNALITA_SHEET = loadImage('../art/annalita-atlas.png');
+export const CHAMPION_SHEET = loadImage('../art/slayther-reeva-atlas.png');
+export const PORTRAIT_SHEET = loadImage('../art/champion-portraits.png');
 export const UNIT_SHEET = loadImage('../art/units-atlas.png');
 
 export const visualAssetsReady = Promise.all([
-  TERRAIN.ready, ANNALITA_SHEET.ready, UNIT_SHEET.ready,
+  TERRAIN.ready, ANNALITA_PORTRAIT.ready, ANNALITA_SHEET.ready, UNIT_SHEET.ready, CHAMPION_SHEET.ready, PORTRAIT_SHEET.ready,
 ]);
 
 export function drawSheetCell(ctx, image, column, row, columns, rows, width, height) {
@@ -24,14 +27,13 @@ export function drawSheetCell(ctx, image, column, row, columns, rows, width, hei
     -width / 2, -height * 0.92, width, height);
 }
 
-export function createAnnalitaPortrait() {
+// The two reference-based busts occupy separate square panels.
+export function createChampionPortrait(column) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 240;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#10283e';
-  ctx.fillRect(0, 0, 240, 240);
-  const image = ANNALITA_SHEET.image;
-  ctx.drawImage(image, 0, 0, image.naturalWidth / 4, image.naturalHeight / 4,
-    -18, -5, 276, 276);
+  const image = PORTRAIT_SHEET.image;
+  ctx.drawImage(image, column * image.naturalWidth / 2, 0,
+    image.naturalWidth / 2, image.naturalHeight, 0, 0, 240, 240);
   return canvas.toDataURL();
 }
