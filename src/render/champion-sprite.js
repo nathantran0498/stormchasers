@@ -1,3 +1,4 @@
+import { drawAnnalitaClip } from './annalita-clips.js';
 import { ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
 import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
 import { resolveSpriteFacing } from './sprite-direction.js';
@@ -27,7 +28,8 @@ export class ChampionSprite {
     const previous = this.states.get(unit);
     const distance = previous ? Math.hypot(unit.x - previous.x, unit.y - previous.y) : 0;
     const moving = distance > 0.05 && !unit.activeLeap;
-    const stride = (previous?.stride ?? 0) + distance / 90 * COLUMNS;
+    const strideLength = unit.championId === 'annalita' ? 138 : 90;
+    const stride = (previous?.stride ?? 0) + distance / strideLength * COLUMNS;
     const direction = resolveSpriteFacing(unit.facing, previous?.direction ?? (unit.team === 'blue' ? 1 : -1));
     const state = previous ?? {};
     Object.assign(state, { x: unit.x, y: unit.y, stride, direction });
@@ -71,16 +73,24 @@ export class ChampionSprite {
       phase = (world.elapsedTime - state.idleSince) / IDLE_BREATH_PERIOD * COLUMNS % COLUMNS;
       lift = 0;
     }
-    const frame = Math.floor(phase);
-    const next = looping ? (frame + 1) % COLUMNS : Math.min(frame + 1, 9);
-    const mix = phase - frame;
-    const image = SHEETS[unit.championId].image;
-    const frames = prepareChampionFrames(image, unit.championId);
-    const frameBounds = this.blendFrames(frames, row, frame, next, mix);
+    let frameBounds, neutralHeight;
+    if (unit.championId === 'annalita') {
+      frameBounds = drawAnnalitaClip(this.blendContext, state, row, world.elapsedTime, event, stride / COLUMNS);
+      neutralHeight = 192;
+      lift = 0;
+    } else {
+      const frame = Math.floor(phase);
+      const next = looping ? (frame + 1) % COLUMNS : Math.min(frame + 1, 9);
+      const mix = phase - frame;
+      const image = SHEETS[unit.championId].image;
+      const frames = prepareChampionFrames(image, unit.championId);
+      frameBounds = this.blendFrames(frames, row, frame, next, mix);
+      neutralHeight = frames.neutralBounds.height;
+    }
     const bounds = this.blendTransition(state, row, world.elapsedTime, frameBounds);
     if (row === ACTION_ROWS.idle && state.transitionMix < 1) lift = state.fromLift * (1 - state.transitionMix);
     state.poseLift = lift;
-    const scale = getChampionDrawHeight(unit.championId) / frames.neutralBounds.height;
+    const scale = getChampionDrawHeight(unit.championId) / neutralHeight;
     ctx.save();
     ctx.translate(unit.x, unit.y - lift);
     ctx.scale(direction, 1);

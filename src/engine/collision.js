@@ -8,22 +8,46 @@ function placeOnLane(unit, x, y) {
   unit.y = position.y;
 }
 
+function* solidObstacles(world) {
+  for (const structure of world.structures) if (structure.alive) yield structure;
+  for (const zone of world.zones ?? []) {
+    if (zone.kind === 'pillar_of_ice' && zone.alive && zone.elapsed < zone.duration) {
+      yield { id: zone.id, x: zone.x, y: zone.y, radius: zone.coreRadius };
+    }
+  }
+}
+
+// If the outward normal points through the lane boundary, try the nearest
+// free arc on either side. Clamping the same normal repeatedly can trap a unit.
+function pushOutside(actor, obstacle, separation, angle) {
+  for (let i = 0; i <= 16; i++) {
+    const offset = Math.ceil(i / 2) * Math.PI / 8 * (i % 2 ? 1 : -1);
+    const p = constrainToPlayableLane(obstacle.x + Math.cos(angle + offset) * separation,
+      obstacle.y + Math.sin(angle + offset) * separation, actor.radius);
+    if (dist(p, obstacle) >= separation - .001) {
+      actor.x = p.x;
+      actor.y = p.y;
+      return;
+    }
+  }
+}
+
 export function resolveBodyCollisions(world) {
   const actors = [...world.champions, ...world.minions].filter(unit => unit.alive && !unit.activeLeap);
-  const structures = world.structures.filter(unit => unit.alive);
+  const obstacles = [...solidObstacles(world)];
   // Several local passes handle a newly spawned group and contacts beside walls.
   for (let pass = 0; pass < 8; pass++) {
     let contacts = 0;
     for (let i = 0; i < actors.length; i++) {
       const actor = actors[i];
-      for (const structure of structures) {
-        const separation = actor.radius + structure.radius + BODY_GAP;
-        const dx = actor.x - structure.x;
-        const dy = actor.y - structure.y;
+      for (const obstacle of obstacles) {
+        const separation = actor.radius + obstacle.radius + BODY_GAP;
+        const dx = actor.x - obstacle.x;
+        const dy = actor.y - obstacle.y;
         const distance = Math.hypot(dx, dy);
         if (distance >= separation - 0.001) continue;
-        const angle = distance > 0.001 ? Math.atan2(dy, dx) : actor.facing;
-        placeOnLane(actor, structure.x + Math.cos(angle) * separation, structure.y + Math.sin(angle) * separation);
+        const angle = distance > 0.001 ? Math.atan2(dy, dx) : (actor.facing ?? 0) + i * 2.399963;
+        pushOutside(actor, obstacle, separation, angle);
         contacts++;
       }
       for (let j = i + 1; j < actors.length; j++) {
@@ -49,12 +73,19 @@ export function resolveBodyCollisions(world) {
     }
     if (contacts === 0) break;
   }
+  for (const zone of world.zones ?? []) {
+    if (zone.kind !== 'pillar_of_ice' || !zone.alive || zone.elapsed >= zone.duration) continue;
+    for (const actor of actors) {
+      const clearance = zone.coreRadius + actor.radius;
+      if (dist(actor, zone) < clearance)
+        pushOutside(actor, zone, clearance, Math.atan2(actor.y - zone.y, actor.x - zone.x));
+    }
+  }
 }
 
 export function getMovementDestination(world, unit, x, y) {
   let goal = constrainToPlayableLane(x, y, unit.radius);
-  for (const structure of world.structures) {
-    if (!structure.alive) continue;
+  for (const structure of solidObstacles(world)) {
     const radius = structure.radius + unit.radius + BODY_GAP + 8;
     if (dist(goal, structure) >= radius) continue;
     const dx = goal.x - structure.x;
@@ -70,8 +101,7 @@ export function getMovementDestination(world, unit, x, y) {
 export function steerAroundStructures(world, unit, goal) {
   let obstacle = null;
   let closestDistance = Infinity;
-  for (const structure of world.structures) {
-    if (!structure.alive) continue;
+  for (const structure of solidObstacles(world)) {
     const radius = structure.radius + unit.radius + BODY_GAP + 4;
     const projection = projectPointOntoSegment(structure.x, structure.y, unit.x, unit.y, goal.x, goal.y);
     const distance = dist(unit, structure);
@@ -93,6 +123,16 @@ export function steerAroundStructures(world, unit, goal) {
     unit.obstacleAvoidance = { id: obstacle.id, side };
   }
   const radius = (obstacle.radius + unit.radius + BODY_GAP + 4) * 1.3;
-  return constrainToPlayableLane(obstacle.x - dy / length * radius * side,
-    obstacle.y + dx / length * radius * side, unit.radius);
+  const waypoint = direction => constrainToPlayableLane(
+    obstacle.x - dy / length * radius * direction,
+    obstacle.y + dx / length * radius * direction, unit.radius);
+  const chosen = waypoint(side);
+  if (dist(chosen, obstacle) < obstacle.radius + unit.radius + BODY_GAP) {
+    const alternate = waypoint(-side);
+    if (dist(alternate, obstacle) > dist(chosen, obstacle)) {
+      unit.obstacleAvoidance.side = -side;
+      return alternate;
+    }
+  }
+  return chosen;
 }

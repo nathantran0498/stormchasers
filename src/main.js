@@ -6,7 +6,6 @@
 import { GameWorld } from './engine/game-world.js';
 import { castAbility } from './engine/ability-system.js';
 import { Camera } from './render/camera.js';
-import { loadUnitModels } from './render/three/unit-model.js';
 import { WorldRenderer } from './render/world-renderer.js';
 import { prepareMinionFrames } from './render/minion-sprite.js';
 import { MinimapRenderer } from './render/minimap-renderer.js';
@@ -90,11 +89,9 @@ const input = new InputController({
 });
 
 function resizeCanvas() {
-  const width = window.innerWidth, height = window.innerHeight;
-  const density = Math.min(window.devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(3200000 / (width * height))));
-  worldCanvas.width = Math.round(width * density);
-  worldCanvas.height = Math.round(height * density);
-  camera.resize(width, height);
+  worldCanvas.width = window.innerWidth;
+  worldCanvas.height = window.innerHeight;
+  camera.resize(worldCanvas.width, worldCanvas.height);
 }
 window.addEventListener('resize', resizeCanvas);
 resizeCanvas();
@@ -206,27 +203,20 @@ champSelectRoot.innerHTML = '<div class="sc-boot"><img src="assets/art/stormchas
 champSelectRoot.setAttribute('role', 'status');
 Promise.all([
   visualAssetsReady,
-  worldRenderer.battlefield && loadUnitModels().catch(error => {
-    console.warn('3D models could not load. Using sprite graphics.', error);
-    worldRenderer.battlefield.gl.dispose();
-    worldRenderer.battlefield = null;
-  }),
   document.fonts.load('400 14px "Be Vietnam Pro"', 'Stormchasers'),
   document.fonts.load('700 14px "Be Vietnam Pro"', 'Stormchasers'),
 ]).then(async () => {
-  if (!worldRenderer.battlefield) {
-    for (const [id, sheet] of Object.entries({ annalita: ANNALITA_SHEET, slayther: SLAYTHER_SHEET, reeva: REEVA_SHEET })) {
-      prepareChampionFrames(sheet.image, id);
-    }
-    prepareTurretSprite(UNIT_SHEET.image, 'blue');
-    prepareTurretSprite(UNIT_SHEET.image, 'red');
-    for (const team of ['blue', 'red']) {
-      prepareMinionFrames('melee', team); prepareMinionFrames('caster', team);
-      prepareTurretDestruction(team);
-    }
-    prepareEffectFrames(VFX_SHEET.image, 6, 4);
-    prepareEffectFrames(CHEMICAL_POOL_SHEET.image, 5, 2);
+  for (const [id, sheet] of Object.entries({ annalita: ANNALITA_SHEET, slayther: SLAYTHER_SHEET, reeva: REEVA_SHEET })) {
+    prepareChampionFrames(sheet.image, id);
   }
+  prepareTurretSprite(UNIT_SHEET.image, 'blue');
+  prepareTurretSprite(UNIT_SHEET.image, 'red');
+  for (const team of ['blue', 'red']) {
+    prepareMinionFrames('melee', team); prepareMinionFrames('caster', team);
+    prepareTurretDestruction(team);
+  }
+  prepareEffectFrames(VFX_SHEET.image, 6, 4);
+  prepareEffectFrames(CHEMICAL_POOL_SHEET.image, 5, 2);
   CHAMPION_ASSETS.annalita.portrait = ANNALITA_PORTRAIT.image.src;
   [CHAMPION_ASSETS.slayther.portrait, CHAMPION_ASSETS.reeva.portrait] = await Promise.all([
     createChampionPortrait(0), createChampionPortrait(1),

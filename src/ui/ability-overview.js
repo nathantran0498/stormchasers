@@ -4,7 +4,7 @@ const OVERVIEWS = {
   annalita: {
     P: ['Passive · Enemy mark', "Annalita's spells mark enemies with Frostbite, reducing incoming healing. The mark becomes Unstable over time. Dealing ability damage to an Unstable mark empowers the ability and extends the mark. After it expires, the target is temporarily immune to Frostbite."],
     Q: ['Multiple targets · Magic damage', 'Summons icy spikes from below in a line, dealing magic damage and slowing enemies hit. Enemies at the end of the path are rooted, with a stronger root against targets affected by Unstable Frostbite.'],
-    W: ['Circular area · Zone control', 'Places a pillar of ice at the target location. Enemies around the pillar are slowed and constantly have Frostbite refreshed. Annalita gains movement speed near it.'],
+    W: ['Circular area · Zone control', 'Places a pillar of ice at the target location. Its solid core displaces and blocks units on both teams. Enemies around the pillar are slowed and constantly have Frostbite refreshed. Annalita gains movement speed near it.'],
     E: ['Single target · Magic damage', 'Projects an icicle shard at the selected enemy, dealing magic damage. Deals increased magic damage against a target affected by Unstable Frostbite.'],
     R: ['Single enemy champion · Magic damage', 'Crystallizes an enemy champion, dealing magic damage and placing them in stasis. They are immobilized, unable to act, and untargetable while crystallized.'],
   },

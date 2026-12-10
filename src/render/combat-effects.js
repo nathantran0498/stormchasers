@@ -1,3 +1,4 @@
+import { drawIceFacet, frostSocket, frostArt } from './frost-magic.js';
 import { drawVfxTexture, clipEffectDisk, clipEffectStrip } from './fx-textures.js';
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
 import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
@@ -24,11 +25,14 @@ export function drawCombatProjectile(ctx, world, projectile) {
   const distance = target ? Math.hypot(target.x - startX, target.y - startY) : 1;
   const progress = target ? Math.min(1, Math.hypot(projectile.x - startX, projectile.y - startY) / Math.max(1, distance)) : 0;
   const launchHeight = owner?.kind === 'structure' ? 125 : owner?.kind === 'minion' ? 27 * MINION_SIZE_RANGE_SCALE : getChampionDrawHeight(owner?.championId) * 0.36;
+  const socket = ice ? frostSocket(getChampionDrawHeight('annalita'),
+    Math.cos(projectile.launchFacing ?? owner.facing) < 0 ? -1 : 1) : null;
   const targetHeight = target?.kind === 'structure' ? 65 : target?.kind === 'minion' ? 25 * MINION_SIZE_RANGE_SCALE : getChampionDrawHeight(target?.championId) * 0.36;
 
   ctx.save();
   keepArtworkUpright(ctx, projectile.x, projectile.y);
-  ctx.translate(projectile.x, projectile.y - launchHeight * (1 - progress) - targetHeight * progress);
+  ctx.translate(projectile.x + (socket?.x ?? 0) * (1 - progress),
+    projectile.y + (socket?.y ?? -launchHeight) * (1 - progress) - targetHeight * progress);
   ctx.rotate(angle);
   const radius = projectile.radius ?? 7;
   const traveled = Math.hypot(projectile.x - startX, projectile.y - startY);
@@ -50,18 +54,10 @@ export function drawCombatProjectile(ctx, world, projectile) {
   ctx.stroke();
 
   if (ice) {
-    const size = Math.min(radius - 1, projectile.abilityKey === 'annalita_E' ? 19 : 7);
-    ctx.fillStyle = '#c9f8ff';
-    ctx.strokeStyle = '#51bdf0';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(size, 0);
-    ctx.lineTo(-size * 0.6, -size * 0.36);
-    ctx.lineTo(-size * 0.25, 0);
-    ctx.lineTo(-size * 0.6, size * 0.36);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    const shard = projectile.abilityKey === 'annalita_E';
+    const blade = Math.min(length + radius, shard ? 72 : 22);
+    const thickness = Math.min(radius * 1.35, blade * .27);
+    frostArt(ctx, 'shard', radius * .75 - blade, -thickness / 2, blade, thickness);
   } else if (chemical) {
     ctx.fillStyle = '#f9b548';
     ctx.strokeStyle = '#fff1b8';
@@ -96,7 +92,12 @@ export function drawImpact(ctx, effect, progress) {
   clipEffectDisk(ctx, 0, 0, radius);
   const expansion = 0.45 + Math.sin(Math.min(1, progress * 2) * Math.PI / 2) * 0.55;
   const size = radius * 2 * expansion;
-  drawVfxTexture(ctx, ice ? 0 : chemical ? 2 : 1, progress, 0, 0, size, size, 0.5);
+  if (ice) {
+    ctx.save();
+    ctx.rotate(progress * .22);
+    frostArt(ctx, 'shatter', -size/2, -size/2, size, size);
+    ctx.restore();
+  } else drawVfxTexture(ctx, chemical ? 2 : 1, progress, 0, 0, size, size, 0.5);
   const flash = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 0.7);
   flash.addColorStop(0, ice ? 'rgba(226,253,255,0.8)' : 'rgba(255,226,153,0.65)');
   flash.addColorStop(1, 'rgba(255,220,150,0)');
@@ -217,7 +218,20 @@ export function drawChampionBuffs(ctx, world, champion) {
     if (effect.type === 'stasis') {
       const progress = Math.min(0.4, (2 - effect.remaining) * 2);
       const height = getChampionDrawHeight(champion.championId) + 40;
-      drawVfxTexture(ctx, 3, Math.max(0, progress), 0, 9, height * 112 / 143, height);
+      const thaw = Math.min(1, Math.max(0, effect.remaining / .32));
+      ctx.globalAlpha *= thaw;
+      if (effect.tag === 'annalita_r_stasis') {
+        const shell = height * (.72 + .28 * Math.min(1, progress / .4));
+        frostArt(ctx, 'prison', -height*.32, 9-shell, height*.64, shell);
+      } else drawVfxTexture(ctx, 3, Math.max(0, progress), 0, 9, height * 112 / 143, height);
+      if (effect.tag === 'annalita_r_stasis') {
+        const grow = Math.min(1, Math.max(0, (2 - effect.remaining) / .23));
+        for (let i = 0; i < 7; i++) {
+          const a = i * TAU / 7;
+          drawIceFacet(ctx, Math.cos(a) * height * .22, -height * (.28 + .30 * grow) + 8 * Math.sin(a),
+            height * .31 * grow, 3.5, -Math.PI / 2 + .26 * Math.cos(a));
+        }
+      }
     } else if (effect.type === 'slaytherW' || effect.type === 'reevaE') {
       const chemical = effect.type === 'reevaE';
       ctx.strokeStyle = chemical ? '#e7c573' : '#ffb47e';
@@ -234,9 +248,13 @@ export function drawChampionBuffs(ctx, world, champion) {
       ctx.fillStyle = ice ? (effect.isUnstable ? '#f3ffff' : '#8edcff') : '#b5d55e';
       for (let i = 0; i < count; i++) {
         const angle = time * 1.4 + i * TAU / count;
-        ctx.beginPath();
-        ctx.arc(Math.cos(angle) * 25, -40 + Math.sin(angle) * 25, ice ? 2 : 3, 0, TAU);
-        ctx.fill();
+        const x = Math.cos(angle) * 25, y = -40 + Math.sin(angle) * 25;
+        if (ice) {
+          const size = effect.isUnstable ? 12 : 7;
+          frostArt(ctx, 'flake', x-size/2, y-size/2, size, size);
+        } else {
+          ctx.beginPath(); ctx.arc(x, y, 3, 0, TAU); ctx.fill();
+        }
       }
     }
     ctx.restore();
@@ -264,8 +282,13 @@ function drawFrostWave(ctx, projectile) {
   // The crest stays behind the leading hit plane, inside the swept strip.
   ctx.translate(projectile.x, projectile.y);
   ctx.rotate(Math.atan2(dy, dx));
-  drawVfxTexture(ctx, 0, 0.22, -projectile.radius * 0.5, 0,
-    projectile.radius * 2, projectile.radius * 2, 0.5);
+  for (let i = 0; i < 12; i++) {
+    const trail = Math.min(length, 5 + i * 4.7);
+    drawIceFacet(ctx, -trail, Math.sin(i * 2.4) * projectile.radius * .65,
+      12 + (i % 3) * 4, 2.7, Math.sin(i * 1.8) * .45);
+  }
+  const crest = Math.min(length, projectile.radius * 2.9);
+  frostArt(ctx, 'crest', -crest, -projectile.radius, crest, projectile.radius * 2);
   ctx.restore();
 
   ctx.restore();
@@ -322,7 +345,11 @@ export function drawMeleeSwing(ctx, effect, progress) {
 export function drawMuzzleFlash(ctx, effect, progress) {
   ctx.save();
   keepArtworkUpright(ctx, effect.x, effect.y);
-  ctx.translate(effect.x, effect.y - getChampionDrawHeight(effect.championId) * 0.36);
+  const height = getChampionDrawHeight(effect.championId);
+  const socket = effect.championId === 'annalita'
+    ? frostSocket(height, Math.cos(effect.angle) < 0 ? -1 : 1)
+    : { x: 0, y: -height * .36 };
+  ctx.translate(effect.x + socket.x, effect.y + socket.y);
   clipEffectDisk(ctx, 0, 0, 28);
   ctx.rotate(Math.atan2(Math.sin(effect.angle) * GROUND_Y_SCALE, Math.cos(effect.angle)));
   ctx.fillStyle = effect.color;

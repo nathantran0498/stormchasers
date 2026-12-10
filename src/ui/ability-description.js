@@ -19,7 +19,7 @@ export function describeAbility(champion, slot) {
       return `Spells apply Frostbite for ${params.duration}s, reducing healing received by ${percent(params.healReduction)}. After ${params.unstableDelay}s the mark becomes Unstable and empowers spells. Each trigger extends it by ${params.unstableExtend}s. After expiry, the target is immune to Frostbite for ${params.immunityDuration}s.`;
     },
     annalita_Q: () => `Deals ${damage(values.damage)} magic damage in a line and slows by ${percent(ability.slowPct)} for ${ability.slowDuration}s. Enemies at the tip are rooted for ${ability.rootDuration}s, or ${ability.empoweredRootDuration}s with Unstable Frostbite.`,
-    annalita_W: () => `Creates an ice pillar for ${ability.duration}s. Nearby enemies are slowed by ${percent(ability.slowPct)} and have Frostbite refreshed. Annalita gains ${percent(ability.allyMsBonusPct)} movement speed nearby.`,
+    annalita_W: () => `Creates an ice pillar for ${ability.duration}s. Its solid core displaces and blocks units on both teams. Nearby enemies are slowed by ${percent(ability.slowPct)} and have Frostbite refreshed. Annalita gains ${percent(ability.allyMsBonusPct)} movement speed nearby.`,
     annalita_E: () => `Fires an icicle at one selected enemy, dealing ${damage(values.damage)} magic damage. Deals ${damage(values.empoweredDamage)} magic damage to a target with Unstable Frostbite.`,
     annalita_R: () => `Deals ${damage(values.damage)} magic damage to an enemy champion and encases them in stasis for ${ability.stasisDuration}s. They cannot move, act, or be targeted during stasis.`,
     slayther_P: () => `Grants ${percent(getSlaytherArmorPen(champion))} armor penetration.`,

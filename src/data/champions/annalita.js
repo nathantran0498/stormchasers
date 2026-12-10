@@ -105,7 +105,7 @@ export const ANNALITA = {
       allyMsBonusPct: 0.28,
       auraRadius: 150,
       description:
-        'Places a pillar of ice at the target location for 4s. Enemies around the pillar are slowed and constantly refresh Frostbite. Annalita gains bonus Movement Speed near it.',
+        'Places a pillar of ice at the target location for 4s. Its solid core displaces and blocks units on both teams. Enemies around the pillar are slowed and constantly refresh Frostbite. Annalita gains bonus Movement Speed near it.',
     },
 
     E: {

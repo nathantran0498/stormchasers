@@ -356,6 +356,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
     world.projectiles.push(
       createProjectile({
         kind: 'basic',
+        launchFacing: attacker.facing,
         spawnedAt: world.elapsedTime,
         team: attacker.team,
         ownerId: attacker.id,

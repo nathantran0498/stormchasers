@@ -228,8 +228,10 @@ function castAnnalitaW(world, caster, ab, payload) {
 }
 
 function castAnnalitaE(world, caster, ab, rank, stats, payload) {
+  world.pushVfx({ type: 'muzzle', championId: 'annalita', abilityKey: 'annalita_E',
+    x: caster.x, y: caster.y, angle: caster.facing, color: '#d3f5ff', duration: .14 });
   world.projectiles.push(createProjectile({
-    spawnedAt: world.elapsedTime, kind: 'targetedAbility', abilityKey: 'annalita_E', ownerId: caster.id,
+    launchFacing: caster.facing, spawnedAt: world.elapsedTime, kind: 'targetedAbility', abilityKey: 'annalita_E', ownerId: caster.id,
     team: caster.team, targetId: payload.targetId,
     x: caster.x, y: caster.y, speed: ab.speed, radius: ab.projectileRadius,
     normalDamage: getAbilityValues(caster, 'E', rank, stats).damage,

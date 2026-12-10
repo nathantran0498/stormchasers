@@ -151,3 +151,40 @@ test('Reeva piercing attacks only damage secondary units behind the selected tar
   assert.ok(behind.hp < behind.maxHp);
   assert.equal(inFront.hp, inFront.maxHp);
 });
+
+test('ice pillar displaces both teams, routes ground units around its core, and expires', async () => {
+  const { castAbility, updateAbilityCasts, updateZones } = await import('../src/engine/ability-system.js');
+  const { moveUnitToward } = await import('../src/engine/ai.js');
+  const world = setup();
+  const center = { x: WORLD_SIZE/2, y: WORLD_SIZE/2 };
+  Object.assign(world.player, center);
+  world.player.ranks.W = 1;
+  assert.ok(castAbility(world, world.player, 'W', center).ok);
+  updateAbilityCasts(world);
+  assert.equal(world.zones.length, 0);
+  world.elapsedTime += .3;
+  updateAbilityCasts(world);
+  const pillar = world.zones[0];
+  world.minions = ['red','blue'].flatMap(team => ['melee','caster'].map(type => createMinion(type, team)));
+  const units = [...world.champions, ...world.minions];
+  for (const unit of units) Object.assign(unit, center);
+  resolveBodyCollisions(world);
+  for (const unit of units) assert.ok(dist(unit, center) >= pillar.coreRadius + unit.radius - .001);
+  // Walk each class across a diameter. They must reach the far side without
+  // entering the core, including the caster whose W created the terrain.
+  for (const unit of units) {
+    unit.x = center.x - 120;
+    unit.y = center.y;
+    for (let i = 0; i < 200; i++) {
+      moveUnitToward(unit, center.x+120, center.y, 200, .02, null, world);
+      assert.ok(dist(unit, center) >= pillar.coreRadius + unit.radius - .001);
+    }
+    assert.ok(dist(unit, {x:center.x+120,y:center.y}) < 3);
+  }
+  world.elapsedTime += pillar.duration;
+  updateZones(world, pillar.duration);
+  assert.equal(world.zones.length, 0);
+  for (let i = 0; i < 60; i++)
+    moveUnitToward(world.player, center.x, center.y, 200, .02, null, world);
+  assert.ok(dist(world.player, center) < 3);
+});

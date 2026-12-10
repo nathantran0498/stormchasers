@@ -19,18 +19,14 @@ import { drawChemicalPool } from './chemical-pool.js';
 import { ChampionSprite } from './champion-sprite.js';
 import { drawTurretSprite, drawTurretDestruction } from './structure-sprite.js';
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
-import { Battlefield } from './three/battlefield.js';
 import { drawTerrainArt } from './terrain-art.js';
+
+import { drawRime, drawSolidPillar } from './frost-magic.js';
 
 export class WorldRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    try {
-      this.battlefield = new Battlefield();
-    } catch (error) {
-      console.warn('3D graphics unavailable. Using sprite graphics.', error);
-    }
     this.championSprite = new ChampionSprite();
     this.minionSprite = new MinionSprite();
   }
@@ -46,43 +42,38 @@ export class WorldRenderer {
 
     // Apply camera transform
     ctx.translate(w * 0.5, h * 0.5);
-    ctx.scale(camera.zoom * w / camera.width, camera.zoom * GROUND_Y_SCALE * h / camera.height);
+    ctx.scale(camera.zoom, camera.zoom * GROUND_Y_SCALE);
     ctx.translate(-camera.x, -camera.y);
 
-    const useModels = this.battlefield && !this.battlefield.gl.getContext().isContextLost();
-    if (!useModels) {
-      this.drawMapTerrain(ctx, camera, world);
-      this.drawZones(ctx, world);
-      this.drawTurretRanges(ctx, world);
-      this.drawAbilityPreview(ctx, world, uiState);
-    }
+    this.drawMapTerrain(ctx, camera, world);
+    this.drawZones(ctx, world);
+    this.drawTurretRanges(ctx, world);
+    this.drawAbilityPreview(ctx, world, uiState);
 
     // Draw structures, minions, champions sorted by Y for crisp overlap
     const units = [
       ...world.structures,
+      ...world.zones.filter(z => z.kind === 'pillar_of_ice'),
       ...world.minions.filter((m) => m.alive || world.elapsedTime - m.visualEvent?.time < m.visualEvent?.duration),
       ...world.champions.filter((c) => c.alive ||
         (world.elapsedTime - c.visualEvent?.time < 2.4)),
     ].sort((a, b) => a.y - b.y);
 
-    if (useModels) {
-      this.battlefield.render(ctx, world, camera, units, uiState);
-      this.drawVfx(ctx, world, true);
-    } else {
-      for (const u of units) {
-        if (u.id === world.selectedTargetId) {
-          this.drawSelectionRing(ctx, u);
-        }
-        ctx.save();
-        keepArtworkUpright(ctx, u.x, u.y);
-        if (u.kind === 'structure') this.drawStructure(ctx, world, u);
-        else if (u.kind === 'minion') this.drawMinion(ctx, world, u);
-        else if (u.kind === 'champion') this.drawChampion(ctx, world, u);
-        ctx.restore();
+    for (const u of units) {
+      if (u.id === world.selectedTargetId) {
+        this.drawSelectionRing(ctx, u);
       }
-      this.drawProjectiles(ctx, world);
-      this.drawVfx(ctx, world);
+      ctx.save();
+      keepArtworkUpright(ctx, u.x, u.y);
+      if (u.kind === 'pillar_of_ice') drawSolidPillar(ctx, u);
+      else if (u.kind === 'structure') this.drawStructure(ctx, world, u);
+      else if (u.kind === 'minion') this.drawMinion(ctx, world, u);
+      else if (u.kind === 'champion') this.drawChampion(ctx, world, u);
+      ctx.restore();
     }
+
+    this.drawProjectiles(ctx, world);
+    this.drawVfx(ctx, world);
 
     // Overhead unit bars rendered on top of sprites
     for (const u of units) {
@@ -141,14 +132,7 @@ export class WorldRenderer {
         ctx.fill();
         ctx.stroke();
 
-        ctx.save();
-        keepArtworkUpright(ctx, z.x, z.y);
-        const growth = Math.min(1, z.elapsed / 0.24);
-        const remaining = z.duration - z.elapsed;
-        const frameProgress = remaining < 0.25 ? 0.7 + (1 - remaining / 0.25) * 0.3 : growth * 0.38;
-        const scale = z.radius / 170;
-        drawVfxTexture(ctx, 3, frameProgress, z.x, z.y + 9 * scale, 114 * scale, 124 * scale);
-        ctx.restore();
+        drawRime(ctx, z);
       } else if (z.kind === 'chemical_strand') {
         drawChemicalPool(ctx, z);
       }
@@ -425,9 +409,8 @@ export class WorldRenderer {
     }
   }
 
-  drawVfx(ctx, world, overlayOnly = false) {
+  drawVfx(ctx, world) {
     for (const v of world.vfx) {
-      if (overlayOnly && v.type !== 'floatingText' && v.type !== 'moveClick') continue;
       const t = Math.min(1, v.elapsed / v.duration);
       const alpha = 1 - t;
       ctx.save();

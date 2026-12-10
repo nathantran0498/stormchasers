@@ -2,7 +2,7 @@
 
 A local, browser-based HTML5 MOBA prototype inspired by League of Legends, featuring a clean modular architecture with pure simulation separated from rendering/UI and data-driven champion definitions.
 
-The battlefield is rendered in WebGL with a 40-degree orthographic camera. Annalita, Slayther, Reeva and both minion types have textured glTF models with 13-joint skeletons. Their limbs follow distance traveled, attack windups, releases, spell casts and deaths. Turret barrels track targets and their masonry falls into rubble. The map has raised forest banks, stone ruins and dynamic shadows. The original Canvas sprite renderer is available on devices without WebGL.
+The battlefield uses painted forest ruins, stone paving, crystal towers, and armored melee/caster minions. All three champions use reference-based sprite atlases and chest-up portraits. Idle, running, attacks, casting, hit, stun/stasis, death, and respawn visuals follow simulation events. Sprites use key poses with transitions and horizontal mirroring. Projectile trails, weapon impacts, frost crystals, axe sweeps, and chemical effects follow each champion's abilities.
 
 ## Running Locally
 
@@ -34,17 +34,15 @@ Use **Save & download** during a match to store a checkpoint and download a port
 
 - `src/data/`: Pure data-driven configs (`constants.js`, `map-config.js`, `minions-data.js`, `champions/*.js`).
 - `assets/`: Separate placeholder SVG icons and sprite definitions (`icons/ability-icons.js`, `sprites/*.js`).
-- `assets/art/`: Generated PNG terrain, blue/red structure and minion atlas (4×2), and champion animation atlases with 10 actions × 10 source poses (100 per champion). Atlas guides register uneven gutters, isolate silhouettes and align feet. The sprite fallback prepares its frame caches before the launcher. Portrait images are generated reframings of the supplied splash references.
+- `assets/art/`: Generated PNG terrain, blue/red structure and minion atlas (4×2), and champion animation atlases with 10 actions × 10 source poses (100 per champion). Atlas guides register uneven gutters, isolate silhouettes and align feet. Images and prepared frame caches load before the launcher. Portrait images are generated reframings of the supplied splash references.
 - `src/engine/`: Pure gameplay simulation (`game-world.js`, `combat.js`, `ability-system.js`, `status-effects.js`, `stats.js`, `ai.js`, `entities.js`, `math.js`).
-- `assets/models/` contains the five rigged GLBs with embedded front and rear color, normal, and metallic-roughness textures. Equipment attaches to hand bones during play. The renderer shares geometry and materials across units. The local Three.js distribution is version 0.160.1, under its bundled MIT license.
-- `src/render/three/` handles skeletal animation, battlefield geometry, lighting, destructible towers and combat effects. `world-renderer.js` composites health bars and selection feedback. The minimap uses the same ground projection as input and camera panning.
-- `python tests/battlefield-3d-browser.py` exercises the WebGL scene through basic attacks and all twelve active champion abilities, including skeletal transforms and turret collapse.
+- `src/render/`: Canvas 2D world & minimap renderers (`camera.js`, `world-renderer.js`, `minimap-renderer.js`).
 - `src/input/` & `src/ui/`: Input controller, summoner launcher, blind pick, loading, HUD, Target Panel, Victory/Defeat modal.
 - `src/persistence/`: Versioned local profile and match save serialization, validation and restoration.
 
 ## Combat timing
 
-The Canvas fallback champion artwork uses tight alpha bounds, with feet anchored to the ground. Visible neutral heights are Slayther **125**, Annalita **116.5**, and Reeva **114** world display units. Both turret silhouettes are cropped to **200** units. Action poses share the neutral body's scale, so crouching and death do not stretch the character to a fixed height. Idle holds one neutral pose with ten subtle torso-breathing frames over a 4.8-second cycle; head, feet and weapons stay fixed. Returning to idle blends over 200ms. Windups use poses 1–5, release begins at pose 6, and recovery uses poses 7–10. Movement animation follows distance traveled.
+Champion artwork uses tight alpha bounds, with feet anchored to the ground. Visible neutral heights are Slayther **125**, Annalita **116.5**, and Reeva **114** world display units. Both turret silhouettes are cropped to **200** units. Action poses share the neutral body's scale, so crouching and death do not stretch the character to a fixed height. Idle holds one neutral pose with ten subtle torso-breathing frames over a 4.8-second cycle; head, feet and weapons stay fixed. Returning to idle blends over 200ms. Windups use poses 1–5, release begins at pose 6, and recovery uses poses 7–10. Movement animation follows distance traveled.
 
 | Champion | Basic range | Basic windup | Projectile speed | Movement speed |
 | --- | ---: | ---: | ---: | ---: |
@@ -62,7 +60,7 @@ All champion windups are configurable in their champion definitions. Basic attac
 
 Player-facing descriptions show the ability behavior and calculated damage. Cast timing and extra range/radius metadata are available in configuration.
 
-Melee minions move at 235 units/s and attack at 0.6 attacks/s. Caster minions move at 225 units/s and attack at 0.5 attacks/s. Melee range is 130 and caster range is 300. In the Canvas fallback, each type has ten native frames for walking, ten for attacking and ten for death, with blue/red cloth and crystal colors. Attacks use 0.22s and 0.28s windups respectively; frame six starts exactly when the strike/projectile releases. Walk cadence follows distance traveled. Corpses remain non-targetable and non-colliding for the 1.2s death sequence, then fade out and are removed. Turrets use ten destruction frames over 1.5s, then retain a low rubble silhouette. All flipbooks use transparent isolated cells, a fixed neutral-body scale and premultiplied-alpha interpolation.
+Melee minions move at 235 units/s and attack at 0.6 attacks/s. Caster minions move at 225 units/s and attack at 0.5 attacks/s. Melee range is 130 and caster range is 300. Each type has ten native frames for walking, ten for attacking and ten for death, with blue/red cloth and crystal colors. Attacks use 0.22s and 0.28s windups respectively; frame six starts exactly when the strike/projectile releases. Walk cadence follows distance traveled. Corpses remain non-targetable and non-colliding for the 1.2s death sequence, then fade out and are removed. Turrets use ten destruction frames over 1.5s, then retain a low rubble silhouette. All flipbooks use transparent isolated cells, a fixed neutral-body scale and premultiplied-alpha interpolation.
 
 Ranged bots keep facing their opponent while backstepping. Sprite orientation retains its last side near vertical travel. Retreat uses separate entry and exit thresholds to avoid rapid direction oscillation.
 
@@ -78,7 +76,7 @@ Targeted missiles keep their selected target and register contact at the body bo
 
 All turrets have a 385-unit center-to-center attack range. Both minion types acquire targets within 380 units, prioritizing enemy minions, then targetable structures, then champions. They retain an equally ranked target to avoid interrupted swings. A champion starting a basic attack against an allied champion, or dealing champion damage, draws defensive minion aggro within 380. Defensive aggro overrides normal priorities until the attacker dies, becomes untargetable, or moves beyond 380; returning inside does not restore the old aggro.
 
-In the Canvas fallback, the chemical pool has ten looping liquid frames, small seeded bubbles and soft vapor. Impact flipbooks interpolate premultiplied alpha and composite once with source-over. Isolated cells, transparent gutters, alpha cleanup and feathering remove rectangular texture borders. AoE and pool particles clip to their ground hit disks, frost waves clip to their traveled hit strip, and impact particles clip to the declared impact radius around the visible contact point. Upright character status art has its own local visual volume.
+The chemical pool has ten looping liquid frames, small seeded bubbles and soft vapor. Impact flipbooks interpolate premultiplied alpha and composite once with source-over. Isolated cells, transparent gutters, alpha cleanup and feathering remove rectangular texture borders. AoE and pool particles clip to their ground hit disks, frost waves clip to their traveled hit strip, and impact particles clip to the declared impact radius around the visible contact point. Upright character status art has its own local visual volume.
 
 Canvas regressions can be run with `python tests/rendering-browser.py` using Python Playwright and Chromium at `/usr/bin/chromium`. They check 300 distinct champion poses, 34 VFX cells, transparent borders, loop continuity and pixel containment. Gameplay regressions use `node --test tests/*.test.mjs`.
 
