@@ -8,7 +8,7 @@ import { DAMAGE_TYPES, TARGET_TYPES } from '../constants.js';
 export const ANNALITA = {
   id: 'annalita',
   name: 'Annalita',
-  title: 'The Frostbinder',
+  title: 'The Frost Matriarch',
   role: 'Frost Mage',
   difficulty: 'Medium',
   attackType: 'ranged',

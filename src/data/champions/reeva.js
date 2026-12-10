@@ -8,7 +8,7 @@ import { DAMAGE_TYPES, TARGET_TYPES } from '../constants.js';
 export const REEVA = {
   id: 'reeva',
   name: 'Reeva',
-  title: 'The Venom Sharpshooter',
+  title: 'The Ingenious Chemist',
   role: 'Marksman',
   difficulty: 'Medium',
   attackType: 'ranged',

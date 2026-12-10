@@ -8,7 +8,7 @@ import { DAMAGE_TYPES, TARGET_TYPES } from '../constants.js';
 export const SLAYTHER = {
   id: 'slayther',
   name: 'Slayther',
-  title: 'The Iron Butcher',
+  title: 'The Warmonger',
   role: 'Juggernaut',
   difficulty: 'Low',
   attackType: 'melee',
