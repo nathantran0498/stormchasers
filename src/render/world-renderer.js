@@ -19,12 +19,18 @@ import { drawChemicalPool } from './chemical-pool.js';
 import { ChampionSprite } from './champion-sprite.js';
 import { drawTurretSprite, drawTurretDestruction } from './structure-sprite.js';
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
+import { Battlefield } from './three/battlefield.js';
 import { drawTerrainArt } from './terrain-art.js';
 
 export class WorldRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    try {
+      this.battlefield = new Battlefield();
+    } catch (error) {
+      console.warn('3D graphics unavailable. Using sprite graphics.', error);
+    }
     this.championSprite = new ChampionSprite();
     this.minionSprite = new MinionSprite();
   }
@@ -40,13 +46,16 @@ export class WorldRenderer {
 
     // Apply camera transform
     ctx.translate(w * 0.5, h * 0.5);
-    ctx.scale(camera.zoom, camera.zoom * GROUND_Y_SCALE);
+    ctx.scale(camera.zoom * w / camera.width, camera.zoom * GROUND_Y_SCALE * h / camera.height);
     ctx.translate(-camera.x, -camera.y);
 
-    this.drawMapTerrain(ctx, camera, world);
-    this.drawZones(ctx, world);
-    this.drawTurretRanges(ctx, world);
-    this.drawAbilityPreview(ctx, world, uiState);
+    const useModels = this.battlefield && !this.battlefield.gl.getContext().isContextLost();
+    if (!useModels) {
+      this.drawMapTerrain(ctx, camera, world);
+      this.drawZones(ctx, world);
+      this.drawTurretRanges(ctx, world);
+      this.drawAbilityPreview(ctx, world, uiState);
+    }
 
     // Draw structures, minions, champions sorted by Y for crisp overlap
     const units = [
@@ -56,20 +65,24 @@ export class WorldRenderer {
         (world.elapsedTime - c.visualEvent?.time < 2.4)),
     ].sort((a, b) => a.y - b.y);
 
-    for (const u of units) {
-      if (u.id === world.selectedTargetId) {
-        this.drawSelectionRing(ctx, u);
+    if (useModels) {
+      this.battlefield.render(ctx, world, camera, units, uiState);
+      this.drawVfx(ctx, world, true);
+    } else {
+      for (const u of units) {
+        if (u.id === world.selectedTargetId) {
+          this.drawSelectionRing(ctx, u);
+        }
+        ctx.save();
+        keepArtworkUpright(ctx, u.x, u.y);
+        if (u.kind === 'structure') this.drawStructure(ctx, world, u);
+        else if (u.kind === 'minion') this.drawMinion(ctx, world, u);
+        else if (u.kind === 'champion') this.drawChampion(ctx, world, u);
+        ctx.restore();
       }
-      ctx.save();
-      keepArtworkUpright(ctx, u.x, u.y);
-      if (u.kind === 'structure') this.drawStructure(ctx, world, u);
-      else if (u.kind === 'minion') this.drawMinion(ctx, world, u);
-      else if (u.kind === 'champion') this.drawChampion(ctx, world, u);
-      ctx.restore();
+      this.drawProjectiles(ctx, world);
+      this.drawVfx(ctx, world);
     }
-
-    this.drawProjectiles(ctx, world);
-    this.drawVfx(ctx, world);
 
     // Overhead unit bars rendered on top of sprites
     for (const u of units) {
@@ -412,8 +425,9 @@ export class WorldRenderer {
     }
   }
 
-  drawVfx(ctx, world) {
+  drawVfx(ctx, world, overlayOnly = false) {
     for (const v of world.vfx) {
+      if (overlayOnly && v.type !== 'floatingText' && v.type !== 'moveClick') continue;
       const t = Math.min(1, v.elapsed / v.duration);
       const alpha = 1 - t;
       ctx.save();

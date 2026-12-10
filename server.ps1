@@ -12,6 +12,7 @@ $MimeTypes = @{
   '.json' = 'application/json; charset=utf-8'
   '.svg'  = 'image/svg+xml'
   '.png'  = 'image/png'
+  '.glb'  = 'model/gltf-binary'
   '.jpg'  = 'image/jpeg'
 }
 
