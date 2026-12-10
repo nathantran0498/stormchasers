@@ -10,7 +10,7 @@ export const TEAMS = {
 
 // Minion center-to-center acquisition, protection and disengage range.
 export const LANE_COMBAT_RANGE = 380;
-export const TURRET_ATTACK_RANGE = 385;
+export const TURRET_ATTACK_RANGE = 400;
 export const MINION_SIZE_RANGE_SCALE = 1.4;
 export const MINION_DEATH_DURATION = 1.2;
 export const TURRET_DESTRUCTION_DURATION = 1.5;

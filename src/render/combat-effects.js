@@ -4,7 +4,7 @@ import { drawAxeAbility, drawAxeSweep, drawAxeContact } from './axe-effects.js';
 import { drawIceFacet, frostSocket, frostArt } from './frost-magic.js';
 import { drawVfxTexture, clipEffectDisk, clipEffectStrip } from './fx-textures.js';
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
-import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
+import { getChampionDrawHeight, TURRET_DRAW_HEIGHT } from '../../assets/sprites/unit-sizes.js';
 
 import { MINION_SIZE_RANGE_SCALE } from '../data/constants.js';
 
@@ -42,7 +42,7 @@ export function drawCombatProjectile(ctx, world, projectile) {
   const distance = target ? Math.hypot(target.x - startX, target.y - startY) : 1;
   const flightDistance = caster && target ? distance - target.radius - (projectile.radius ?? 0) : distance;
   const progress = target ? Math.min(1, Math.hypot(projectile.x - startX, projectile.y - startY) / Math.max(1, flightDistance)) : 0;
-  const launchHeight = owner?.kind === 'structure' ? 125 : owner?.kind === 'minion' ? 27 * MINION_SIZE_RANGE_SCALE : getChampionDrawHeight(owner?.championId) * 0.36;
+  const launchHeight = owner?.structureKind === 'turret' ? TURRET_DRAW_HEIGHT * .625 : owner?.kind === 'structure' ? 125 : owner?.kind === 'minion' ? 27 * MINION_SIZE_RANGE_SCALE : getChampionDrawHeight(owner?.championId) * 0.36;
   const socket = ice ? frostSocket(getChampionDrawHeight('annalita'),
     Math.cos(projectile.launchFacing ?? owner.facing) < 0 ? -1 : 1)
     : chemical ? rifleMuzzle(projectile.launchFacing ?? owner.facing) : caster ? staffTip(projectile.launchFacing ?? owner?.facing ?? 0) : null;

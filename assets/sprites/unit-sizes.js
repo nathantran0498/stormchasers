@@ -1,6 +1,6 @@
 import { MINION_SIZE_RANGE_SCALE } from '../../src/data/constants.js';
 
-export const TURRET_DRAW_HEIGHT = 200;
+export const TURRET_DRAW_HEIGHT = 285;
 // Visible neutral silhouettes, after removing transparent atlas margins.
 export const CHAMPION_DRAW_HEIGHTS = Object.freeze({ annalita: 116.5, slayther: 125, reeva: 114 });
 export function getChampionDrawHeight(championId) {

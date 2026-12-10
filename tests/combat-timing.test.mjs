@@ -190,7 +190,7 @@ test('Slayther Q/E/R wait before applying their effects', () => {
 });
 
 test('drawing ratio, new movement speeds and attack ranges match the requested values', () => {
-  assert.equal(TURRET_DRAW_HEIGHT, 200);
+  assert.equal(TURRET_DRAW_HEIGHT, 285);
   assert.equal(getChampionDrawHeight('slayther'), 125);
   assert.equal(getChampionDrawHeight('annalita'), 116.5);
   assert.equal(getChampionDrawHeight('reeva'), 114);

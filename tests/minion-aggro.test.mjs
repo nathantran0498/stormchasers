@@ -92,15 +92,15 @@ test('defense ignores out-of-range aggressors, friendly hits, minion attacks and
   assert.equal(minion.championAggroId, null);
 });
 
-test('all turrets acquire at 385 and refuse targets outside that center-to-center range', () => {
+test('all turrets acquire at 400 and refuse targets outside that center-to-center range', () => {
   assert.equal(LANE_COMBAT_RANGE, 380);
-  assert.equal(TURRET_ATTACK_RANGE, 385);
+  assert.equal(TURRET_ATTACK_RANGE, 400);
   const world = new GameWorld({ playerChampionId: 'annalita', enemyChampionId: 'slayther' });
-  assert.ok(world.structures.filter(s => s.structureKind === 'turret').every(s => s.attackRange === 385));
+  assert.ok(world.structures.filter(s => s.structureKind === 'turret').every(s => s.attackRange === 400));
   const turret = world.structures.find(s => s.team === 'red' && s.structureKind === 'turret');
   world.structures = [turret]; world.minions = [];
   turret.attackCooldown = 10;
-  world.player.x = turret.x + 385; world.player.y = turret.y;
+  world.player.x = turret.x + 400; world.player.y = turret.y;
   updateTurretsAI(world, 0);
   assert.equal(turret.attackTargetId, world.player.id);
   world.player.x += 0.01;

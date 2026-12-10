@@ -90,9 +90,9 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=Path.cwd())) 
             assert(bounds.left===0&&bounds.top===0&&bounds.width===sprite.width&&bounds.height===sprite.height,team+' turret not tightly cropped');
             const c=document.createElement('canvas');c.width=c.height=400;
             const ctx=c.getContext('2d');let args;const native=ctx.drawImage.bind(ctx);ctx.drawImage=(...values)=>{args=values;native(...values)};ctx.translate(200,300);drawTurretSprite(ctx,a.UNIT_SHEET.image,team);
-            assert(args[4]===200&&TURRET_DRAW_HEIGHT===200,team+' turret visible height not 200');
+            assert(args[4]===285&&TURRET_DRAW_HEIGHT===285,team+' turret visible height not 285');
             assert(args[2]+args[4]===0,team+' turret ground anchor wrong');
-            towerReport.push({team,visibleHeight:200});
+            towerReport.push({team,visibleHeight:285});
           }
           const board=document.createElement('canvas');board.width=1280;board.height=720;board.id='idle-height-proof';board.style.cssText='position:fixed;inset:0;z-index:999999';document.body.append(board);
           const bc=board.getContext('2d');
@@ -108,7 +108,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=Path.cwd())) 
             for(const [id,x]of columns){const instance=instances[id];bc.save();bc.scale(2,2);instance.unit.x=x;instance.unit.y=290;instance.sprite.draw(bc,{elapsedTime:time},instance.unit);bc.restore();
               bc.fillStyle='#e9dfc8';bc.font='600 20px "Be Vietnam Pro"';bc.textAlign='center';bc.fillText(instance.def.name,x*2,628);bc.fillStyle='#9fbdcd';bc.font='400 15px "Be Vietnam Pro"';bc.fillText(targets[id]+' units',x*2,657);}
             bc.save();bc.scale(2,2);bc.translate(480,290);drawTurretSprite(bc,a.UNIT_SHEET.image,'blue');bc.restore();
-            bc.fillStyle='#e9dfc8';bc.font='600 20px "Be Vietnam Pro"';bc.textAlign='center';bc.fillText('Turret',960,628);bc.fillStyle='#9fbdcd';bc.font='400 15px "Be Vietnam Pro"';bc.fillText('200 units / 385 range',960,657);
+            bc.fillStyle='#e9dfc8';bc.font='600 20px "Be Vietnam Pro"';bc.textAlign='center';bc.fillText('Turret',960,628);bc.fillStyle='#9fbdcd';bc.font='400 15px "Be Vietnam Pro"';bc.fillText('285 units / 400 range',960,657);
             bc.save();bc.scale(2,2);minionSprite.draw(bc,{elapsedTime:time},melee);minionSprite.draw(bc,{elapsedTime:time},caster);bc.restore();
             bc.fillStyle='#e9dfc8';bc.font='600 20px \"Be Vietnam Pro\"';bc.fillText('Minions',1190,628);bc.fillStyle='#9fbdcd';bc.font='400 13px \"Be Vietnam Pro\"';bc.fillText('2x previous size',1190,657);
             bc.textAlign='left';bc.fillStyle='#58798d';bc.font='400 10px "Be Vietnam Pro"';bc.fillText('ACTUAL RENDERED SILHOUETTES  /  2x VIEW',48,701);

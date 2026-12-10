@@ -42,7 +42,7 @@ Use **Save & download** during a match to store a checkpoint and download a port
 
 ## Combat timing
 
-Champion artwork uses tight alpha bounds, with feet anchored to the ground. Visible neutral heights are Slayther **125**, Annalita **116.5**, and Reeva **114** world display units. Both turret silhouettes are cropped to **200** units. Action poses share the neutral body's scale, so crouching and death do not stretch the character to a fixed height. Idle holds one neutral pose with ten subtle torso-breathing frames over a 4.8-second cycle; head, feet and weapons stay fixed. Returning to idle blends over 200ms. Windups use poses 1–5, release begins at pose 6, and recovery uses poses 7–10. Movement animation follows distance traveled.
+Champion artwork uses tight alpha bounds, with feet anchored to the ground. Visible neutral heights are Slayther **125**, Annalita **116.5**, and Reeva **114** world display units. Both turret silhouettes are drawn at **285** units. Action poses share the neutral body's scale, so crouching and death do not stretch the character to a fixed height. Idle holds one neutral pose with ten subtle torso-breathing frames over a 4.8-second cycle; head, feet and weapons stay fixed. Returning to idle blends over 200ms. Windups use poses 1–5, release begins at pose 6, and recovery uses poses 7–10. Movement animation follows distance traveled.
 
 | Champion | Basic range | Basic windup | Projectile speed | Movement speed |
 | --- | ---: | ---: | ---: | ---: |
@@ -74,7 +74,7 @@ Targeted missiles keep their selected target and register contact at the body bo
 
 ## Minion targeting and VFX
 
-All turrets have a 385-unit center-to-center attack range. Both minion types acquire targets within 380 units, prioritizing enemy minions, then targetable structures, then champions. They retain an equally ranked target to avoid interrupted swings. A champion starting a basic attack against an allied champion, or dealing champion damage, draws defensive minion aggro within 380. Defensive aggro overrides normal priorities until the attacker dies, becomes untargetable, or moves beyond 380; returning inside does not restore the old aggro.
+All turrets have a 400-unit center-to-center attack range. Both minion types acquire targets within 380 units, prioritizing enemy minions, then targetable structures, then champions. They retain an equally ranked target to avoid interrupted swings. A champion starting a basic attack against an allied champion, or dealing champion damage, draws defensive minion aggro within 380. Defensive aggro overrides normal priorities until the attacker dies, becomes untargetable, or moves beyond 380; returning inside does not restore the old aggro.
 
 The chemical pool has ten looping liquid frames, small seeded bubbles and soft vapor. Impact flipbooks interpolate premultiplied alpha and composite once with source-over. Isolated cells, transparent gutters, alpha cleanup and feathering remove rectangular texture borders. AoE and pool particles clip to their ground hit disks, frost waves clip to their traveled hit strip, and impact particles clip to the declared impact radius around the visible contact point. Upright character status art has its own local visual volume.
 
