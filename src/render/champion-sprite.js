@@ -1,18 +1,25 @@
 import { ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
-import { CHAMPION_DRAW_HEIGHT } from '../../assets/sprites/unit-sizes.js';
+import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
 import { resolveSpriteFacing } from './sprite-direction.js';
 import { hasStatus } from '../engine/status-effects.js';
 
 import { CHAMPION_ACTION_ROWS as ACTION_ROWS, CHAMPION_FRAME_COUNT as COLUMNS, championActionPhase } from './champion-animation.js';
-import { prepareChampionFrames } from './champion-frames.js';
+import { prepareChampionFrames, CHAMPION_SPRITE_SIZE as SIZE, CHAMPION_FOOT_Y } from './champion-frames.js';
+import { IDLE_BREATH_PERIOD } from './idle-breathing.js';
 const SHEETS = { annalita: ANNALITA_SHEET, slayther: SLAYTHER_SHEET, reeva: REEVA_SHEET };
 const CAST_ROWS = ACTION_ROWS;
+
+function unionBounds(a, b) {
+  const left = Math.min(a.left, b.left), top = Math.min(a.top, b.top);
+  return { left, top, width: Math.max(a.left + a.width, b.left + b.width) - left,
+    height: Math.max(a.top + a.height, b.top + b.height) - top };
+}
 
 export class ChampionSprite {
   constructor() {
     this.states = new WeakMap();
     this.blendCanvas = document.createElement('canvas');
-    this.blendCanvas.width = this.blendCanvas.height = 192;
+    this.blendCanvas.width = this.blendCanvas.height = SIZE;
     this.blendContext = this.blendCanvas.getContext('2d');
   }
 
@@ -29,7 +36,7 @@ export class ChampionSprite {
     const age = event ? world.elapsedTime - event.time : Infinity;
     const active = event && age < event.duration;
     let row = moving ? 1 : 0;
-    let phase = moving ? stride % COLUMNS : world.elapsedTime * 7 % COLUMNS;
+    let phase = moving ? stride % COLUMNS : 0;
     let looping = true;
     let lift = moving ? Math.abs(Math.sin(phase * Math.PI / 5)) * 1.5 : 0;
 
@@ -59,18 +66,29 @@ export class ChampionSprite {
       lift += Math.sin(Math.PI * unit.activeLeap.elapsed / unit.activeLeap.duration) * 70;
     }
 
+    if (row === ACTION_ROWS.idle) {
+      if (state.row !== ACTION_ROWS.idle) state.idleSince = world.elapsedTime;
+      phase = (world.elapsedTime - state.idleSince) / IDLE_BREATH_PERIOD * COLUMNS % COLUMNS;
+      lift = 0;
+    }
     const frame = Math.floor(phase);
     const next = looping ? (frame + 1) % COLUMNS : Math.min(frame + 1, 9);
     const mix = phase - frame;
     const image = SHEETS[unit.championId].image;
-    this.blendFrames(prepareChampionFrames(image, unit.championId), row, frame, next, mix);
-    this.blendTransition(state, row, world.elapsedTime);
+    const frames = prepareChampionFrames(image, unit.championId);
+    const frameBounds = this.blendFrames(frames, row, frame, next, mix);
+    const bounds = this.blendTransition(state, row, world.elapsedTime, frameBounds);
+    if (row === ACTION_ROWS.idle && state.transitionMix < 1) lift = state.fromLift * (1 - state.transitionMix);
+    state.poseLift = lift;
+    const scale = getChampionDrawHeight(unit.championId) / frames.neutralBounds.height;
     ctx.save();
     ctx.translate(unit.x, unit.y - lift);
     ctx.scale(direction, 1);
     if (!unit.alive) ctx.globalAlpha = Math.max(0, 1 - Math.max(0, age - 1.4));
-    ctx.drawImage(this.blendCanvas, -CHAMPION_DRAW_HEIGHT / 2, -CHAMPION_DRAW_HEIGHT * 0.9,
-      CHAMPION_DRAW_HEIGHT, CHAMPION_DRAW_HEIGHT);
+    // Crop to actual artwork; atlas padding never determines the champion size.
+    ctx.drawImage(this.blendCanvas, bounds.left, bounds.top, bounds.width, bounds.height,
+      (bounds.left - SIZE / 2) * scale, (bounds.top - CHAMPION_FOOT_Y) * scale,
+      bounds.width * scale, bounds.height * scale);
     ctx.restore();
     if (hasStatus(unit, 'stun')) this.drawStun(ctx, unit, world.elapsedTime);
   }
@@ -78,7 +96,7 @@ export class ChampionSprite {
   blendFrames(frames, row, frame, next, mix) {
     const ctx = this.blendContext;
     const eased = mix * mix * (3 - 2 * mix);
-    ctx.clearRect(0, 0, 192, 192);
+    ctx.clearRect(0, 0, SIZE, SIZE);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1 - eased;
     ctx.drawImage(frames[row * COLUMNS + frame], 0, 0);
@@ -87,25 +105,29 @@ export class ChampionSprite {
     ctx.drawImage(frames[row * COLUMNS + next], 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+    return unionBounds(frames[row * COLUMNS + frame].spriteBounds, frames[row * COLUMNS + next].spriteBounds);
   }
 
-  blendTransition(state, row, time) {
+  blendTransition(state, row, time, bounds) {
     if (!state.pose) {
       state.pose = document.createElement('canvas');
       state.from = document.createElement('canvas');
-      state.pose.width = state.pose.height = state.from.width = state.from.height = 192;
+      state.pose.width = state.pose.height = state.from.width = state.from.height = SIZE;
     } else if (state.row !== row) {
       const from = state.from.getContext('2d');
-      from.clearRect(0, 0, 192, 192);
+      from.clearRect(0, 0, SIZE, SIZE);
       from.drawImage(state.pose, 0, 0);
       state.changedAt = time;
+      state.fromBounds = state.poseBounds;
+      state.fromLift = state.poseLift ?? 0;
     }
-    const transition = Math.min(1, (time - (state.changedAt ?? -Infinity)) / 0.08);
+    const transition = Math.min(1, (time - (state.changedAt ?? -Infinity)) / (row === ACTION_ROWS.idle ? 0.2 : 0.08));
+    state.transitionMix = transition;
     if (transition < 1) {
       const ctx = this.blendContext;
       ctx.globalCompositeOperation = 'destination-in';
       ctx.globalAlpha = transition;
-      ctx.fillRect(0, 0, 192, 192);
+      ctx.fillRect(0, 0, SIZE, SIZE);
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 1 - transition;
       ctx.drawImage(state.from, 0, 0);
@@ -113,9 +135,11 @@ export class ChampionSprite {
       ctx.globalCompositeOperation = 'source-over';
     }
     const pose = state.pose.getContext('2d');
-    pose.clearRect(0, 0, 192, 192);
+    pose.clearRect(0, 0, SIZE, SIZE);
     pose.drawImage(this.blendCanvas, 0, 0);
     state.row = row;
+    state.poseBounds = transition < 1 ? unionBounds(bounds, state.fromBounds) : bounds;
+    return state.poseBounds;
   }
 
   drawStun(ctx, unit, time) {
@@ -126,7 +150,7 @@ export class ChampionSprite {
     for (let i = 0; i < 3; i++) {
       const angle = time * 3 + i * Math.PI * 2 / 3;
       ctx.beginPath();
-      ctx.arc(unit.x + Math.cos(angle) * 19, unit.y - CHAMPION_DRAW_HEIGHT * 0.9 + Math.sin(angle) * 5, 3, 0, Math.PI * 2);
+      ctx.arc(unit.x + Math.cos(angle) * 19, unit.y - getChampionDrawHeight(unit.championId) - 6 + Math.sin(angle) * 5, 3, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();

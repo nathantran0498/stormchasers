@@ -3,7 +3,9 @@
  * Pure data-driven stats, scaling, and ability specifications.
  */
 
-import { DAMAGE_TYPES, TARGET_TYPES } from '../constants.js';
+import { DAMAGE_TYPES, TARGET_TYPES, CHAMPION_RANGE_SCALES, CHAMPION_ATTACK_RANGES } from '../constants.js';
+
+const RANGE_SCALE = CHAMPION_RANGE_SCALES.reeva;
 
 export const REEVA = {
   id: 'reeva',
@@ -38,7 +40,7 @@ export const REEVA = {
     mrPerLevel: 1.3,
     attackSpeed: 0.72,
     asGrowthPctPerLevel: 4.2,
-    attackRange: 350,
+    attackRange: CHAMPION_ATTACK_RANGES.reeva,
     moveSpeed: 290,
     attackWindup: 0.24,
     projectileSpeed: 1180,
@@ -68,7 +70,7 @@ export const REEVA = {
       name: 'Poisonous Round',
       targetType: TARGET_TYPES.UNIT_ENEMY,
       maxRank: 5,
-      range: 350,
+      range: 350 * RANGE_SCALE,
       projectileSpeed: 1380,
       cooldown: [9, 8.5, 8.0, 7.5, 7.0],
       cost: [55, 60, 65, 70, 75],
@@ -87,8 +89,8 @@ export const REEVA = {
       name: 'Chemical Strand',
       targetType: TARGET_TYPES.POINT,
       maxRank: 5,
-      range: 375,
-      radius: 190,
+      range: 375 * RANGE_SCALE,
+      radius: 190 * RANGE_SCALE,
       duration: 4.0,
       cooldown: [16, 15, 14, 13, 12],
       cost: [90, 90, 90, 90, 90],
@@ -114,8 +116,8 @@ export const REEVA = {
       tierLevels: [6, 11, 16],
       per100AdBonus: 0.01,
       secondaryDamageMultiplier: 0.6,
-      pierceLength: 150,
-      pierceWidth: 70,
+      pierceLength: 150 * RANGE_SCALE,
+      pierceWidth: 70 * RANGE_SCALE,
       description:
         'For 6s, basic attacks pierce through the target, dealing [110% + 2.5% per Lv 6/11/16 + 1% per 100 AD] AD Physical Damage to the main target and 60% to enemies behind, applying Toxin to all.',
     },
@@ -127,7 +129,7 @@ export const REEVA = {
       name: 'Obnoxious Cloud',
       targetType: TARGET_TYPES.SELF,
       maxRank: 3,
-      radius: 400,
+      radius: 400 * RANGE_SCALE,
       cooldown: [105, 75, 45],
       cost: [130, 130, 130],
       damageType: DAMAGE_TYPES.PHYSICAL,

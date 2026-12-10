@@ -2,6 +2,7 @@ import { getAbilityValues } from '../engine/ability-values.js';
 import { getSlaytherArmorPen, getReevaToxinDpsPerStack } from '../engine/stats.js';
 
 export const formatDamage = (value) => String(Math.round(Math.max(0, value)));
+export const formatDistance = (value) => String(Number(Math.max(0, value).toFixed(1)));
 export const formatPercent = (value) => `${(Math.max(0, value) * 100).toFixed(1)}%`;
 
 // Numeric values use the same calculations as the simulation. Descriptions
@@ -23,7 +24,7 @@ export function describeAbility(champion, slot) {
     annalita_R: () => `Deals ${damage(values.damage)} magic damage to an enemy champion and encases them in stasis for ${ability.stasisDuration}s. They cannot move, act, or be targeted during stasis.`,
     slayther_P: () => `Grants ${percent(getSlaytherArmorPen(champion))} armor penetration.`,
     slayther_Q: () => `Sweeps the axe around Slayther, dealing ${damage(values.damage)} physical damage to nearby enemies.`,
-    slayther_W: () => `Empowers the next basic attack within ${ability.buffDuration}s to deal ${damage(values.mainHit)} physical damage. Heals for ${percent(ability.championHealRatio)} of damage dealt to champions, or ${percent(ability.nonChampionHealRatio)} against other units. Grants ${ability.attackRange} attack range while empowered. Resets the basic attack timer.`,
+    slayther_W: () => `Empowers the next basic attack within ${ability.buffDuration}s to deal ${damage(values.mainHit)} physical damage. Heals for ${percent(ability.championHealRatio)} of damage dealt to champions, or ${percent(ability.nonChampionHealRatio)} against other units. Grants ${formatDistance(ability.attackRange)} attack range while empowered. Resets the basic attack timer.`,
     slayther_E: () => `Reduces nearby enemies' armor by ${percent(ability.armorShredPct[rankIndex])} and slows them by ${percent(ability.slowPct)} for ${ability.duration}s.`,
     slayther_R: () => `Leaps to an enemy champion. Executes them if their current health is below ${damage(values.threshold)}. Otherwise deals ${damage(values.threshold)} physical damage.`,
     reeva_P: () => {
@@ -32,7 +33,7 @@ export function describeAbility(champion, slot) {
     },
     reeva_Q: () => `Fires a poisonous round dealing ${damage(values.damage)} physical damage and applying ${ability.toxinStacks} Toxin stacks.`,
     reeva_W: () => `Creates a chemical pool for ${ability.duration}s, slowing enemies by ${percent(ability.slowPct)} and applying one Toxin stack every ${ability.toxinTickInterval}s. Roots enemies inside for ${ability.endRootDuration}s when the pool expires.`,
-    reeva_E: () => `For ${ability.duration}s, basic attacks pierce the target, dealing ${damage(values.mainHit)} physical damage to the main target and ${damage(values.secondaryHit)} physical damage to enemies behind it. Pierces ${ability.pierceLength} units behind the main target in a ${ability.pierceWidth}-unit-wide line. Applies Toxin to every target hit.`,
+    reeva_E: () => `For ${ability.duration}s, basic attacks pierce the target, dealing ${damage(values.mainHit)} physical damage to the main target and ${damage(values.secondaryHit)} physical damage to enemies behind it. Pierces ${formatDistance(ability.pierceLength)} units behind the main target in a ${formatDistance(ability.pierceWidth)}-unit-wide line. Applies Toxin to every target hit.`,
     reeva_R: () => `Detonates Toxin around Reeva, dealing ${damage(values.damage)} physical damage plus ${damage(values.perStackDamage)} per existing Toxin stack on each enemy. Deals ${damage(values.damage + 5 * values.perStackDamage)} physical damage at five stacks and adds one Toxin stack.`,
   };
   return descriptions[`${champion.championId}_${slot}`]();

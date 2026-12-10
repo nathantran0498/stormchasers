@@ -1,7 +1,7 @@
 import { GameWorld } from '../engine/game-world.js';
 import { CHAMPION_LIST, getChampionDef } from '../data/champions/index.js';
 import { getEntitySequence, setEntitySequence } from '../engine/entities.js';
-import { getXpForNextLevel } from '../data/constants.js';
+import { getXpForNextLevel, TURRET_ATTACK_RANGE } from '../data/constants.js';
 import { MAP_CONFIG } from '../data/map-config.js';
 import { MINION_TYPES } from '../data/minions-data.js';
 import { createAnnouncerState } from '../engine/announcer.js';
@@ -165,8 +165,16 @@ export function restoreWorld(snapshot) {
     champion.multiKillCount ??= 0;
     champion.lastChampionKillAt ??= null;
   }
-  for (const minion of world.minions) minion.name = MINION_TYPES[minion.minionType].name;
-  for (const structure of world.structures) structure.name = MAP_CONFIG.structures.find(config => config.id === structure.id).name;
+  for (const minion of world.minions) {
+    const type = MINION_TYPES[minion.minionType];
+    minion.name = type.name;
+    minion.radius = type.radius;
+    minion.attackRange = type.attackRange;
+  }
+  for (const structure of world.structures) {
+    structure.name = MAP_CONFIG.structures.find(config => config.id === structure.id).name;
+    if (structure.structureKind === 'turret') structure.attackRange = TURRET_ATTACK_RANGE;
+  }
   world.player = world.champions.find(c => c.isPlayer);
   world.enemyBot = world.champions.find(c => !c.isPlayer);
   for (const projectile of world.projectiles) projectile.hitIds = new Set(projectile.hitIds);

@@ -1,4 +1,6 @@
 import { MINION_SHEET, drawSheetCell } from '../../assets/sprites/visual-assets.js';
+import { MINION_DRAW_WIDTH, MINION_DRAW_HEIGHT } from '../../assets/sprites/unit-sizes.js';
+import { MINION_SIZE_RANGE_SCALE } from '../data/constants.js';
 import { resolveSpriteFacing } from './sprite-direction.js';
 
 export class MinionSprite {
@@ -24,10 +26,10 @@ export class MinionSprite {
     const row = (minion.minionType === 'caster' ? 2 : 0) + (minion.team === 'red' ? 1 : 0);
     const moving = distance > 0.02 && !attacking;
     ctx.save();
-    ctx.translate(minion.x, minion.y - (moving ? Math.abs(Math.sin(stride)) * 1.5 : 0));
+    ctx.translate(minion.x, minion.y - (moving ? Math.abs(Math.sin(stride)) * 1.5 * MINION_SIZE_RANGE_SCALE : 0));
     ctx.scale(direction, 1);
     if (moving) ctx.rotate(Math.sin(stride) * 0.025);
-    drawSheetCell(ctx, MINION_SHEET.image, frame, row, 6, 4, 52, 61);
+    drawSheetCell(ctx, MINION_SHEET.image, frame, row, 6, 4, MINION_DRAW_WIDTH, MINION_DRAW_HEIGHT);
     ctx.restore();
   }
 }

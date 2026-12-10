@@ -347,7 +347,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
     // The flash begins at release, after the attack windup.
     if (attacker.kind === 'champion') {
       world.pushVfx({
-        type: 'muzzle', x: attacker.x, y: attacker.y, angle: attacker.facing,
+        type: 'muzzle', championId: attacker.championId, x: attacker.x, y: attacker.y, angle: attacker.facing,
         color: attacker.championId === 'annalita' ? '#b9f4ff' : '#ffe4a1', duration: 0.16,
       });
     }

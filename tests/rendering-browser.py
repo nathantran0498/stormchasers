@@ -49,7 +49,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=Path.
               const hashes=new Set();
               for(let col=0;col<10;col++) {
                 const frame=frames[row*10+col];
-                const pixels=frame.getContext('2d').getImageData(0,0,192,192).data;
+                const pixels=frame.getContext('2d').getImageData(0,0,frame.width,frame.height).data;
                 let hash=2166136261, nonempty=0;
                 for(let i=0;i<pixels.length;i++) {hash=Math.imul(hash^pixels[i],16777619);if(i%4===3&&pixels[i]>96)nonempty++;}
                 assert(nonempty>200,id+' empty pose '+row+','+col);

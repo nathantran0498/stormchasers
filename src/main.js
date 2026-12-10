@@ -13,9 +13,10 @@ import { ChampSelectUI } from './ui/champ-select.js';
 import { HudUI } from './ui/hud.js';
 import { TargetPanelUI } from './ui/target-panel.js';
 import { EndScreenUI } from './ui/end-screen.js';
-import { visualAssetsReady, ANNALITA_PORTRAIT, createChampionPortrait, ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET, VFX_SHEET, CHEMICAL_POOL_SHEET } from '../assets/sprites/visual-assets.js';
+import { visualAssetsReady, ANNALITA_PORTRAIT, createChampionPortrait, ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET, VFX_SHEET, CHEMICAL_POOL_SHEET, UNIT_SHEET } from '../assets/sprites/visual-assets.js';
 import { prepareChampionFrames } from './render/champion-frames.js';
 import { prepareEffectFrames } from './render/fx-textures.js';
+import { prepareTurretSprite } from './render/structure-sprite.js';
 import { CHAMPION_ASSETS } from '../assets/sprites/champions.js';
 import { createSave, restoreWorld, readLocalSave, writeLocalSave } from './persistence/save-game.js';
 
@@ -207,6 +208,8 @@ Promise.all([
   for (const [id, sheet] of Object.entries({ annalita: ANNALITA_SHEET, slayther: SLAYTHER_SHEET, reeva: REEVA_SHEET })) {
     prepareChampionFrames(sheet.image, id);
   }
+  prepareTurretSprite(UNIT_SHEET.image, 'blue');
+  prepareTurretSprite(UNIT_SHEET.image, 'red');
   prepareEffectFrames(VFX_SHEET.image, 6, 4);
   prepareEffectFrames(CHEMICAL_POOL_SHEET.image, 5, 2);
   CHAMPION_ASSETS.annalita.portrait = ANNALITA_PORTRAIT.image.src;

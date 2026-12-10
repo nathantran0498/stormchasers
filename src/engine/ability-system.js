@@ -642,7 +642,7 @@ export function updateChampionLeaps(world, dt) {
           landing: true,
           x: target.x,
           y: target.y,
-          radius: shouldExecute ? 125 : 90,
+          radius: shouldExecute ? champ.def.abilities.R.executeImpactRadius : champ.def.abilities.R.impactRadius,
           duration: 0.6,
         });
         world.pushVfx({
@@ -650,7 +650,7 @@ export function updateChampionLeaps(world, dt) {
           style: 'slayther',
           x: target.x,
           y: target.y,
-          radius: shouldExecute ? 90 : 58,
+          radius: shouldExecute ? champ.def.abilities.R.executeBurstRadius : champ.def.abilities.R.burstRadius,
           color: shouldExecute ? '#ff2942' : '#ff8052',
           duration: 0.45,
         });

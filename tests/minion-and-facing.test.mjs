@@ -28,7 +28,7 @@ test('ranged bot maintains aim toward its opponent during backward movement', ()
   const world = new GameWorld({ playerChampionId: 'slayther', enemyChampionId: 'reeva' });
   world.structures = [];
   world.player.x = 1500; world.player.y = 1300;
-  world.enemyBot.x = 1600; world.enemyBot.y = 1200;
+  world.enemyBot.x = 1580; world.enemyBot.y = 1220;
   world.enemyBot.skillPoints = 0;
   world.enemyBot.cooldowns = { Q: 99, W: 99, E: 99, R: 99 };
   world.enemyBot.attackCooldown = 1;

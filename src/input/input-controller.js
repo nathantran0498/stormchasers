@@ -6,7 +6,7 @@
  * - S: stop, Y: camera lock toggle, Space: hold to snap camera
  */
 
-import { CHAMPION_DRAW_HEIGHT } from '../../assets/sprites/unit-sizes.js';
+import { getChampionDrawHeight, TURRET_DRAW_HEIGHT, MINION_DRAW_HEIGHT } from '../../assets/sprites/unit-sizes.js';
 import { TARGET_TYPES } from '../data/constants.js';
 import { dist } from '../engine/math.js';
 import { isUntargetable } from '../engine/status-effects.js';
@@ -334,8 +334,8 @@ export class InputController {
       if (enemiesOnly && u.team === world.player.team) return false;
       if (championsOnly && u.kind !== 'champion') return false;
       const pickPad = u.kind === 'structure' ? 12 : 16;
-      const spriteHeight = (u.kind === 'structure' ? (u.structureKind === 'nexus' ? 160 : 188)
-        : u.kind === 'minion' ? 55 : u.kind === 'champion' ? (CHAMPION_DRAW_HEIGHT * 0.9) : 0) / GROUND_Y_SCALE;
+      const spriteHeight = (u.kind === 'structure' ? (u.structureKind === 'nexus' ? 160 : TURRET_DRAW_HEIGHT)
+        : u.kind === 'minion' ? MINION_DRAW_HEIGHT * 0.9 : u.kind === 'champion' ? getChampionDrawHeight(u.championId) : 0) / GROUND_Y_SCALE;
       if (spriteHeight > 0) {
         const halfWidth = u.kind === 'structure' ? u.radius + 12 : u.radius + 4;
         const centerY = u.y - spriteHeight / 2;

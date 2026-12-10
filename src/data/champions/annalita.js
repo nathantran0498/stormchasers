@@ -3,7 +3,9 @@
  * Pure data-driven stats, scaling, and ability specifications.
  */
 
-import { DAMAGE_TYPES, TARGET_TYPES } from '../constants.js';
+import { DAMAGE_TYPES, TARGET_TYPES, CHAMPION_RANGE_SCALES, CHAMPION_ATTACK_RANGES } from '../constants.js';
+
+const RANGE_SCALE = CHAMPION_RANGE_SCALES.annalita;
 
 export const ANNALITA = {
   id: 'annalita',
@@ -38,7 +40,7 @@ export const ANNALITA = {
     mrPerLevel: 1.4,
     attackSpeed: 0.65,
     asGrowthPctPerLevel: 2.5,
-    attackRange: 325,
+    attackRange: CHAMPION_ATTACK_RANGES.annalita,
     moveSpeed: 285,
     attackWindup: 0.4,
     projectileSpeed: 550,
@@ -68,8 +70,8 @@ export const ANNALITA = {
       name: 'Chilling Spike',
       targetType: TARGET_TYPES.DIRECTION,
       maxRank: 5,
-      range: 450,
-      width: 90,
+      range: 450 * RANGE_SCALE,
+      width: 90 * RANGE_SCALE,
       travelDuration: 1.0,
       tipStartRatio: 0.72,
       cooldown: [7, 6.5, 6.0, 5.5, 5.0],
@@ -93,15 +95,15 @@ export const ANNALITA = {
       name: 'Pillar of Ice',
       targetType: TARGET_TYPES.POINT,
       maxRank: 5,
-      range: 400,
-      radius: 170,
-      coreRadius: 32,
+      range: 400 * RANGE_SCALE,
+      radius: 170 * RANGE_SCALE,
+      coreRadius: 32 * RANGE_SCALE,
       duration: 4.0,
       cooldown: [16, 15, 14, 13, 12],
       cost: [70, 80, 90, 100, 110],
       slowPct: 0.35,
       allyMsBonusPct: 0.28,
-      auraRadius: 170,
+      auraRadius: 170 * RANGE_SCALE,
       description:
         'Places a pillar of ice at the target location for 4s. Enemies around the pillar are slowed and constantly refresh Frostbite. Annalita gains bonus Movement Speed near it.',
     },
@@ -113,9 +115,9 @@ export const ANNALITA = {
       name: 'Icicle Shard',
       targetType: TARGET_TYPES.UNIT_ENEMY,
       maxRank: 5,
-      range: 400,
+      range: 400 * RANGE_SCALE,
       speed: 1280,
-      projectileRadius: 38,
+      projectileRadius: 38 * RANGE_SCALE,
       cooldown: [7, 6.5, 6.0, 5.5, 5.0],
       cost: [65, 75, 85, 95, 105],
       damageType: DAMAGE_TYPES.MAGIC,
@@ -134,7 +136,7 @@ export const ANNALITA = {
       name: 'Crystallize',
       targetType: TARGET_TYPES.UNIT_ENEMY_CHAMPION,
       maxRank: 3,
-      range: 400,
+      range: 400 * RANGE_SCALE,
       cooldown: [90, 75, 60],
       cost: [140, 140, 140],
       damageType: DAMAGE_TYPES.MAGIC,

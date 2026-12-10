@@ -39,6 +39,13 @@ test('profile-only saves and browser persistence round-trip without requiring an
   assert.equal(readLocalSave({ getItem:() => { throw Error('blocked'); } }), null);
 });
 
+test('older match saves use the current turret range when resumed', () => {
+  const world = setup();
+  for (const structure of world.structures) if (structure.structureKind === 'turret') structure.attackRange = 380;
+  const restored = restoreWorld(roundTrip(world).match);
+  assert.ok(restored.structures.filter(s => s.structureKind === 'turret').every(s => s.attackRange === 300));
+});
+
 test('match restoration keeps class behavior, references, statistics, HP, cooldowns, status and waves', () => {
   const world = setup('reeva');
   world.elapsedTime = 88.4; world.waveCount = 3;

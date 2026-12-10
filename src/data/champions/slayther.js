@@ -3,7 +3,9 @@
  * Pure data-driven stats, scaling, and ability specifications.
  */
 
-import { DAMAGE_TYPES, TARGET_TYPES } from '../constants.js';
+import { DAMAGE_TYPES, TARGET_TYPES, CHAMPION_RANGE_SCALES, CHAMPION_ATTACK_RANGES } from '../constants.js';
+
+const RANGE_SCALE = CHAMPION_RANGE_SCALES.slayther;
 
 export const SLAYTHER = {
   id: 'slayther',
@@ -38,7 +40,7 @@ export const SLAYTHER = {
     mrPerLevel: 1.8,
     attackSpeed: 0.68,
     asGrowthPctPerLevel: 3.0,
-    attackRange: 155,
+    attackRange: CHAMPION_ATTACK_RANGES.slayther,
     moveSpeed: 280,
     attackWindup: 0.36,
     projectileSpeed: 0,
@@ -66,7 +68,7 @@ export const SLAYTHER = {
       name: 'Blade Whirlwind',
       targetType: TARGET_TYPES.SELF,
       maxRank: 5,
-      radius: 190,
+      radius: 190 * RANGE_SCALE,
       cooldown: [8, 7.5, 7.0, 6.5, 6.0],
       cost: [45, 50, 55, 60, 65],
       damageType: DAMAGE_TYPES.PHYSICAL,
@@ -84,7 +86,7 @@ export const SLAYTHER = {
       targetType: TARGET_TYPES.SELF,
       maxRank: 5,
       buffDuration: 5.0,
-      attackRange: 165,
+      attackRange: 165 * RANGE_SCALE,
       cooldown: [12, 11, 10, 9, 8],
       cost: [55, 60, 65, 70, 75],
       damageType: DAMAGE_TYPES.PHYSICAL,
@@ -102,7 +104,7 @@ export const SLAYTHER = {
       name: 'Vicious Warcry',
       targetType: TARGET_TYPES.SELF,
       maxRank: 5,
-      radius: 250,
+      radius: 250 * RANGE_SCALE,
       cooldown: [14, 13.5, 13.0, 12.5, 12.0],
       cost: [70, 80, 90, 100, 110],
       armorShredPct: [0.1, 0.15, 0.2, 0.25, 0.3],
@@ -119,13 +121,17 @@ export const SLAYTHER = {
       name: 'Butchering Leap',
       targetType: TARGET_TYPES.UNIT_ENEMY_CHAMPION,
       maxRank: 3,
-      range: 180,
+      range: 180 * RANGE_SCALE,
       cooldown: [90, 75, 60],
       cost: [120, 120, 120],
       damageType: DAMAGE_TYPES.PHYSICAL,
       baseThreshold: [150, 300, 450],
       adRatio: 0.75,
       leapDuration: 0.28,
+      impactRadius: 90 * RANGE_SCALE,
+      executeImpactRadius: 125 * RANGE_SCALE,
+      burstRadius: 58 * RANGE_SCALE,
+      executeBurstRadius: 90 * RANGE_SCALE,
       description:
         'Leaps to an enemy champion and attempts to decapitate them, instantly executing if below 150 (+150 per rank) + 75% AD Health, or dealing Physical Damage otherwise.',
     },

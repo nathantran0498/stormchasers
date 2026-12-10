@@ -1,6 +1,8 @@
 import { drawVfxTexture, clipEffectDisk, clipEffectStrip } from './fx-textures.js';
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
-import { CHAMPION_DRAW_HEIGHT } from '../../assets/sprites/unit-sizes.js';
+import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
+
+import { MINION_SIZE_RANGE_SCALE } from '../data/constants.js';
 
 const TAU = Math.PI * 2;
 
@@ -21,8 +23,8 @@ export function drawCombatProjectile(ctx, world, projectile) {
   const startY = projectile.startY ?? owner?.y ?? projectile.y;
   const distance = target ? Math.hypot(target.x - startX, target.y - startY) : 1;
   const progress = target ? Math.min(1, Math.hypot(projectile.x - startX, projectile.y - startY) / Math.max(1, distance)) : 0;
-  const launchHeight = owner?.kind === 'structure' ? 125 : owner?.kind === 'minion' ? 27 : CHAMPION_DRAW_HEIGHT * 0.36;
-  const targetHeight = target?.kind === 'structure' ? 65 : 25;
+  const launchHeight = owner?.kind === 'structure' ? 125 : owner?.kind === 'minion' ? 27 * MINION_SIZE_RANGE_SCALE : getChampionDrawHeight(owner?.championId) * 0.36;
+  const targetHeight = target?.kind === 'structure' ? 65 : target?.kind === 'minion' ? 25 * MINION_SIZE_RANGE_SCALE : getChampionDrawHeight(target?.championId) * 0.36;
 
   ctx.save();
   keepArtworkUpright(ctx, projectile.x, projectile.y);
@@ -214,7 +216,8 @@ export function drawChampionBuffs(ctx, world, champion) {
     ctx.translate(champion.x, champion.y);
     if (effect.type === 'stasis') {
       const progress = Math.min(0.4, (2 - effect.remaining) * 2);
-      drawVfxTexture(ctx, 3, Math.max(0, progress), 0, 9, 112, 143);
+      const height = getChampionDrawHeight(champion.championId) + 40;
+      drawVfxTexture(ctx, 3, Math.max(0, progress), 0, 9, height * 112 / 143, height);
     } else if (effect.type === 'slaytherW' || effect.type === 'reevaE') {
       const chemical = effect.type === 'reevaE';
       ctx.strokeStyle = chemical ? '#e7c573' : '#ffb47e';
@@ -276,7 +279,7 @@ export function drawWindup(ctx, world, champion) {
   const side = Math.cos(champion.facing) < 0 ? -1 : 1;
   const color = champion.championId === 'annalita' ? '#8cddff' : champion.championId === 'reeva' ? '#e7bb65' : '#f3aa73';
   ctx.save();
-  ctx.translate(champion.x + side * 16, champion.y - CHAMPION_DRAW_HEIGHT * 0.42);
+  ctx.translate(champion.x + side * 16, champion.y - getChampionDrawHeight(champion.championId) * 0.42);
   clipEffectDisk(ctx, 0, 0, 28);
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
@@ -319,7 +322,7 @@ export function drawMeleeSwing(ctx, effect, progress) {
 export function drawMuzzleFlash(ctx, effect, progress) {
   ctx.save();
   keepArtworkUpright(ctx, effect.x, effect.y);
-  ctx.translate(effect.x, effect.y - CHAMPION_DRAW_HEIGHT * 0.36);
+  ctx.translate(effect.x, effect.y - getChampionDrawHeight(effect.championId) * 0.36);
   clipEffectDisk(ctx, 0, 0, 28);
   ctx.rotate(Math.atan2(Math.sin(effect.angle) * GROUND_Y_SCALE, Math.cos(effect.angle)));
   ctx.fillStyle = effect.color;

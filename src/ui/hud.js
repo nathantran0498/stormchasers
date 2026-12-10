@@ -8,7 +8,7 @@ import { escapeHtml } from './html.js';
 import { BattleAnnouncerUI } from './battle-announcer.js';
 import { getAbilityIcon } from '../../assets/icons/ability-icons.js';
 import { TARGET_TYPES } from '../data/constants.js';
-import { describeAbility } from './ability-description.js';
+import { describeAbility, formatDistance } from './ability-description.js';
 import { computeUnitStats } from '../engine/stats.js';
 import {
   canRankUpAbility,
@@ -220,7 +220,7 @@ export class HudUI {
     const portraitSource = getChampionAsset(player.championId).portrait;
     if (portraitImage.src !== portraitSource) portraitImage.src = portraitSource;
     portraitImage.alt = player.name;
-    portraitImage.title = `${player.name} · Attack range ${stats.attackRange} · Movement speed ${Math.round(stats.moveSpeed)}`;
+    portraitImage.title = `${player.name} · Attack range ${formatDistance(stats.attackRange)} · Movement speed ${Math.round(stats.moveSpeed)}`;
     this.root.querySelector('#hud-level').textContent = `${player.level}`;
     const xpPct = Number.isFinite(player.xpToNext)
       ? Math.min(100, (player.xp / player.xpToNext) * 100)

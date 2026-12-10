@@ -1,6 +1,11 @@
 import { CHAMPION_ATLAS_GUIDES } from './champion-animation.js';
+import { createIdleBreathingFrames } from './idle-breathing.js';
+import { getSpriteBounds } from './sprite-bounds.js';
+export { getSpriteBounds } from './sprite-bounds.js';
 const cache = new WeakMap();
-const SIZE = 192;
+export const CHAMPION_SPRITE_SIZE = 320;
+export const CHAMPION_FOOT_Y = 288;
+const SIZE = CHAMPION_SPRITE_SIZE;
 
 function retainBodyComponent(data, width, height) {
   const labels = new Int32Array(width * height);
@@ -40,8 +45,8 @@ function retainBodyComponent(data, width, height) {
   }
 }
 
-// Register feet and isolate frames once, so unequal atlas gutters cannot jitter
-// the character or sample a neighboring pose during texture filtering.
+// Strip all transparent cell margins, preserve a common body scale across
+// actions, and register the bottom of each silhouette at the same ground point.
 export function prepareChampionFrames(image, championId) {
   if (cache.has(image)) return cache.get(image);
   const guides = CHAMPION_ATLAS_GUIDES[championId];
@@ -59,30 +64,30 @@ export function prepareChampionFrames(image, championId) {
       ctx.drawImage(image, x, y, width, height, 0, 0, width, height);
       const data = ctx.getImageData(0, 0, source.width, source.height);
       retainBodyComponent(data.data, source.width, source.height);
-      let bottom = 0, top = source.height;
-      for (let sy = 0; sy < source.height; sy++) {
-        for (let sx = 0; sx < source.width; sx++) {
-          const index = (sy * source.width + sx) * 4 + 3;
-          const alpha = data.data[index];
-          const factor = Math.max(0, Math.min(1, (alpha - 12) / 24));
-          data.data[index] = alpha * factor;
-          if (data.data[index] > 96) { bottom = Math.max(bottom, sy); top = Math.min(top, sy); }
-        }
+      for (let index = 3; index < data.data.length; index += 4) {
+        const alpha = data.data[index];
+        data.data[index] = alpha * Math.max(0, Math.min(1, (alpha - 12) / 24));
       }
       ctx.putImageData(data, 0, 0);
-      poses.push({ source, width, height, bottom, top });
+      poses.push({ source, width, bounds: getSpriteBounds(source) });
     }
   }
-  const idleHeights = poses.slice(0, 10).map(p => p.bottom - p.top).sort((a,b) => a-b);
-  const scale = Math.min(160 / idleHeights[5], 184 / Math.max(...poses.map(p => p.width)), 174 / Math.max(...poses.map(p => p.bottom - p.top)));
+  // Never shrink a champion because a weapon pose uses a wider atlas cell.
+  const scale = 192 / poses[0].bounds.height;
   const frames = poses.map(pose => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = SIZE;
     const ctx = canvas.getContext('2d');
-    ctx.drawImage(pose.source, SIZE / 2 - pose.width * scale / 2, SIZE * 0.9 - pose.bottom * scale,
-      pose.width * scale, pose.height * scale);
+    const b = pose.bounds;
+    ctx.drawImage(pose.source, b.left, b.top, b.width, b.height,
+      SIZE / 2 + (b.left - pose.width / 2) * scale,
+      CHAMPION_FOOT_Y - b.height * scale, b.width * scale, b.height * scale);
+    canvas.spriteBounds = getSpriteBounds(canvas);
     return canvas;
   });
+  const neutralBounds = frames[0].spriteBounds;
+  frames.splice(0, 10, ...createIdleBreathingFrames(frames[0], championId, neutralBounds));
+  frames.neutralBounds = neutralBounds;
   cache.set(image, frames);
   return frames;
 }

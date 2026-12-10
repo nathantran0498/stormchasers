@@ -3,8 +3,8 @@
  * health/mana/status bars, ability indicators, and VFX.
  */
 
-import { CHAMPION_DRAW_HEIGHT, TURRET_DRAW_HEIGHT } from '../../assets/sprites/unit-sizes.js';
-import { TEAMS } from '../data/constants.js';
+import { getChampionDrawHeight, TURRET_DRAW_HEIGHT, MINION_DRAW_HEIGHT } from '../../assets/sprites/unit-sizes.js';
+import { TEAMS, MINION_SIZE_RANGE_SCALE } from '../data/constants.js';
 import { MAP_CONFIG, WORLD_SIZE } from '../data/map-config.js';
 import { MAP_VISUAL_ASSETS } from '../../assets/sprites/map-props.js';
 import { computeUnitStats } from '../engine/stats.js';
@@ -17,6 +17,7 @@ import { MinionSprite } from './minion-sprite.js';
 import { drawVfxTexture, clipEffectDisk, clipEffectStrip } from './fx-textures.js';
 import { drawChemicalPool } from './chemical-pool.js';
 import { ChampionSprite } from './champion-sprite.js';
+import { drawTurretSprite } from './structure-sprite.js';
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
 
 export class WorldRenderer {
@@ -130,7 +131,8 @@ export class WorldRenderer {
         const growth = Math.min(1, z.elapsed / 0.24);
         const remaining = z.duration - z.elapsed;
         const frameProgress = remaining < 0.25 ? 0.7 + (1 - remaining / 0.25) * 0.3 : growth * 0.38;
-        drawVfxTexture(ctx, 3, frameProgress, z.x, z.y + 9, 114, 124);
+        const scale = z.radius / 170;
+        drawVfxTexture(ctx, 3, frameProgress, z.x, z.y + 9 * scale, 114 * scale, 124 * scale);
         ctx.restore();
       } else if (z.kind === 'chemical_strand') {
         drawChemicalPool(ctx, z);
@@ -219,8 +221,8 @@ export class WorldRenderer {
       ctx.filter = 'grayscale(1) brightness(0.55)';
       ctx.scale(1, 0.28);
     }
-    drawSheetCell(ctx, UNIT_SHEET.image, nexus ? 1 : 0,
-      structure.team === TEAMS.BLUE ? 0 : 1, 4, 2, width, height);
+    if (nexus) drawSheetCell(ctx, UNIT_SHEET.image, 1, structure.team === TEAMS.BLUE ? 0 : 1, 4, 2, width, height);
+    else drawTurretSprite(ctx, UNIT_SHEET.image, structure.team);
     ctx.filter = 'none';
     if (structure.alive) {
       const glow = ctx.createRadialGradient(0, -height * 0.65, 0, 0, -height * 0.65, 35);
@@ -256,7 +258,7 @@ export class WorldRenderer {
   drawMinion(ctx, world, minion) {
     ctx.save();
     ctx.translate(minion.x, minion.y);
-    this.drawShadow(ctx, 22);
+    this.drawShadow(ctx, 22 * MINION_SIZE_RANGE_SCALE);
     ctx.restore();
     this.minionSprite.draw(ctx, world, minion);
   }
@@ -295,7 +297,7 @@ export class WorldRenderer {
     const h = 5;
     const transform = ctx.getTransform();
     const x = Math.round(m.x - w / 2 + transform.e) - transform.e;
-    const y = Math.round(m.y - 61 + transform.f) - transform.f;
+    const y = Math.round(m.y - MINION_DRAW_HEIGHT + transform.f) - transform.f;
     ctx.fillStyle = 'rgba(8, 12, 20, 0.85)';
     ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
     ctx.fillStyle = m.team === TEAMS.BLUE ? '#39a3ff' : '#f24b5c';
@@ -306,7 +308,7 @@ export class WorldRenderer {
     const w = s.structureKind === 'nexus' ? 110 : 78;
     const h = 9;
     const x = s.x - w / 2;
-    const y = s.y - (s.structureKind === 'nexus' ? 177 : 200);
+    const y = s.y - (s.structureKind === 'nexus' ? 177 : TURRET_DRAW_HEIGHT + 12);
     ctx.fillStyle = 'rgba(8, 12, 20, 0.9)';
     ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
     ctx.fillStyle = s.team === TEAMS.BLUE ? '#3aa8ff' : '#ff4d5e';
@@ -324,7 +326,7 @@ export class WorldRenderer {
     const stats = computeUnitStats(c);
     const w = 84;
     const x = c.x - w / 2;
-    const y = c.y - CHAMPION_DRAW_HEIGHT;
+    const y = c.y - getChampionDrawHeight(c.championId) - 12;
 
     const action = c.pendingAction;
     if (action && c.visualEvent?.windup) {

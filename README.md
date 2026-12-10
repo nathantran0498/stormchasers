@@ -42,19 +42,19 @@ Use **Save & download** during a match to store a checkpoint and download a port
 
 ## Combat timing
 
-Champion sprite frames are 83.2 px tall, 40% of the turret's 208 px draw height. Idle/run, basic attack, Q/W/E/R, hit, stun and death use separate animation rows. Windups show poses 1–5, release begins at pose 6, and recovery uses poses 7–10. Frame interpolation and an 80ms action transition soften pose changes without delaying the release event. Movement animation follows distance traveled.
+Champion artwork uses tight alpha bounds, with feet anchored to the ground. Visible neutral heights are Slayther **125**, Annalita **116.5**, and Reeva **114** world display units. Both turret silhouettes are cropped to **200** units. Action poses share the neutral body's scale, so crouching and death do not stretch the character to a fixed height. Idle holds one neutral pose with ten subtle torso-breathing frames over a 4.8-second cycle; head, feet and weapons stay fixed. Returning to idle blends over 200ms. Windups use poses 1–5, release begins at pose 6, and recovery uses poses 7–10. Movement animation follows distance traveled.
 
 | Champion | Basic range | Basic windup | Projectile speed | Movement speed |
 | --- | ---: | ---: | ---: | ---: |
-| Annalita | 325 | 0.4s | 550/s | 285 |
-| Slayther | 155, empowered W 165 | 0.36s | Melee | 280 |
-| Reeva | 350 | 0.24s | 1180/s | 290 |
+| Annalita | 225 | 0.4s | 550/s | 285 |
+| Slayther | 110, empowered W 117.1 | 0.36s | Melee | 280 |
+| Reeva | 240 | 0.24s | 1180/s | 290 |
 
 | Champion | Q | W | E | R |
 | --- | --- | --- | --- | --- |
-| Annalita | 0.4s windup, fixed 450 length, width 90, 1s travel | 0.4s delay, placement 400, shared radius 170 | 0.52s windup, selected single target within 400 | 0.48s windup, selected champion within 400 |
-| Slayther | 0.6s windup, radius 190 | 0.16s windup, grants 165 attack range until consumed/expired | 0.4s windup, radius 250 | 0.52s windup, 180 cast range, then 0.28s leap |
-| Reeva | 0.28s windup, range 350 | 0.28s windup, placement 375, radius 190 | 0.16s windup, range 350, pierces 150 behind target, width 70 | 0.4s windup, radius 400 |
+| Annalita | 0.4s windup, fixed 311.5 length, width 62.3, 1s travel | 0.4s delay, placement 276.9, shared radius 117.7 | 0.52s windup, selected single target within 276.9 | 0.48s windup, selected champion within 276.9 |
+| Slayther | 0.6s windup, radius 134.8 | 0.16s windup, grants 117.1 attack range until consumed/expired | 0.4s windup, radius 177.4 | 0.52s windup, 127.7 cast range, then 0.28s leap |
+| Reeva | 0.28s windup, range 240 | 0.28s windup, placement 257.1, radius 130.3 | 0.16s windup, range 240, pierces 102.9 behind target, width 48 | 0.4s windup, radius 274.3 |
 
 Reeva's windups and Slayther W's 0.16s windup are configurable defaults. Basic attack and targeted-cast ranges use center distance. Mana and cooldown are committed when casting starts. Stun, stasis, death, or Stop cancel a pending action. Movement or a new attack target cancels a basic attack windup. A spell can replace an attack windup. Targeted actions validate their target again at release. Already launched projectiles continue normally.
 
@@ -74,7 +74,7 @@ Targeted missiles keep their selected target and register contact at the body bo
 
 ## Minion targeting and VFX
 
-All turrets have a 380-unit center-to-center attack range. Both minion types acquire targets within 380 units, prioritizing enemy minions, then targetable structures, then champions. They retain an equally ranked target to avoid interrupted swings. A champion starting a basic attack against an allied champion, or dealing champion damage, draws defensive minion aggro within 380. Defensive aggro overrides normal priorities until the attacker dies, becomes untargetable, or moves beyond 380; returning inside does not restore the old aggro.
+All turrets have a 300-unit center-to-center attack range. Both minion types acquire targets within 380 units, prioritizing enemy minions, then targetable structures, then champions. They retain an equally ranked target to avoid interrupted swings. A champion starting a basic attack against an allied champion, or dealing champion damage, draws defensive minion aggro within 380. Defensive aggro overrides normal priorities until the attacker dies, becomes untargetable, or moves beyond 380; returning inside does not restore the old aggro.
 
 The chemical pool has ten looping liquid frames, small seeded bubbles and soft vapor. Impact flipbooks interpolate premultiplied alpha and composite once with source-over. Isolated cells, transparent gutters, alpha cleanup and feathering remove rectangular texture borders. AoE and pool particles clip to their ground hit disks, frost waves clip to their traveled hit strip, and impact particles clip to the declared impact radius around the visible contact point. Upright character status art has its own local visual volume.
 
@@ -91,3 +91,9 @@ The no-death streak resets when its owner dies. It announces Killing Spree at th
 Each banner lasts 2.4 seconds. Notifications queue in order, retain portrait snapshots and advance with match time. Both streak counters and the current/queued banners persist in saves; older saves initialize the new fields safely. Environmental champion deaths use a victim portrait and “has been slain.”
 
 Run announcer gameplay tests with `node --test tests/announcer.test.mjs` and browser presentation checks with `python tests/announcer-browser.py`. The browser check covers an actual projectile kill, the following ACE, all multikill/streak tiers, team-colored portrait borders, and mobile containment.
+
+## Size and distance tuning
+
+Edit champion visible heights and turret height in `assets/sprites/unit-sizes.js`. Basic attack ranges, derived ability-distance scales, minion size/range scale and turret range live in `src/data/constants.js`. Champion ability lengths, widths, placement ranges and radii use the ratio of the current basic range to the previous baseline (Annalita 225/325, Slayther 110/155, Reeva 240/350). Minion rendering, collision radius and attack range use a common 0.7 scale: melee range 66.5, caster range 238, with a 42.7-unit atlas draw height. Minion acquisition/defensive aggro remains 380. Older saves adopt the current minion geometry and turret range when restored.
+
+`python tests/champion-idle-browser.py` checks the actual cropped draw heights, motion restricted to the torso, fixed idle silhouettes and ground anchors, and run-to-idle transitions. It also captures a short comparison clip in `/tmp/stormchasers-idle-heights.webm`.
