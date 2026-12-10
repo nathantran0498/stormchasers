@@ -31,13 +31,23 @@ export function drawSheetCell(ctx, image, column, row, columns, rows, width, hei
     -width / 2, -height * 0.92, width, height);
 }
 
-// The two reference-based busts occupy separate square panels.
-export function createChampionPortrait(column) {
+// Keep each reference bust at native resolution, including on high-DPI displays.
+export async function createChampionPortrait(column) {
+  const image = await PORTRAIT_SHEET.ready;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 240;
+  canvas.width = image.naturalWidth / 2;
+  canvas.height = image.naturalHeight;
   const ctx = canvas.getContext('2d');
-  const image = PORTRAIT_SHEET.image;
-  ctx.drawImage(image, column * image.naturalWidth / 2, 0,
-    image.naturalWidth / 2, image.naturalHeight, 0, 0, 240, 240);
-  return canvas.toDataURL();
+  ctx.drawImage(image, column * canvas.width, 0, canvas.width, canvas.height,
+    0, 0, canvas.width, canvas.height);
+  const blob = await new Promise((resolve, reject) => canvas.toBlob(
+    value => value ? resolve(value) : reject(new Error('Could not prepare champion portrait')),
+    'image/png'
+  ));
+  // A shared blob URL avoids copying megabytes of inline image data into every UI.
+  const url = URL.createObjectURL(blob);
+  const portrait = new Image();
+  portrait.src = url;
+  await portrait.decode();
+  return url;
 }

@@ -1,5 +1,6 @@
 /**
- * Placeholder portrait & token visual definitions for champions.
+ * Champion colors and startup portrait fallbacks. Main installs native-resolution
+ * portraits before showing any player-facing UI; every screen shares these URLs.
  */
 
 function portraitSvg(gradA, gradB, ring, emblem) {

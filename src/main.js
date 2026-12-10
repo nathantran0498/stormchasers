@@ -204,7 +204,7 @@ Promise.all([
   visualAssetsReady,
   document.fonts.load('400 14px "Be Vietnam Pro"', 'Stormchasers'),
   document.fonts.load('700 14px "Be Vietnam Pro"', 'Stormchasers'),
-]).then(() => {
+]).then(async () => {
   for (const [id, sheet] of Object.entries({ annalita: ANNALITA_SHEET, slayther: SLAYTHER_SHEET, reeva: REEVA_SHEET })) {
     prepareChampionFrames(sheet.image, id);
   }
@@ -213,8 +213,9 @@ Promise.all([
   prepareEffectFrames(VFX_SHEET.image, 6, 4);
   prepareEffectFrames(CHEMICAL_POOL_SHEET.image, 5, 2);
   CHAMPION_ASSETS.annalita.portrait = ANNALITA_PORTRAIT.image.src;
-  CHAMPION_ASSETS.slayther.portrait = createChampionPortrait(0);
-  CHAMPION_ASSETS.reeva.portrait = createChampionPortrait(1);
+  [CHAMPION_ASSETS.slayther.portrait, CHAMPION_ASSETS.reeva.portrait] = await Promise.all([
+    createChampionPortrait(0), createChampionPortrait(1),
+  ]);
   champSelectRoot.removeAttribute('role');
   champSelect.showLogin(latestSave);
   lastTime = performance.now();

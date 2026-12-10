@@ -12,11 +12,27 @@ from playwright.sync_api import sync_playwright, expect
 class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, *_): pass
 
+def check_images(page, screen):
+    result=page.evaluate('''async () => {
+      const images=[...document.images].filter(image=>image.getBoundingClientRect().width>0 && image.getBoundingClientRect().height>0);
+      await Promise.all(images.map(image=>image.decode()));
+      return images.map(image=>{
+        const box=image.getBoundingClientRect();
+        return {source:image.currentSrc.slice(0,100),width:image.naturalWidth,height:image.naturalHeight,
+          rasterScale:Math.max(box.width/image.naturalWidth,box.height/image.naturalHeight)*devicePixelRatio,
+          vector:image.currentSrc.startsWith('data:image/svg+xml')};
+      });
+    }''')
+    assert result,screen
+    for image in result:
+        assert image['width']>0 and image['height']>0,(screen,image)
+        assert image['vector'] or image['rasterScale']<=1.05,(screen,'upscaled bitmap',image)
+
 with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd())) as server:
     Thread(target=server.serve_forever,daemon=True).start()
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True)
-        context=browser.new_context(accept_downloads=True,viewport={'width':1440,'height':900})
+        context=browser.new_context(accept_downloads=True,viewport={'width':1440,'height':900},device_scale_factor=2)
         errors=[]
         def watch(page):
             page.on('pageerror',lambda error:errors.append(str(error)))
@@ -25,6 +41,26 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         base=f'http://127.0.0.1:{server.server_port}/'
         page.goto(base)
         expect(page.locator('#btn-login')).to_be_visible()
+        # Native portraits must retain every source pixel, not a small thumbnail.
+        native=page.evaluate('''async () => {
+          const {CHAMPION_ASSETS}=await import('/assets/sprites/champions.js');
+          const {PORTRAIT_SHEET}=await import('/assets/sprites/visual-assets.js');
+          const sheet=await PORTRAIT_SHEET.ready, width=sheet.naturalWidth/2, height=sheet.naturalHeight;
+          const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+          const ctx=canvas.getContext('2d',{willReadFrequently:true});const sizes={};
+          for(const [column,id] of ['slayther','reeva'].entries()) {
+            const portrait=new Image();portrait.src=CHAMPION_ASSETS[id].portrait;await portrait.decode();
+            if(portrait.naturalWidth!==width || portrait.naturalHeight!==height)throw Error(id+' lost native resolution');
+            ctx.drawImage(sheet,column*width,0,width,height,0,0,width,height);
+            const expected=ctx.getImageData(0,0,width,height).data;
+            ctx.clearRect(0,0,width,height);ctx.drawImage(portrait,0,0);
+            const actual=ctx.getImageData(0,0,width,height).data;
+            if(!actual.every((value,index)=>value===expected[index]))throw Error(id+' portrait pixels changed');
+            sizes[id]=[portrait.naturalWidth,portrait.naturalHeight];
+          }
+          return sizes;
+        }''')
+        check_images(page,'login avatars at 2x DPI')
         assert page.locator('html').get_attribute('lang')=='en'
         expect(page.locator('#btn-login')).to_contain_text('ENTER LOBBY')
         page.screenshot(path='/tmp/stormchasers-login.png')
@@ -34,6 +70,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         page.locator('[name=avatar][value=reeva]').check()
         page.locator('#btn-login').click()
         expect(page.locator('.sc-welcome h1')).to_have_text('Bão Đông')
+        check_images(page,'home at 2x DPI')
         expect(page.locator('#mode-3v3')).to_be_disabled()
         expect(page.locator('#mode-5v5')).to_be_disabled()
         assert page.locator('#mode-3v3').evaluate("element=>getComputedStyle(element).filter")=='grayscale(1)'
@@ -47,6 +84,9 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         checks=0
         for hero in ['annalita','reeva','slayther']:
             page.locator(f'[data-pick-player={hero}]').click()
+            check_images(page,hero+' blind pick at 2x DPI')
+            page.locator('.bp-heading h1').hover()
+            page.screenshot(path=f'/tmp/stormchasers-select-{hero}-sharp.png')
             for slot in ['P','Q','W','E','R']:
                 button=page.locator(f'[data-overview={slot}]')
                 button.hover()
@@ -66,9 +106,11 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         assert page.locator('#champ-select-screen').evaluate('element=>element.scrollTop')==0
         expect(page.locator('.sc-loading-card')).to_have_count(2)
         expect(page.locator('.sc-loading-card.blue h2')).to_have_text('Reeva')
+        check_images(page,'loading at 2x DPI')
         assert page.locator('.sc-loading-card.red h2').inner_text() in ['Annalita','Reeva','Slayther']
         page.screenshot(path='/tmp/stormchasers-loading.png')
         expect(page.locator('#world-canvas')).to_be_visible(timeout=10000)
+        check_images(page,'in-game HUD at 2x DPI')
         page.locator('[data-rankup=Q]').click()
         with page.expect_download() as download_info: page.locator('#btn-save-game').click()
         download=download_info.value
@@ -114,9 +156,10 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         page.locator('#btn-sign-out').click()
         expect(page.locator('#btn-login')).to_be_visible()
         # A second device starts with no local profile, then imports the same file.
-        mobile_context=browser.new_context(viewport={'width':390,'height':844})
+        mobile_context=browser.new_context(viewport={'width':390,'height':844},device_scale_factor=2)
         mobile=mobile_context.new_page();watch(mobile);mobile.goto(base)
         expect(mobile.locator('#btn-login')).to_be_visible()
+        check_images(mobile,'mobile login avatars at 2x DPI')
         mobile.screenshot(path='/tmp/stormchasers-login-mobile.png')
         assert mobile.locator('#summoner-name').input_value()==''
         mobile.locator('#save-upload').set_input_files({'name':'Stormchasers-save.json','mimeType':'application/json','buffer':payload})
@@ -125,6 +168,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         mobile.screenshot(path='/tmp/stormchasers-home-mobile.png')
         mobile.locator('#mode-1v1').click()
         mobile.locator('[data-pick-player=annalita]').click()
+        check_images(mobile,'mobile blind pick at 2x DPI')
         mobile.locator('[data-overview=R]').click()
         expect(mobile.locator('#bp-ability-tooltip')).to_be_visible()
         tip=mobile.locator('#bp-ability-tooltip').bounding_box()
@@ -132,5 +176,5 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         assert mobile.evaluate('document.documentElement.scrollWidth<=innerWidth')
         mobile.screenshot(path='/tmp/stormchasers-blind-pick-mobile.png')
         assert not errors,errors
-        print({'overviewTooltips':checks,'lockedModes':2,'blindUntilLoading':True,'portableSaveResume':True,'desktopAndMobile':'passed'})
+        print({'overviewTooltips':checks,'lockedModes':2,'blindUntilLoading':True,'portableSaveResume':True,'desktopAndMobile':'passed','nativePortraits':native,'imageQuality':'no broken or upscaled bitmap images at 2x DPI'})
         mobile_context.close();context.close();browser.close()

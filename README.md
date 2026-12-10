@@ -80,7 +80,9 @@ The chemical pool has ten looping liquid frames, small seeded bubbles and soft v
 
 Canvas regressions can be run with `python tests/rendering-browser.py` using Python Playwright and Chromium at `/usr/bin/chromium`. They check 300 distinct champion poses, 34 VFX cells, transparent borders, loop continuity and pixel containment. Gameplay regressions use `node --test tests/*.test.mjs`.
 
-Launcher end-to-end checks run with `python tests/frontend-browser.py`. They cover English qualitative tooltips, hidden enemy picks, locked modes, profile persistence, JSON download/import, restored progression, and desktop/mobile layouts.
+Portraits retain their native resolution: Annalita is 1254×1254; Slayther and Reeva are lossless 887×887 crops of their source panels. The launcher, blind pick, loading, HUD and battle announcer share the same decoded portrait URLs, without a thumbnail resize step.
+
+Launcher end-to-end checks run with `python tests/frontend-browser.py`. They cover English qualitative tooltips, hidden enemy picks, locked modes, profile persistence, JSON download/import, restored progression, and desktop/mobile layouts. Image checks compare portrait pixels against the source and verify visible images decode without bitmap upscaling at 2× display density.
 
 ## Battle announcer
 

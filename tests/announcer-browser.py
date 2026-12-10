@@ -71,6 +71,8 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
           for(const event of cases) {
             event.id=counter++;event.elapsed=0;
             world.announcer.current=event;ui.update(world);
+            await Promise.all([...root.querySelectorAll('img')].map(image=>image.decode()));
+            assert([...root.querySelectorAll('img')].every(image=>image.naturalWidth>=887 && image.naturalHeight>=887),'low-resolution or broken announcer portrait');
             assert(root.querySelector('.announcer-text').textContent===event.text,'wrong announcement text');
             assert(root.querySelectorAll('.announcer-portrait').length===(event.kind==='kill'?2:1),'wrong portrait count');
             const node=root.firstElementChild;
