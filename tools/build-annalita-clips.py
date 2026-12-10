@@ -2,18 +2,24 @@
 
 Requires Pillow, NumPy and SciPy. Every output pose comes from a single drawing.
 """
+import argparse
 from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy import ndimage
 
 root = Path(__file__).resolve().parent
+parser = argparse.ArgumentParser()
+parser.add_argument("champion", choices=["annalita","slayther"], default="annalita", nargs="?")
+champion = parser.parse_args().champion
 clips = {"idle": 6, "walk": 8, "hand": 12, "staff": 14, "stun": 10, "death": 8}
+if champion == "slayther":
+    clips = {"stance":8, "strike":12, "spin":14, "roar":10, "leap":14, "fall":8}
 canvas_size = 320
 foot_y = 286
 tiles = []
 for name, count in clips.items():
-    pixels = np.array(Image.open(root / "art-source" / "annalita-full" / (name + ".png")))
+    pixels = np.array(Image.open(root / "art-source" / f"{champion}-full" / (name + ".png")))
     alpha = pixels[:, :, 3]
     labels, _ = ndimage.label(alpha > 230)
     sizes = np.bincount(labels.ravel())
@@ -52,7 +58,7 @@ for name, count in clips.items():
             tile = Image.new("RGBA",(canvas_size,canvas_size))
             tile.paste(art,(round(160+(l-anchors[j])*scale),round(foot_y+(t-y.stop)*scale)))
             tiles.append(tile)
-atlas = Image.new("RGBA",(8*canvas_size,8*canvas_size))
+atlas = Image.new("RGBA",(8*canvas_size,((len(tiles)+7)//8)*canvas_size))
 for i,tile in enumerate(tiles):
     atlas.paste(tile,((i%8)*canvas_size,(i//8)*canvas_size))
-atlas.save(root.parent / "assets/art/annalita-actions.webp",lossless=True,method=4)
+atlas.save(root.parent / f"assets/art/{champion}-actions.webp",lossless=True,method=4)

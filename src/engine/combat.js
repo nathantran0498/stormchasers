@@ -396,6 +396,8 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
 
   world.pushVfx({
     type: 'slash',
+    style: attacker.championId,
+    empowered: Boolean(slaytherW),
     x: attacker.x,
     y: attacker.y,
     angle: attacker.facing,
@@ -404,7 +406,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
     duration: 0.22,
   });
 
-  world.pushVfx({ type: 'impact', style: attacker.championId ?? 'physical', x: target.x, y: target.y, radius: 36, duration: 0.3 });
+  world.pushVfx({ type: 'impact', style: attacker.championId ?? 'physical', empowered: Boolean(slaytherW), angle: attacker.facing, x: target.x, y: target.y, radius: 36, duration: 0.3 });
   const postDamage = dealDamage(world, attacker, target, rawDmg, DAMAGE_TYPES.PHYSICAL);
 
   if (slaytherW && postDamage > 0) {

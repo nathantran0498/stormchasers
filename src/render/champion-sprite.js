@@ -1,3 +1,4 @@
+import { drawSlaytherClip } from './slayther-clips.js';
 import { drawAnnalitaClip } from './annalita-clips.js';
 import { ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
 import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
@@ -28,7 +29,7 @@ export class ChampionSprite {
     const previous = this.states.get(unit);
     const distance = previous ? Math.hypot(unit.x - previous.x, unit.y - previous.y) : 0;
     const moving = distance > 0.05 && !unit.activeLeap;
-    const strideLength = unit.championId === 'annalita' ? 138 : 90;
+    const strideLength = unit.championId === 'reeva' ? 90 : 138;
     const stride = (previous?.stride ?? 0) + distance / strideLength * COLUMNS;
     const direction = resolveSpriteFacing(unit.facing, previous?.direction ?? (unit.team === 'blue' ? 1 : -1));
     const state = previous ?? {};
@@ -78,6 +79,10 @@ export class ChampionSprite {
       frameBounds = drawAnnalitaClip(this.blendContext, state, row, world.elapsedTime, event, stride / COLUMNS);
       neutralHeight = 192;
       lift = 0;
+    } else if (unit.championId === 'slayther') {
+      frameBounds = drawSlaytherClip(this.blendContext, state, row, world.elapsedTime, unit, stride / COLUMNS);
+      neutralHeight = 193;
+      if (!unit.activeLeap) lift = 0;
     } else {
       const frame = Math.floor(phase);
       const next = looping ? (frame + 1) % COLUMNS : Math.min(frame + 1, 9);

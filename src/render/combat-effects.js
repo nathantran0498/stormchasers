@@ -1,3 +1,4 @@
+import { drawAxeAbility, drawAxeSweep, drawAxeContact } from './axe-effects.js';
 import { drawIceFacet, frostSocket, frostArt } from './frost-magic.js';
 import { drawVfxTexture, clipEffectDisk, clipEffectStrip } from './fx-textures.js';
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
@@ -90,6 +91,11 @@ export function drawImpact(ctx, effect, progress) {
   const chemical = effect.style === 'reeva';
   const radius = effect.radius ?? 36;
   clipEffectDisk(ctx, 0, 0, radius);
+  if (effect.style === 'slayther') {
+    drawAxeContact(ctx, effect, progress);
+    ctx.restore();
+    return;
+  }
   const expansion = 0.45 + Math.sin(Math.min(1, progress * 2) * Math.PI / 2) * 0.55;
   const size = radius * 2 * expansion;
   if (ice) {
@@ -134,50 +140,20 @@ export function drawAbilityEffect(ctx, effect, progress) {
   const key = effect.abilityKey;
   ctx.save();
   if (effect.radius > 0 && key !== 'reeva_W') clipEffectDisk(ctx, effect.x, effect.y, effect.radius);
-  if (key === 'slayther_Q' || key === 'slayther_E' || (key === 'slayther_R' && effect.landing)) {
-    ctx.save();
-    keepArtworkUpright(ctx, effect.x, effect.y);
-    ctx.globalAlpha *= 0.75;
-    drawVfxTexture(ctx, 1, progress, effect.x, effect.y, effect.radius * 2, effect.radius * 1.15, 0.5);
+  if (key.startsWith('slayther_')) {
+    ctx.translate(effect.x, effect.y);
+    drawAxeAbility(ctx, effect, progress);
     ctx.restore();
-  } else if (key === 'reeva_R') {
+    return;
+  }
+  if (key === 'reeva_R') {
     ctx.save();
     keepArtworkUpright(ctx, effect.x, effect.y);
     drawVfxTexture(ctx, 2, progress, effect.x, effect.y, effect.radius * 2, effect.radius * 1.25, 0.5);
     ctx.restore();
   }
   ctx.translate(effect.x, effect.y);
-  if (key === 'slayther_Q') {
-    ctx.rotate(progress * TAU * 1.5);
-    ctx.strokeStyle = '#f9d8a0';
-    ctx.shadowColor = '#de7d43';
-    ctx.shadowBlur = 14;
-    for (let i = 0; i < 3; i++) {
-      ctx.lineWidth = 6 - i * 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, effect.radius * (0.78 + i * 0.09), i * 0.25, Math.PI * 1.35 + i * 0.25);
-      ctx.stroke();
-    }
-  } else if (key === 'slayther_E') {
-    ctx.strokeStyle = '#ff956f';
-    for (let i = 0; i < 3; i++) {
-      ctx.lineWidth = 3 - i * 0.6;
-      ctx.beginPath();
-      ctx.arc(0, 0, effect.radius * Math.max(0, progress - i * 0.13), 0, TAU);
-      ctx.stroke();
-    }
-  } else if (key === 'slayther_R' && effect.landing) {
-    ctx.strokeStyle = '#ffc294';
-    ctx.lineWidth = 3;
-    for (let i = 0; i < 12; i++) {
-      const angle = i * TAU / 12;
-      const radius = effect.radius * progress;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(angle) * radius * 0.4, Math.sin(angle) * radius * 0.4);
-      ctx.lineTo(Math.cos(angle + 0.08) * radius, Math.sin(angle + 0.08) * radius);
-      ctx.stroke();
-    }
-  } else if (key === 'reeva_R') {
+  if (key === 'reeva_R') {
     ctx.globalAlpha *= 0.65;
     for (let i = 0; i < 24; i++) {
       const angle = i * TAU / 24;
@@ -327,6 +303,11 @@ export function drawMeleeSwing(ctx, effect, progress) {
   ctx.save();
   clipEffectDisk(ctx, effect.x, effect.y, effect.radius);
   ctx.translate(effect.x, effect.y);
+  if (effect.style === 'slayther') {
+    drawAxeSweep(ctx, effect.radius, (effect.angle ?? 0) - .9 + 1.55 * progress, effect.empowered);
+    ctx.restore();
+    return;
+  }
   const angle = effect.angle - 0.8 + progress * 1.2;
   ctx.strokeStyle = effect.color;
   ctx.shadowColor = effect.color;

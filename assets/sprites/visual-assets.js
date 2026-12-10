@@ -12,6 +12,7 @@ function loadImage(path) {
 export const TERRAIN = loadImage('../art/lane.png');
 export const ANNALITA_PORTRAIT = loadImage('../art/annalita-portrait.png');
 export const ANNALITA_SHEET = loadImage('../art/annalita-atlas.png');
+export const SLAYTHER_ACTIONS = loadImage('../art/slayther-actions.webp');
 export const ANNALITA_ACTIONS = loadImage('../art/annalita-actions.webp');
 export const SLAYTHER_SHEET = loadImage('../art/slayther-actions.png');
 export const REEVA_SHEET = loadImage('../art/reeva-actions.png');
@@ -19,13 +20,14 @@ export const PORTRAIT_SHEET = loadImage('../art/champion-portraits.png');
 export const MELEE_MINION_SHEET = loadImage('../art/melee-minion-actions.png');
 export const CASTER_MINION_SHEET = loadImage('../art/caster-minion-actions.png');
 export const TURRET_DESTRUCTION_SHEET = loadImage('../art/turret-destruction.png');
+export const AXE_ART = loadImage('../art/slayther-vfx.webp');
 export const FROST_ART = loadImage('../art/annalita-frost-vfx.webp');
 export const VFX_SHEET = loadImage('../art/combat-vfx.png');
 export const CHEMICAL_POOL_SHEET = loadImage('../art/chemical-pool.png');
 export const UNIT_SHEET = loadImage('../art/units-atlas.png');
 
 export const visualAssetsReady = Promise.all([
-  TERRAIN.ready, ANNALITA_PORTRAIT.ready, ANNALITA_SHEET.ready, ANNALITA_ACTIONS.ready, UNIT_SHEET.ready, SLAYTHER_SHEET.ready, REEVA_SHEET.ready, PORTRAIT_SHEET.ready, MELEE_MINION_SHEET.ready, CASTER_MINION_SHEET.ready, TURRET_DESTRUCTION_SHEET.ready, FROST_ART.ready, VFX_SHEET.ready, CHEMICAL_POOL_SHEET.ready,
+  TERRAIN.ready, ANNALITA_PORTRAIT.ready, ANNALITA_SHEET.ready, ANNALITA_ACTIONS.ready, SLAYTHER_ACTIONS.ready, UNIT_SHEET.ready, SLAYTHER_SHEET.ready, REEVA_SHEET.ready, PORTRAIT_SHEET.ready, MELEE_MINION_SHEET.ready, CASTER_MINION_SHEET.ready, TURRET_DESTRUCTION_SHEET.ready, FROST_ART.ready, AXE_ART.ready, VFX_SHEET.ready, CHEMICAL_POOL_SHEET.ready,
 ]);
 
 export function drawSheetCell(ctx, image, column, row, columns, rows, width, height) {

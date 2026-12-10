@@ -77,11 +77,15 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=Path.
             for(const style of ['annalita','slayther','reeva']) {
               verify(c=>drawImpact(c,{x:0,y:0,radius:36,style},t),(x,y)=>Math.hypot(x,y+25)<=37.5,'impact '+style);bounds++;
             }
-            for(const abilityKey of ['slayther_Q','slayther_E','slayther_R','reeva_R']) {
+            for(const abilityKey of ['slayther_Q','slayther_W','slayther_E','slayther_R','reeva_R']) {
               verify(c=>drawAbilityEffect(c,{x:0,y:0,radius:190,abilityKey,landing:true},t),(x,y)=>Math.hypot(x,y/sy)<=192,'AoE '+abilityKey);bounds++;
             }
             verify(c=>drawChemicalPool(c,{x:0,y:0,radius:190,elapsed:1+t,duration:5}),(x,y)=>Math.hypot(x,y/sy)<=192,'chemical pool');bounds++;
             verify(c=>drawMeleeSwing(c,{x:0,y:0,radius:130,angle:0,color:'#ffe0a0'},t),(x,y)=>Math.hypot(x,y/sy)<=132,'melee');bounds++;
+            for(const empowered of [false,true]) {
+              verify(c=>drawMeleeSwing(c,{x:0,y:0,radius:130,angle:1.1,style:'slayther',empowered},t),
+                (x,y)=>Math.hypot(x,y/sy)<=132,'axe sweep');bounds++;
+            }
             for(const angle of [0,0.7,1.57,2.8]) {
               const dx=Math.cos(angle),dy=Math.sin(angle);
               verify(c=>drawCombatProjectile(c,{}, {kind:'frostWave',startX:-150*dx,startY:-150*dy,x:150*dx,y:150*dy,radius:45}),

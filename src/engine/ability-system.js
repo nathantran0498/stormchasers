@@ -183,6 +183,7 @@ function releaseAbility(world, champion, slot, rank, payload) {
   world.pushVfx({
     type: 'ability',
     abilityKey: key,
+    angle: champion.facing,
     x: champion.x,
     y: champion.y,
     targetX: visualTarget?.x ?? champion.x,
@@ -283,16 +284,6 @@ function castAnnalitaR(world, caster, ab, rank, stats, payload) {
 function castSlaytherQ(world, caster, ab, rank, stats) {
   const rawDmg = getAbilityValues(caster, ab.slot, rank, stats).damage;
 
-  world.pushVfx({
-    type: 'ring',
-    x: caster.x,
-    y: caster.y,
-    radius: ab.radius,
-    color: '#ff714d',
-    duration: 0.3,
-    fillAlpha: 0.22,
-  });
-
   for (const enemy of world.getEnemiesOf(caster.team)) {
     if (!canTargetUnit(world, caster, enemy)) continue;
     if (dist(caster, enemy) <= ab.radius + enemy.radius) {
@@ -312,29 +303,10 @@ function castSlaytherW(world, caster, ab, rank) {
   });
   // Crisp basic-attack reset
   caster.attackCooldown = 0;
-
-  world.pushVfx({
-    type: 'ring',
-    x: caster.x,
-    y: caster.y,
-    radius: 44,
-    color: '#ffb76b',
-    duration: 0.35,
-  });
 }
 
 function castSlaytherE(world, caster, ab, rank) {
   const shredPct = ab.armorShredPct[rank - 1];
-
-  world.pushVfx({
-    type: 'ring',
-    x: caster.x,
-    y: caster.y,
-    radius: ab.radius,
-    color: '#ff5268',
-    duration: 0.4,
-    fillAlpha: 0.16,
-  });
 
   for (const enemy of world.getEnemiesOf(caster.team)) {
     if (!canTargetUnit(world, caster, enemy)) continue;
@@ -628,6 +600,7 @@ export function updateChampionLeaps(world, dt) {
 
     if (t >= 1) {
       champ.activeLeap = null;
+      champ.visualEvent = { type: 'cast', slot: 'R', phase: 'landing', time: world.elapsedTime, duration: .22 };
       if (target && target.alive && canTargetUnit(world, champ, target) && dist(champ, target) <= computeUnitStats(champ).attackRange + target.radius) {
         const shouldExecute = target.hp < leap.threshold;
         if (shouldExecute) {
@@ -642,19 +615,12 @@ export function updateChampionLeaps(world, dt) {
           type: 'ability',
           abilityKey: 'slayther_R',
           landing: true,
+          executed: shouldExecute,
+          angle: champ.facing,
           x: target.x,
           y: target.y,
           radius: shouldExecute ? champ.def.abilities.R.executeImpactRadius : champ.def.abilities.R.impactRadius,
           duration: 0.6,
-        });
-        world.pushVfx({
-          type: 'burst',
-          style: 'slayther',
-          x: target.x,
-          y: target.y,
-          radius: shouldExecute ? champ.def.abilities.R.executeBurstRadius : champ.def.abilities.R.burstRadius,
-          color: shouldExecute ? '#ff2942' : '#ff8052',
-          duration: 0.45,
         });
       }
     }
