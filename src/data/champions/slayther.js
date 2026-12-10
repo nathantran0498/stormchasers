@@ -42,7 +42,7 @@ export const SLAYTHER = {
     asGrowthPctPerLevel: 3.0,
     attackRange: CHAMPION_ATTACK_RANGES.slayther,
     moveSpeed: 280,
-    attackWindup: 0.36,
+    attackWindup: 0.28,
     projectileSpeed: 0,
   },
 
@@ -63,12 +63,12 @@ export const SLAYTHER = {
 
     Q: {
       slot: 'Q',
-      castTime: 0.6,
+      castTime: 0.75,
       id: 'blade_whirlwind',
       name: 'Blade Whirlwind',
       targetType: TARGET_TYPES.SELF,
       maxRank: 5,
-      radius: 190 * RANGE_SCALE,
+      radius: 180,
       cooldown: [8, 7.5, 7.0, 6.5, 6.0],
       cost: [45, 50, 55, 60, 65],
       damageType: DAMAGE_TYPES.PHYSICAL,
@@ -80,13 +80,13 @@ export const SLAYTHER = {
 
     W: {
       slot: 'W',
-      castTime: 0.16,
+      castTime: 0.1,
       id: 'iron_discipline',
       name: 'Iron Discipline',
       targetType: TARGET_TYPES.SELF,
       maxRank: 5,
       buffDuration: 5.0,
-      attackRange: 165 * RANGE_SCALE,
+      attackRange: 125,
       cooldown: [12, 11, 10, 9, 8],
       cost: [55, 60, 65, 70, 75],
       damageType: DAMAGE_TYPES.PHYSICAL,
@@ -99,12 +99,12 @@ export const SLAYTHER = {
 
     E: {
       slot: 'E',
-      castTime: 0.4,
+      castTime: 0.27,
       id: 'vicious_warcry',
       name: 'Vicious Warcry',
       targetType: TARGET_TYPES.SELF,
       maxRank: 5,
-      radius: 250 * RANGE_SCALE,
+      radius: 205,
       cooldown: [14, 13.5, 13.0, 12.5, 12.0],
       cost: [70, 80, 90, 100, 110],
       armorShredPct: [0.1, 0.15, 0.2, 0.25, 0.3],
@@ -116,12 +116,12 @@ export const SLAYTHER = {
 
     R: {
       slot: 'R',
-      castTime: 0.52,
+      castTime: 0.5,
       id: 'butchering_leap',
       name: 'Butchering Leap',
       targetType: TARGET_TYPES.UNIT_ENEMY_CHAMPION,
       maxRank: 3,
-      range: 180 * RANGE_SCALE,
+      range: 170,
       cooldown: [90, 75, 60],
       cost: [120, 120, 120],
       damageType: DAMAGE_TYPES.PHYSICAL,

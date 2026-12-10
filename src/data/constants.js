@@ -12,7 +12,7 @@ export const TEAMS = {
 export const LANE_COMBAT_RANGE = 380;
 export const TURRET_ATTACK_RANGE = 300;
 export const MINION_SIZE_RANGE_SCALE = 0.7;
-export const CHAMPION_ATTACK_RANGES = Object.freeze({ annalita: 225, slayther: 110, reeva: 240 });
+export const CHAMPION_ATTACK_RANGES = Object.freeze({ annalita: 225, slayther: 115, reeva: 240 });
 export const CHAMPION_RANGE_SCALES = Object.freeze({
   annalita: CHAMPION_ATTACK_RANGES.annalita / 325,
   slayther: CHAMPION_ATTACK_RANGES.slayther / 155,

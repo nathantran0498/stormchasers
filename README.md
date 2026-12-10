@@ -46,19 +46,19 @@ Champion artwork uses tight alpha bounds, with feet anchored to the ground. Visi
 
 | Champion | Basic range | Basic windup | Projectile speed | Movement speed |
 | --- | ---: | ---: | ---: | ---: |
-| Annalita | 225 | 0.4s | 550/s | 285 |
-| Slayther | 110, empowered W 117.1 | 0.36s | Melee | 280 |
-| Reeva | 240 | 0.24s | 1180/s | 290 |
+| Annalita | 225 | 0.35s | 725/s | 285 |
+| Slayther | 115, empowered W 125 | 0.28s | Melee | 280 |
+| Reeva | 240 | 0.27s | 1180/s | 290 |
 
 | Champion | Q | W | E | R |
 | --- | --- | --- | --- | --- |
-| Annalita | 0.4s windup, fixed 311.5 length, width 62.3, 1s travel | 0.4s delay, placement 276.9, shared radius 117.7 | 0.52s windup, selected single target within 276.9 | 0.48s windup, selected champion within 276.9 |
-| Slayther | 0.6s windup, radius 134.8 | 0.16s windup, grants 117.1 attack range until consumed/expired | 0.4s windup, radius 177.4 | 0.52s windup, 127.7 cast range, then 0.28s leap |
-| Reeva | 0.28s windup, range 240 | 0.28s windup, placement 257.1, radius 130.3 | 0.16s windup, range 240, pierces 102.9 behind target, width 48 | 0.4s windup, radius 274.3 |
+| Annalita | 0.3s windup, fixed 280 length, width 65, 1s travel | 0.3s delay, placement 285, shared radius 145, lasts 4s | 0.3s windup, selected single target within 280, projectile 965/s | 0.3s windup, selected champion within 280 |
+| Slayther | 0.75s windup, radius 180 | 0.1s windup, grants 125 attack range until consumed/expired | 0.27s windup, radius 205 | 0.5s windup, 170 cast range, then 0.28s leap |
+| Reeva | 0.27s windup, range 240, projectile 1380/s | 0.3s windup, placement 265, radius 135, lasts 4s | 0.1s windup, 6s buff, range 240, pierces 140 behind target, width 55 | 0.3s windup, radius 325 |
 
-Reeva's windups and Slayther W's 0.16s windup are configurable defaults. Basic attack and targeted-cast ranges use center distance. Mana and cooldown are committed when casting starts. Stun, stasis, death, or Stop cancel a pending action. Movement or a new attack target cancels a basic attack windup. A spell can replace an attack windup. Targeted actions validate their target again at release. Already launched projectiles continue normally.
+All champion windups are configurable in their champion definitions. Basic attack and targeted-cast ranges use center distance. Mana and cooldown are committed when casting starts. Stun, stasis, death, or Stop cancel a pending action. Movement or a new attack target cancels a basic attack windup. A spell can replace an attack windup. Targeted actions validate their target again at release. Already launched projectiles continue normally.
 
-Champion windups have been reduced by 20%. Player-facing descriptions show the ability behavior and calculated damage. Cast timing and extra range/radius metadata are available in configuration.
+Player-facing descriptions show the ability behavior and calculated damage. Cast timing and extra range/radius metadata are available in configuration.
 
 Melee minions move at 235 units/s and attack at 0.6 attacks/s. Caster minions move at 225 units/s and attack at 0.5 attacks/s. Their six-frame attacks use 0.22s and 0.28s windups respectively, with damage/projectile release at the strike pose. The minion attack atlas and the frost, dust, vapor and ice-enclosure VFX atlas both use a 6×4 grid.
 
@@ -94,6 +94,6 @@ Run announcer gameplay tests with `node --test tests/announcer.test.mjs` and bro
 
 ## Size and distance tuning
 
-Edit champion visible heights and turret height in `assets/sprites/unit-sizes.js`. Basic attack ranges, derived ability-distance scales, minion size/range scale and turret range live in `src/data/constants.js`. Champion ability lengths, widths, placement ranges and radii use the ratio of the current basic range to the previous baseline (Annalita 225/325, Slayther 110/155, Reeva 240/350). Minion rendering, collision radius and attack range use a common 0.7 scale: melee range 66.5, caster range 238, with a 42.7-unit atlas draw height. Minion acquisition/defensive aggro remains 380. Older saves adopt the current minion geometry and turret range when restored.
+Edit champion visible heights and turret height in `assets/sprites/unit-sizes.js`. Basic attack ranges, derived ability-distance scales, minion size/range scale and turret range live in `src/data/constants.js`. Champion ability lengths, widths, placement ranges and effect radii are tuned explicitly in `src/data/champions/`. Ancillary ice-pillar core/projectile dimensions and Slayther landing visuals retain derived scaling from their attack-range baselines. Minion rendering, collision radius and attack range use a common 0.7 scale: melee range 66.5, caster range 238, with a 42.7-unit atlas draw height. Minion acquisition/defensive aggro remains 380. Older saves adopt the current minion geometry and turret range when restored.
 
 `python tests/champion-idle-browser.py` checks the actual cropped draw heights, motion restricted to the torso, fixed idle silhouettes and ground anchors, and run-to-idle transitions. It also captures a short comparison clip in `/tmp/stormchasers-idle-heights.webm`.

@@ -10,10 +10,10 @@ import { describeAbility } from '../src/ui/ability-description.js';
 import { MINION_DRAW_HEIGHT, MINION_DRAW_WIDTH } from '../assets/sprites/unit-sizes.js';
 
 const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-9,`${actual} != ${expected}`);
-const baseline={
-  annalita:{scale:225/325,Q:{range:450,width:90},W:{range:400,radius:170,coreRadius:32,auraRadius:170},E:{range:400,projectileRadius:38},R:{range:400}},
-  slayther:{scale:110/155,Q:{radius:190},W:{attackRange:165},E:{radius:250},R:{range:180}},
-  reeva:{scale:240/350,Q:{range:350},W:{range:375,radius:190},E:{pierceLength:150,pierceWidth:70},R:{radius:400}},
+const expectedGeometry={
+  annalita:{Q:{range:280,width:65},W:{range:285,radius:145,coreRadius:32*225/325,auraRadius:145},E:{range:280,projectileRadius:38*225/325},R:{range:280}},
+  slayther:{Q:{radius:180},W:{attackRange:125},E:{radius:205},R:{range:170}},
+  reeva:{Q:{range:240},W:{range:265,radius:135},E:{pierceLength:140,pierceWidth:55},R:{radius:325}},
 };
 const setup=(id,distance=100)=>{
   const world=new GameWorld({playerChampionId:id,enemyChampionId:'slayther'});
@@ -22,15 +22,14 @@ const setup=(id,distance=100)=>{
   return world;
 };
 
-test('every champion ability distance, width and radius follows its approved attack-range ratio',()=>{
-  for(const [id,spec]of Object.entries(baseline))for(const [slot,fields]of Object.entries(spec)){
-    if(slot==='scale')continue;
-    for(const [key,value]of Object.entries(fields))close(CHAMPIONS[id].abilities[slot][key],value*spec.scale);
+test('champion ability distances, widths and radii match the latest approved tuning',()=>{
+  for(const [id,spec]of Object.entries(expectedGeometry))for(const [slot,fields]of Object.entries(spec)){
+    for(const [key,value]of Object.entries(fields))close(CHAMPIONS[id].abilities[slot][key],value);
   }
 });
 
 test('new basic attack ranges accept exact boundaries and reject targets just beyond them',()=>{
-  for(const [id,range]of [['slayther',110],['annalita',225],['reeva',240]]){
+  for(const [id,range]of [['slayther',115],['annalita',225],['reeva',240]]){
     const world=setup(id,range);
     assert.equal(tryBasicAttack(world,world.player,world.enemyBot),true,id+' exact range');
     const far=setup(id,range+.001);
@@ -38,8 +37,8 @@ test('new basic attack ranges accept exact boundaries and reject targets just be
   }
 });
 
-test('targeted abilities enforce their scaled maximum selection distance',()=>{
-  for(const [id,slot,range]of [['annalita','E',400*225/325],['annalita','R',400*225/325],['slayther','R',180*110/155],['reeva','Q',240]]){
+test('targeted abilities enforce their configured maximum selection distance',()=>{
+  for(const [id,slot,range]of [['annalita','E',280],['annalita','R',280],['slayther','R',170],['reeva','Q',240]]){
     const world=setup(id,range);
     assert.equal(castAbility(world,world.player,slot,{targetId:world.enemyBot.id}).ok,true,id+slot);
     const far=setup(id,range+.001);
@@ -47,8 +46,8 @@ test('targeted abilities enforce their scaled maximum selection distance',()=>{
   }
 });
 
-test('ground-placement casts clamp to the new ranges and create their scaled areas',()=>{
-  for(const [id,range,radius]of [['annalita',400*225/325,170*225/325],['reeva',375*240/350,190*240/350]]){
+test('ground-placement casts clamp to the new ranges and create their configured areas',()=>{
+  for(const [id,range,radius]of [['annalita',285,145],['reeva',265,135]]){
     const world=setup(id);
     assert.equal(castAbility(world,world.player,'W',{x:2400,y:1400}).ok,true);
     world.elapsedTime=world.player.pendingAction.releaseAt;updateAbilityCasts(world);
@@ -78,8 +77,8 @@ test('resuming older saves upgrades minion geometry to the current balance',()=>
 
 test('computed descriptions round fractional distances without exposing long formulas',()=>{
   const slay=setup('slayther'),reeva=setup('reeva');
-  assert.match(describeAbility(slay.player,'W'),/117\.1 attack range/);
-  assert.match(describeAbility(reeva.player,'E'),/102\.9 units/);
-  assert.match(describeAbility(reeva.player,'E'),/48-unit/);
-  assert.doesNotMatch(describeAbility(slay.player,'W'),/117\.096/);
+  assert.match(describeAbility(slay.player,'W'),/125 attack range/);
+  assert.match(describeAbility(reeva.player,'E'),/140 units/);
+  assert.match(describeAbility(reeva.player,'E'),/55-unit/);
+  assert.doesNotMatch(describeAbility(slay.player,'W'),/125\.0/);
 });
