@@ -175,7 +175,7 @@ function releaseAbility(world, champion, slot, rank, payload) {
       break;
     case 'reeva_R':
       castReevaR(world, champion, ab, rank, stats);
-      break;
+      return { ok: true };
   }
 
   const visualTarget = payload.targetId ? world.findUnitById(payload.targetId)
@@ -352,8 +352,13 @@ function castReevaQ(world, caster, ab, rank, stats, payload) {
   if (!target) return;
   const rawDmg = getAbilityValues(caster, ab.slot, rank, stats).damage;
 
+  caster.facing = angleBetween(caster, target);
+  caster.visualEvent.shotFacing = caster.facing;
+  world.pushVfx({ type: 'muzzle', championId: 'reeva', x: caster.x, y: caster.y,
+    angle: caster.facing, color: '#e1ff9c', duration: .14 });
   world.projectiles.push(
     createProjectile({
+      startX: caster.x, startY: caster.y, launchFacing: caster.facing,
       spawnedAt: world.elapsedTime,
       kind: 'targetedAbility',
       abilityKey: 'reeva_Q',
@@ -415,25 +420,19 @@ function castReevaR(world, caster, ab, rank, stats) {
   const baseDmg = getAbilityValues(caster, ab.slot, rank, stats).damage;
   const perStackDmg = getAbilityValues(caster, ab.slot, rank, stats).perStackDamage;
 
-  world.pushVfx({
-    type: 'ring',
-    x: caster.x,
-    y: caster.y,
-    radius: ab.radius,
-    color: '#84ff4d',
-    duration: 0.45,
-    fillAlpha: 0.24,
-  });
-
+  const hits = [];
   for (const enemy of world.getEnemiesOf(caster.team)) {
     if (!canTargetUnit(world, caster, enemy)) continue;
     if (dist(caster, enemy) <= ab.radius + enemy.radius) {
+      hits.push({ x: enemy.x, y: enemy.y, kind: enemy.kind });
       const stacks = getToxinStacks(enemy);
       const totalRaw = baseDmg + stacks * perStackDmg;
       dealDamage(world, caster, enemy, totalRaw, DAMAGE_TYPES.PHYSICAL);
       applyToxinStacks(enemy, caster, 1);
     }
   }
+  world.pushVfx({ type: 'ability', abilityKey: 'reeva_R', x: caster.x, y: caster.y,
+    radius: ab.radius, hits, duration: .86 });
 }
 
 /* ==================== PROJECTILE, ZONE, LEAP UPDATES ==================== */

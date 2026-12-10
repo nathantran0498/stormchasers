@@ -1,3 +1,4 @@
+import { drawChemicalPierce, drawToxinOrbit } from './chemical-effects.js';
 /**
  * Canvas 2D world renderer: diagonal single lane, structures, units,
  * health/mana/status bars, ability indicators, and VFX.
@@ -264,7 +265,11 @@ export class WorldRenderer {
     ctx.translate(minion.x, minion.y);
     this.drawShadow(ctx, 22 * MINION_SIZE_RANGE_SCALE);
     ctx.restore();
+    const toxin = minion.alive && minion.effects?.find(effect => effect.type === 'toxin');
+    const height = MINION_DRAW_HEIGHT;
+    if (toxin) drawToxinOrbit(ctx, minion, toxin, height, world.elapsedTime, false);
     this.minionSprite.draw(ctx, world, minion);
+    if (toxin) drawToxinOrbit(ctx, minion, toxin, height, world.elapsedTime, true);
   }
 
   drawChampion(ctx, world, c) {
@@ -283,7 +288,11 @@ export class WorldRenderer {
     ctx.translate(c.x, c.y);
     this.drawShadow(ctx, 33);
     ctx.restore();
+    const toxin = c.alive && c.effects?.find(effect => effect.type === 'toxin');
+    const height = getChampionDrawHeight(c.championId);
+    if (toxin) drawToxinOrbit(ctx, c, toxin, height, world.elapsedTime, false);
     this.championSprite.draw(ctx, world, c);
+    if (toxin) drawToxinOrbit(ctx, c, toxin, height, world.elapsedTime, true);
     drawChampionBuffs(ctx, world, c);
     drawWindup(ctx, world, c);
     if (rooted) {
@@ -332,7 +341,8 @@ export class WorldRenderer {
     const stats = computeUnitStats(c);
     const w = 84;
     const x = c.x - w / 2;
-    const y = c.y - getChampionDrawHeight(c.championId) - 12;
+    const height = getChampionDrawHeight(c.championId);
+    const y = c.y - height - 12;
 
     const action = c.pendingAction;
     if (action && c.visualEvent?.windup) {
@@ -385,22 +395,14 @@ export class WorldRenderer {
 
   drawStatusBadges(ctx, unit, x, y) {
     const frost = unit.effects.find((e) => e.type === 'frostbite');
-    const toxin = unit.effects.find((e) => e.type === 'toxin');
 
-    let offsetX = x;
     if (frost) {
       ctx.fillStyle = frost.isUnstable ? '#d9faff' : '#53c8ff';
       ctx.font = 'bold 10px "Be Vietnam Pro", sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(frost.isUnstable ? '❄ UNSTABLE' : '❄ Frostbite', offsetX, y + 8);
-      offsetX += 64;
+      ctx.fillText(frost.isUnstable ? '❄ UNSTABLE' : '❄ Frostbite', x, y + 8);
     }
-    if (toxin) {
-      ctx.fillStyle = '#85ff7a';
-      ctx.font = 'bold 10px "Be Vietnam Pro", sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(`☠x${toxin.stacks}`, offsetX, y + 8);
-    }
+
   }
 
   drawProjectiles(ctx, world) {
@@ -481,6 +483,8 @@ export class WorldRenderer {
           ctx.fill();
           ctx.stroke();
         }
+      } else if (v.type === 'chemicalPierce') {
+        drawChemicalPierce(ctx, v, t);
       } else if (v.type === 'lineBeam') {
         clipEffectStrip(ctx, v.x1, v.y1, v.x2, v.y2, v.width / 2);
         ctx.lineCap = 'butt';

@@ -1,3 +1,4 @@
+import { chargedRifleFrames } from './reeva-rifle.js';
 import { drawSlaytherClip } from './slayther-clips.js';
 import { drawAnnalitaClip } from './annalita-clips.js';
 import { ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
@@ -31,13 +32,15 @@ export class ChampionSprite {
     const moving = distance > 0.05 && !unit.activeLeap;
     const strideLength = unit.championId === 'reeva' ? 90 : 138;
     const stride = (previous?.stride ?? 0) + distance / strideLength * COLUMNS;
-    const direction = resolveSpriteFacing(unit.facing, previous?.direction ?? (unit.team === 'blue' ? 1 : -1));
-    const state = previous ?? {};
-    Object.assign(state, { x: unit.x, y: unit.y, stride, direction });
-    this.states.set(unit, state);
     const event = unit.visualEvent;
     const age = event ? world.elapsedTime - event.time : Infinity;
     const active = event && age < event.duration;
+    const direction = active && Number.isFinite(event.shotFacing)
+      ? (Math.cos(event.shotFacing) < 0 ? -1 : 1)
+      : resolveSpriteFacing(unit.facing, previous?.direction ?? (unit.team === 'blue' ? 1 : -1));
+    const state = previous ?? {};
+    Object.assign(state, { x: unit.x, y: unit.y, stride, direction });
+    this.states.set(unit, state);
     let row = moving ? 1 : 0;
     let phase = moving ? stride % COLUMNS : 0;
     let looping = true;
@@ -89,7 +92,8 @@ export class ChampionSprite {
       const mix = phase - frame;
       const image = SHEETS[unit.championId].image;
       const frames = prepareChampionFrames(image, unit.championId);
-      frameBounds = this.blendFrames(frames, row, frame, next, mix);
+      const charged = unit.championId === 'reeva' && unit.alive && unit.effects.some(e => e.type === 'reevaE');
+      frameBounds = this.blendFrames(charged ? chargedRifleFrames(frames) : frames, row, frame, next, mix);
       neutralHeight = frames.neutralBounds.height;
     }
     const bounds = this.blendTransition(state, row, world.elapsedTime, frameBounds);

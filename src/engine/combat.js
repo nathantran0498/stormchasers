@@ -328,6 +328,7 @@ export function updateBasicAttackWindups(world) {
     if (dist(attacker, target) > stats.attackRange + (attacker.kind === 'champion' ? 0 : target.radius * 0.45)) continue;
     attacker.facing = angleBetween(attacker, target);
     attacker.visualEvent = { type: 'attack', phase: 'release', time: world.elapsedTime, duration: 0.25 };
+    if (attacker.championId === 'reeva') attacker.visualEvent.shotFacing = attacker.facing;
     executeBasicAttackImpactOrLaunch(world, attacker, target, stats);
   }
 }
@@ -356,6 +357,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
     world.projectiles.push(
       createProjectile({
         kind: 'basic',
+        startX: attacker.x, startY: attacker.y,
         launchFacing: attacker.facing,
         spawnedAt: world.elapsedTime,
         team: attacker.team,
@@ -432,14 +434,13 @@ export function resolveBasicAttackProjectileHit(world, proj, target) {
     const endY = target.y + fallDir.y * proj.reevaPierceLength;
 
     world.pushVfx({
-      type: 'lineBeam',
-      x1: attacker.x,
-      y1: attacker.y,
+      type: 'chemicalPierce',
+      x1: target.x,
+      y1: target.y,
       x2: endX,
       y2: endY,
-      width: 10,
-      color: '#7bf589',
-      duration: 0.2,
+      width: proj.reevaPierceWidth,
+      duration: .32,
     });
 
     const secRaw = mainRaw * proj.reevaSecondaryMult;

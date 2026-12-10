@@ -254,3 +254,21 @@ test('new cast boundaries and exact wave lifespan are respected', () => {
   advance(q, 0.01);
   assert.equal(q.projectiles.length, 0);
 });
+
+test('Obnoxious Cloud emits one gas jet per affected enemy at release', () => {
+  for (const distance of [140, 800]) {
+    const world = setup('reeva', distance);
+    for (const [team, offset] of [['red', 170], ['blue', 120], ['red', 740]]) {
+      const unit = createMinion('caster', team);
+      Object.assign(unit, { x: world.player.x, y: world.player.y + offset });
+      world.minions.push(unit);
+    }
+    assert.ok(castAbility(world, world.player, 'R').ok);
+    advance(world, .29);
+    assert.ok(!world.vfx.some(v => v.abilityKey === 'reeva_R'));
+    advance(world, .01);
+    const cloud = world.vfx.find(v => v.abilityKey === 'reeva_R');
+    assert.equal(cloud.hits.filter(hit => hit.kind === 'minion').length, 1);
+    assert.equal(cloud.hits.filter(hit => hit.kind === 'champion').length, Number(distance < 375));
+  }
+});

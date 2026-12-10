@@ -1,3 +1,4 @@
+import { drawChemicalRound, drawGasCloud } from './chemical-effects.js';
 import { drawAxeAbility, drawAxeSweep, drawAxeContact } from './axe-effects.js';
 import { drawIceFacet, frostSocket, frostArt } from './frost-magic.js';
 import { drawVfxTexture, clipEffectDisk, clipEffectStrip } from './fx-textures.js';
@@ -7,6 +8,14 @@ import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
 import { MINION_SIZE_RANGE_SCALE } from '../data/constants.js';
 
 const TAU = Math.PI * 2;
+
+// Release drawing in reeva-chemist.webp: bore (184,55), feet (120,216),
+// neutral silhouette 191 px tall. Offsets are in upright artwork space.
+function rifleMuzzle(facing) {
+  const scale = getChampionDrawHeight('reeva') / 191;
+  const side = Math.cos(facing) < 0 ? -1 : 1;
+  return { x: side * 64 * scale, y: -161 * scale };
+}
 
 export function drawCombatProjectile(ctx, world, projectile) {
   if (projectile.kind === 'frostWave') {
@@ -19,7 +28,6 @@ export function drawCombatProjectile(ctx, world, projectile) {
   const chemical = owner?.championId === 'reeva';
   const dx = target ? target.x - projectile.x : projectile.vx ?? Math.cos(owner?.facing ?? 0);
   const dy = target ? target.y - projectile.y : projectile.vy ?? Math.sin(owner?.facing ?? 0);
-  const angle = Math.atan2(dy * GROUND_Y_SCALE, dx);
   const color = ice ? '#93e9ff' : chemical ? '#ffc76b' : projectile.color ?? '#d8efff';
   const startX = projectile.startX ?? owner?.x ?? projectile.x;
   const startY = projectile.startY ?? owner?.y ?? projectile.y;
@@ -27,13 +35,18 @@ export function drawCombatProjectile(ctx, world, projectile) {
   const progress = target ? Math.min(1, Math.hypot(projectile.x - startX, projectile.y - startY) / Math.max(1, distance)) : 0;
   const launchHeight = owner?.kind === 'structure' ? 125 : owner?.kind === 'minion' ? 27 * MINION_SIZE_RANGE_SCALE : getChampionDrawHeight(owner?.championId) * 0.36;
   const socket = ice ? frostSocket(getChampionDrawHeight('annalita'),
-    Math.cos(projectile.launchFacing ?? owner.facing) < 0 ? -1 : 1) : null;
+    Math.cos(projectile.launchFacing ?? owner.facing) < 0 ? -1 : 1)
+    : chemical ? rifleMuzzle(projectile.launchFacing ?? owner.facing) : null;
   const targetHeight = target?.kind === 'structure' ? 65 : target?.kind === 'minion' ? 25 * MINION_SIZE_RANGE_SCALE : getChampionDrawHeight(target?.championId) * 0.36;
 
   ctx.save();
   keepArtworkUpright(ctx, projectile.x, projectile.y);
   ctx.translate(projectile.x + (socket?.x ?? 0) * (1 - progress),
     projectile.y + (socket?.y ?? -launchHeight) * (1 - progress) - targetHeight * progress);
+  const remaining = 1 - progress;
+  const angle = chemical && target
+    ? Math.atan2(dy * GROUND_Y_SCALE - (socket.y + targetHeight) * remaining, dx - socket.x * remaining)
+    : Math.atan2(dy * GROUND_Y_SCALE, dx);
   ctx.rotate(angle);
   const radius = projectile.radius ?? 7;
   const traveled = Math.hypot(projectile.x - startX, projectile.y - startY);
@@ -60,20 +73,7 @@ export function drawCombatProjectile(ctx, world, projectile) {
     const thickness = Math.min(radius * 1.35, blade * .27);
     frostArt(ctx, 'shard', radius * .75 - blade, -thickness / 2, blade, thickness);
   } else if (chemical) {
-    ctx.fillStyle = '#f9b548';
-    ctx.strokeStyle = '#fff1b8';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(-9, -3, 18, 6, 3);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#91d251';
-    for (let i = 0; i < 4; i++) {
-      ctx.globalAlpha = 0.7 - i * 0.15;
-      ctx.beginPath();
-      ctx.arc(-12 - i * 9, Math.sin(world.elapsedTime * 18 - i) * 3, 2 + i * 0.4, 0, TAU);
-      ctx.fill();
-    }
+    drawChemicalRound(ctx, projectile, length, world.elapsedTime);
   } else {
     ctx.fillStyle = '#eefcff';
     ctx.beginPath();
@@ -146,24 +146,9 @@ export function drawAbilityEffect(ctx, effect, progress) {
     ctx.restore();
     return;
   }
-  if (key === 'reeva_R') {
-    ctx.save();
-    keepArtworkUpright(ctx, effect.x, effect.y);
-    drawVfxTexture(ctx, 2, progress, effect.x, effect.y, effect.radius * 2, effect.radius * 1.25, 0.5);
-    ctx.restore();
-  }
   ctx.translate(effect.x, effect.y);
   if (key === 'reeva_R') {
-    ctx.globalAlpha *= 0.65;
-    for (let i = 0; i < 24; i++) {
-      const angle = i * TAU / 24;
-      const distance = effect.radius * progress;
-      const size = (1 - progress) * 4 + 1;
-      ctx.fillStyle = i % 2 ? '#b4c765' : '#dfb45a';
-      ctx.beginPath();
-      ctx.arc(Math.cos(angle) * distance, Math.sin(angle) * distance, size, 0, TAU);
-      ctx.fill();
-    }
+    drawGasCloud(ctx, effect, progress);
   } else if (key === 'reeva_W') {
     ctx.restore();
     ctx.save();
@@ -208,9 +193,8 @@ export function drawChampionBuffs(ctx, world, champion) {
             height * .31 * grow, 3.5, -Math.PI / 2 + .26 * Math.cos(a));
         }
       }
-    } else if (effect.type === 'slaytherW' || effect.type === 'reevaE') {
-      const chemical = effect.type === 'reevaE';
-      ctx.strokeStyle = chemical ? '#e7c573' : '#ffb47e';
+    } else if (effect.type === 'slaytherW') {
+      ctx.strokeStyle = '#ffb47e';
       ctx.shadowColor = ctx.strokeStyle;
       ctx.shadowBlur = 12;
       ctx.lineWidth = 2;
@@ -218,19 +202,12 @@ export function drawChampionBuffs(ctx, world, champion) {
       ctx.beginPath();
       ctx.ellipse(0, -33, 40, 22, Math.sin(time) * 0.2, -Math.PI * 0.9, Math.PI * 0.7);
       ctx.stroke();
-    } else if (effect.type === 'frostbite' || effect.type === 'toxin') {
-      const ice = effect.type === 'frostbite';
-      const count = ice ? 6 : effect.stacks;
-      ctx.fillStyle = ice ? (effect.isUnstable ? '#f3ffff' : '#8edcff') : '#b5d55e';
-      for (let i = 0; i < count; i++) {
-        const angle = time * 1.4 + i * TAU / count;
+    } else if (effect.type === 'frostbite') {
+      for (let i = 0; i < 6; i++) {
+        const angle = time * 1.4 + i * TAU / 6;
         const x = Math.cos(angle) * 25, y = -40 + Math.sin(angle) * 25;
-        if (ice) {
-          const size = effect.isUnstable ? 12 : 7;
-          frostArt(ctx, 'flake', x-size/2, y-size/2, size, size);
-        } else {
-          ctx.beginPath(); ctx.arc(x, y, 3, 0, TAU); ctx.fill();
-        }
+        const size = effect.isUnstable ? 12 : 7;
+        frostArt(ctx, 'flake', x-size/2, y-size/2, size, size);
       }
     }
     ctx.restore();
@@ -329,10 +306,13 @@ export function drawMuzzleFlash(ctx, effect, progress) {
   const height = getChampionDrawHeight(effect.championId);
   const socket = effect.championId === 'annalita'
     ? frostSocket(height, Math.cos(effect.angle) < 0 ? -1 : 1)
-    : { x: 0, y: -height * .36 };
+    : effect.championId === 'reeva' ? rifleMuzzle(effect.angle) : { x: 0, y: -height * .36 };
   ctx.translate(effect.x + socket.x, effect.y + socket.y);
   clipEffectDisk(ctx, 0, 0, 28);
-  ctx.rotate(Math.atan2(Math.sin(effect.angle) * GROUND_Y_SCALE, Math.cos(effect.angle)));
+  if (effect.championId === 'reeva') {
+    ctx.scale(Math.cos(effect.angle) < 0 ? -1 : 1, 1);
+    ctx.rotate(-.1);
+  } else ctx.rotate(Math.atan2(Math.sin(effect.angle) * GROUND_Y_SCALE, Math.cos(effect.angle)));
   ctx.fillStyle = effect.color;
   ctx.shadowColor = effect.color;
   ctx.shadowBlur = 14;

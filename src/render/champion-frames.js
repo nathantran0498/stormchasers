@@ -1,3 +1,4 @@
+import { REEVA_ACTIONS } from '../../assets/sprites/visual-assets.js';
 import { retainBodyComponent } from './sprite-isolation.js';
 import { CHAMPION_ATLAS_GUIDES } from './champion-animation.js';
 import { createIdleBreathingFrames } from './idle-breathing.js';
@@ -48,9 +49,34 @@ export function prepareChampionFrames(image, championId) {
     canvas.spriteBounds = getSpriteBounds(canvas);
     return canvas;
   });
+  if (championId === 'reeva') registerReevaActions(frames);
   const neutralBounds = frames[0].spriteBounds;
   frames.splice(0, 10, ...createIdleBreathingFrames(frames[0], championId, neutralBounds));
   frames.neutralBounds = neutralBounds;
   cache.set(image, frames);
   return frames;
+}
+
+
+// Slots 0–4 are windup, slot 5 is release. E readies the rifle and each
+// subsequent empowered shot uses the same firing sequence as a basic attack.
+function registerReevaActions(frames) {
+  const sourceRows = [0, 1, 2, 2, 3, 2, 4];
+  const registered = new Map();
+  sourceRows.forEach((sourceRow, row) => {
+    const count = row === 0 ? 1 : 10;
+    for (let column = 0; column < count; column++) {
+      const tile = sourceRow * 10 + column;
+      if (!registered.has(tile)) {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = SIZE;
+        canvas.getContext('2d').drawImage(REEVA_ACTIONS.image,
+          column * 240, sourceRow * 240, 240, 240,
+          SIZE / 2 - 120, CHAMPION_FOOT_Y - 216, 240, 240);
+        canvas.spriteBounds = getSpriteBounds(canvas);
+        registered.set(tile, canvas);
+      }
+      frames[row * 10 + column] = registered.get(tile);
+    }
+  });
 }
