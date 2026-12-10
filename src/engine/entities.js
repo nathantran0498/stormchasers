@@ -46,6 +46,8 @@ export function createChampion(def, team, isPlayer = false) {
 
     level: 1,
     xp: 0,
+    gold: 500,
+    inventory: [],
     xpToNext: getXpForNextLevel(1),
     skillPoints: 1,
 

@@ -1,3 +1,4 @@
+import { updateEquipmentRecovery } from './combat.js';
 /**
  * Core simulation world container and fixed-timestep update loop.
  * Pure gameplay logic — no DOM, Canvas, or browser APIs.
@@ -267,6 +268,8 @@ export class GameWorld {
       }
 
       const stats = computeUnitStats(c);
+
+      updateEquipmentRecovery(this, c, stats, dt);
 
       // Base regen
       c.hp = Math.min(stats.maxHp, c.hp + stats.hpRegen * dt * (1 - stats.healReduction));

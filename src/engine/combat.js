@@ -1,3 +1,4 @@
+import { minionGold } from './equipment.js';
 /**
  * Combat system: basic attacks, damage application, healing, XP/leveling,
  * turret aggro switching, projectiles, and death/respawn.
@@ -125,13 +126,26 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
   const defenderStats = computeUnitStats(target);
   const attackerStats = attacker ? computeUnitStats(attacker) : null;
 
+  if (options.basic && target.kind === 'minion' && attacker?.inventory?.includes('amore')) rawAmount += 5;
   const finalDamage = options.isExecute
     ? rawAmount
     : calculateMitigatedDamage(rawAmount, damageType, defenderStats, attackerStats);
 
   if (finalDamage <= 0) return 0;
 
+  const damageDealt = Math.min(target.hp, finalDamage);
   target.hp = Math.max(0, target.hp - finalDamage);
+  if (target.inventory?.includes('shield')) target.shieldHealAt = world.elapsedTime + 8;
+  if (attacker?.alive && attacker.inventory?.length) {
+    if (damageType === DAMAGE_TYPES.PHYSICAL && attacker.inventory.includes('oak')) {
+      const ratio = target.kind === 'champion' ? .04 : .02;
+      healUnit(world, attacker, damageDealt * ratio * (options.basic && !options.area ? 1 : .33));
+    }
+    if (target.kind === 'champion') {
+      if (attacker.inventory.includes('amore')) attacker.manaRegenUntil = world.elapsedTime + 5;
+      if (options.basic && attacker.inventory.includes('bow')) healUnit(world, attacker, 3);
+    }
+  }
   const animationActive = target.visualEvent && world.elapsedTime - target.visualEvent.time < target.visualEvent.duration;
   if (!options.isDoT && !animationActive) {
     target.visualEvent = { type: 'hit', time: world.elapsedTime, duration: 0.22 };
@@ -174,7 +188,7 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
       type: 'floatingText',
       x: target.x + (Math.random() - 0.5) * 18,
       y: target.y - target.radius - 8,
-      text: options.isExecute ? `EXECUTE ${Math.round(finalDamage)}` : `${Math.round(finalDamage)}`,
+      text: options.isExecute ? `EXECUTE ${Math.round(finalDamage)}` : `${Math.round(finalDamage)}${options.critical ? "!" : ""}`,
       color,
       duration: options.isDoT ? 0.45 : 0.7,
     });
@@ -245,6 +259,7 @@ export function handleUnitDeath(world, victim, killer) {
   if (victim.kind === 'minion') {
     if (killer && killer.kind === 'champion') {
       killer.cs += 1;
+      killer.gold = Math.round((killer.gold + minionGold(victim.minionType, world.elapsedTime)) * 10) / 10;
     }
     for (const champ of world.champions) {
       if (
@@ -348,6 +363,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
       ? 920
       : attacker.projectileSpeed || 0;
 
+  const critical = stats.critChance > 0 && Math.random() * 100 < stats.critChance;
   if (projSpeed > 0) {
     // The flash begins at release, after the attack windup.
     if (attacker.kind === 'champion' || attacker.minionType === 'caster') {
@@ -369,7 +385,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
         y: attacker.y,
         speed: projSpeed,
         radius: attacker.kind === 'structure' ? 12 : 7,
-        damage: stats.attackDamage,
+        damage: stats.attackDamage, critical,
         damageType: DAMAGE_TYPES.PHYSICAL,
         color:
           attacker.kind === 'structure'
@@ -411,7 +427,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
   });
 
   world.pushVfx({ type: 'impact', style: attacker.championId ?? 'physical', empowered: Boolean(slaytherW), angle: attacker.facing, x: target.x, y: target.y, radius: 36, duration: 0.3 });
-  const postDamage = dealDamage(world, attacker, target, rawDmg, DAMAGE_TYPES.PHYSICAL);
+  const postDamage = dealDamage(world, attacker, target, rawDmg * (critical ? 1.8 : 1), DAMAGE_TYPES.PHYSICAL, {basic:true, critical});
 
   if (slaytherW && postDamage > 0) {
     const healRatio =
@@ -431,7 +447,7 @@ export function resolveBasicAttackProjectileHit(world, proj, target) {
 
   if (proj.reevaEActive && attacker && attacker.kind === 'champion') {
     const mainRaw = proj.damage * proj.reevaAdMult;
-    dealDamage(world, attacker, target, mainRaw, DAMAGE_TYPES.PHYSICAL);
+    dealDamage(world, attacker, target, mainRaw * (proj.critical ? 1.8 : 1), DAMAGE_TYPES.PHYSICAL, {basic:true, critical:proj.critical, area:true});
     applyToxinStacks(target, attacker, 1);
 
     // Pierce behind target in a line
@@ -464,7 +480,7 @@ export function resolveBasicAttackProjectileHit(world, proj, target) {
     return;
   }
 
-  dealDamage(world, attacker, target, proj.damage, proj.damageType);
+  dealDamage(world, attacker, target, proj.damage * (proj.critical ? 1.8 : 1), proj.damageType, {basic:true, critical:proj.critical});
 
   if (attacker && attacker.kind === 'champion' && attacker.championId === 'reeva') {
     applyToxinStacks(target, attacker, 1);
@@ -563,4 +579,27 @@ export function updateProjectiles(world, dt, onSkillshotHitFn) {
     }
   }
   world.projectiles = next;
+}
+
+export function usePotion(world) {
+  if (world?.phase !== 'playing' || !world.player.alive) return false;
+  const p = world.player, index = p.inventory.indexOf('potion');
+  if (index < 0 || p.potionUntil > world.elapsedTime) return false;
+  p.inventory.splice(index, 1);
+  healUnit(world, p, 150);
+  p.potionUntil = world.elapsedTime + 10;
+  return true;
+}
+
+export function updateEquipmentRecovery(world, champion, stats, dt) {
+  const now = world.elapsedTime;
+  const activeTime = until => Math.max(0, Math.min(dt, (until ?? 0) - (now - dt)));
+  if (champion.potionUntil > now - dt) healUnit(world, champion, 15 * activeTime(champion.potionUntil));
+  if (champion.manaRegenUntil > now - dt) {
+    champion.mana = Math.min(stats.maxMana, champion.mana + activeTime(champion.manaRegenUntil));
+  }
+  if (champion.inventory.includes('shield') && now >= champion.shieldHealAt) {
+    healUnit(world, champion, 5);
+    champion.shieldHealAt = now + 5;
+  }
 }

@@ -510,3 +510,5 @@
   .ab-pips { gap: 1px; }
   .ab-pip { width: 4px; }
 }
+
+.stat-pen { grid-column: 1 / -1; white-space: nowrap; }

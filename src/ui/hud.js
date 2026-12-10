@@ -39,8 +39,10 @@ export class HudUI {
           <span class="divider">|</span>
           <span>CS <b id="hud-cs">0</b></span>
           <span class="divider">|</span>
+          <span id="hud-gold"></span><span class="divider">|</span>
           <span id="hud-timer">00:00</span>
         </div>
+        <button class="hud-mini-btn" id="hud-potion" title="Drink Small Potion (1)">Potion</button>
         <button class="hud-mini-btn" id="btn-cam-lock" title="Toggle Camera Lock (Y). Free camera: screen edges, left-/middle-drag, arrow keys or minimap.">Cam: Locked</button>
         <button class="hud-mini-btn" id="btn-save-game">Save &amp; download</button>
         <button class="hud-mini-btn" id="btn-quit-match">Home</button>
@@ -61,6 +63,9 @@ export class HudUI {
             <div class="stat-cell" title="Armor"><span class="stat-k">ARM</span><span class="stat-v" id="stat-arm">0</span></div>
             <div class="stat-cell" title="Magic resistance"><span class="stat-k">MR</span><span class="stat-v" id="stat-mr">0</span></div>
             <div class="stat-cell" title="Attack speed"><span class="stat-k">AS</span><span class="stat-v" id="stat-as">0</span></div>
+            <div class="stat-cell stat-pen" title="Armor penetration (flat | percent)"><span class="stat-k">ARP:</span><span class="stat-v" id="stat-arp">0 | 0%</span></div>
+            <div class="stat-cell stat-pen" title="Magic penetration (flat | percent)"><span class="stat-k">MRP:</span><span class="stat-v" id="stat-mrp">0 | 0%</span></div>
+            <div class="stat-cell" title="Critical strike chance"><span class="stat-k">CRIT:</span><span class="stat-v" id="stat-crit">0%</span></div>
             <div class="stat-cell" title="Movement speed"><span class="stat-k">MS</span><span class="stat-v" id="stat-ms">0</span></div>
           </div>
         </div>
@@ -209,6 +214,15 @@ export class HudUI {
 
     const stats = computeUnitStats(player);
 
+    const potions = player.inventory.filter(key => key === 'potion').length;
+    const potion = this.root.querySelector('#hud-potion');
+    potion.hidden = !potions;
+    potion.disabled = !player.alive || player.potionUntil > world.elapsedTime;
+    potion.textContent = 'Potion ×'+potions+' [1]';
+    this.root.querySelector('#hud-gold').textContent = Math.floor(player.gold)+' G';
+    this.root.querySelector('#stat-arp').textContent = formatPenetration(stats.armorPen, stats.armorPenPct);
+    this.root.querySelector('#stat-mrp').textContent = formatPenetration(stats.magicPen, stats.magicPenPct);
+    this.root.querySelector('#stat-crit').textContent = stats.critChance+'%';
     // Top bar
     this.root.querySelector('#hud-blue-kills').textContent = `${world.player.kills}`;
     this.root.querySelector('#hud-red-kills').textContent = `${world.enemyBot.kills}`;
@@ -314,4 +328,8 @@ export class HudUI {
     if (this.uiState.hoveredAbilitySlot) this.renderTooltip(world, this.uiState.hoveredAbilitySlot);
 
   }
+}
+
+function formatPenetration(flat, ratio) {
+  return `${flat} | ${Number((ratio * 100).toFixed(2))}%`;
 }

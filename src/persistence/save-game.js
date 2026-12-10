@@ -1,3 +1,4 @@
+import { itemsByKey } from '../data/equipment.js';
 import { computeUnitStats } from '../engine/stats.js';
 import { GameWorld } from '../engine/game-world.js';
 import { CHAMPION_LIST, getChampionDef } from '../data/champions/index.js';
@@ -64,6 +65,12 @@ function validateSnapshot(snapshot) {
     requireValue(champion.kind === 'champion' && CHAMPION_IDS.includes(champion.championId));
     requireValue(Number.isInteger(champion.level) && champion.level >= 1 && champion.level <= 18);
     requireValue(finite(champion.hp) && finite(champion.mana) && finite(champion.xp) && finite(champion.respawnTimer, -1));
+    if (champion.gold !== undefined) requireValue(finite(champion.gold));
+    if (champion.inventory !== undefined) requireValue(Array.isArray(champion.inventory) &&
+      champion.inventory.every(key => itemsByKey.get(key)?.price != null));
+    for (const key of ['shieldHealAt', 'potionUntil', 'manaRegenUntil']) {
+      if (champion[key] !== undefined) requireValue(finite(champion[key]));
+    }
     requireValue(typeof champion.isPlayer === 'boolean' && Array.isArray(champion.effects));
     for (const key of ['killStreak', 'multiKillCount']) {
       if (champion[key] !== undefined) requireValue(Number.isInteger(champion[key]) && finite(champion[key]));
@@ -163,6 +170,8 @@ export function restoreWorld(snapshot) {
   for (const key of WORLD_KEYS) world[key] = data[key];
   world.announcer = data.announcer ?? createAnnouncerState();
   for (const champion of world.champions) {
+    champion.gold ??= 500;
+    champion.inventory ??= [];
     champion.def = getChampionDef(champion.championId);
     champion.name = champion.def.name;
     const { maxHp, maxMana } = computeUnitStats(champion);

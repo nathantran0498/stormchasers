@@ -11,6 +11,9 @@ import { prepareMinionFrames } from './render/minion-sprite.js';
 import { MinimapRenderer } from './render/minimap-renderer.js';
 import { InputController } from './input/input-controller.js';
 import { ChampSelectUI } from './ui/champ-select.js';
+import { usePotion } from './engine/combat.js';
+import { canOpenShop } from './engine/equipment.js';
+import { EquipmentShop } from './ui/equipment-shop.js';
 import { HudUI } from './ui/hud.js';
 import { TargetPanelUI } from './ui/target-panel.js';
 import { EndScreenUI } from './ui/end-screen.js';
@@ -88,6 +91,33 @@ const input = new InputController({
   },
 });
 
+const shop = new EquipmentShop(document.getElementById('equipment-shop'));
+window.addEventListener('keydown', event => {
+  if (event.ctrlKey || event.altKey || event.metaKey || event.key.toLowerCase() !== 'p' || !world) return;
+  event.preventDefault();
+  if (event.repeat) return;
+  if (!canOpenShop(world)) {
+    if (world.phase === 'playing') showToast('Visit your fountain to open the equipment shop.');
+    return;
+  }
+  input.resetPointer();
+  uiState.pendingCastSlot = null;
+  shop.open(world);
+});
+shop.dialog.addEventListener('keydown', event => {
+  if (!shop.dialog.open) return;
+  event.stopPropagation();
+  if ((event.key === 'Escape' || event.key.toLowerCase() === 'p') && !event.repeat) {
+    event.preventDefault();
+    shop.dialog.close();
+  }
+});
+
+document.getElementById('hud-potion').addEventListener('click', () => usePotion(world));
+window.addEventListener('keydown', event => {
+  if (event.key === '1' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) usePotion(world);
+});
+
 function resizeCanvas() {
   worldCanvas.width = window.innerWidth;
   worldCanvas.height = window.innerHeight;
@@ -162,6 +192,7 @@ function activateWorld(nextWorld) {
 
 function returnToHome() {
   saveCurrentMatch();
+  if (shop.dialog.open) shop.dialog.close();
   world = null;
   input.resetPointer();
   endScreen.reset();
@@ -179,6 +210,8 @@ function frame(now) {
 
   if (world) {
     world.step(dt);
+    if (shop.dialog.open && !canOpenShop(world)) shop.dialog.close();
+    if (shop.dialog.open && shop.lastGold !== Math.floor(world.player.gold)) shop.render();
     camera.update(dt, world.player, input.getPanInput(), input.spaceHeld);
     input.updatePointer();
     worldRenderer.render(world, camera, uiState);

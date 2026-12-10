@@ -1,3 +1,4 @@
+import { equipmentBonuses } from './equipment.js';
 /**
  * Stat computation, level scaling, penetration, and damage mitigation formulas.
  */
@@ -48,21 +49,22 @@ export function getReevaPenetratingAdMultiplier(champion, currentAd) {
 export function computeUnitStats(unit) {
   if (unit.kind === 'champion') {
     const s = unit.def.stats;
+    const bonus = equipmentBonuses(unit);
     const levelsGained = unit.level - 1;
     const growthFactor = levelsGained * (0.7195 + 0.0165 * levelsGained);
 
-    const maxHp = Math.round(s.maxHp + s.hpPerLevel * growthFactor);
-    const maxMana = Math.round(s.maxMana + s.manaPerLevel * growthFactor);
+    const maxHp = Math.round(s.maxHp + bonus.hp + s.hpPerLevel * growthFactor);
+    const maxMana = Math.round(s.maxMana + bonus.mp + s.manaPerLevel * growthFactor);
     const hpRegen = s.hpRegen + s.hpRegenPerLevel * growthFactor;
     const manaRegen = s.manaRegen + s.manaRegenPerLevel * growthFactor;
-    const attackDamage = s.attackDamage + s.adPerLevel * growthFactor;
-    const abilityPower = s.abilityPower;
-    const baseArmor = s.armor + s.armorPerLevel * growthFactor;
-    const magicResist = s.magicResist + s.mrPerLevel * growthFactor;
+    const attackDamage = s.attackDamage + bonus.ad + s.adPerLevel * growthFactor;
+    const abilityPower = s.abilityPower + bonus.ap;
+    const baseArmor = s.armor + bonus.ar + s.armorPerLevel * growthFactor;
+    const magicResist = s.magicResist + bonus.mr + s.mrPerLevel * growthFactor;
 
     const asBonusRatio = (s.asGrowthPctPerLevel / 100) * growthFactor;
     const attackSpeed = clamp(
-      s.attackSpeed * (1 + asBonusRatio),
+      s.attackSpeed * (1 + asBonusRatio + bonus.as / 100),
       COMBAT.MIN_ATTACK_SPEED,
       COMBAT.MAX_ATTACK_SPEED
     );
@@ -88,13 +90,17 @@ export function computeUnitStats(unit) {
       attackDamage,
       abilityPower,
       armor,
+      critChance: Math.min(100, bonus.crit),
       baseArmor,
       magicResist,
       attackSpeed,
       attackRange: unit.championId === 'slayther' && unit.effects.some((effect) => effect.type === 'slaytherW')
         ? unit.def.abilities.W.attackRange : s.attackRange,
       moveSpeed,
-      armorPenPct: getSlaytherArmorPen(unit),
+      armorPen: bonus.armorPen,
+      magicPen: bonus.magicPen,
+      armorPenPct: getSlaytherArmorPen(unit) + bonus.armorPenPct / 100,
+      magicPenPct: bonus.magicPenPct / 100,
       healReduction,
       slowPct,
     };
@@ -118,7 +124,7 @@ export function computeUnitStats(unit) {
     attackSpeed: unit.attackSpeed,
     attackRange: unit.attackRange,
     moveSpeed: unit.moveSpeed ? Math.max(COMBAT.MIN_MOVE_SPEED, unit.moveSpeed * (1 - slowPct)) : 0,
-    armorPenPct: 0,
+    armorPen: 0, magicPen: 0, armorPenPct: 0, magicPenPct: 0,
     healReduction: frostbite ? frostbite.healReduction : 0,
     slowPct,
   };
@@ -142,13 +148,10 @@ export function calculateMitigatedDamage(rawDamage, damageType, defenderStats, a
   if (rawDamage <= 0) return 0;
   if (damageType === DAMAGE_TYPES.TRUE) return rawDamage;
 
-  if (damageType === DAMAGE_TYPES.MAGIC) {
-    const mr = Math.max(0, defenderStats.magicResist);
-    return rawDamage * (100 / (100 + mr));
-  }
-
-  // Physical damage
-  const pen = attackerStats ? attackerStats.armorPenPct || 0 : 0;
-  const effectiveArmor = Math.max(0, defenderStats.armor * (1 - pen));
-  return rawDamage * (100 / (100 + effectiveArmor));
+  const magic = damageType === DAMAGE_TYPES.MAGIC;
+  const current = magic ? defenderStats.magicResist : defenderStats.armor;
+  const flat = (magic ? attackerStats?.magicPen : attackerStats?.armorPen) ?? 0;
+  const ratio = (magic ? attackerStats?.magicPenPct : attackerStats?.armorPenPct) ?? 0;
+  const effective = Math.max(0, current - (flat + current * ratio));
+  return rawDamage * (100 / (100 + effective));
 }
