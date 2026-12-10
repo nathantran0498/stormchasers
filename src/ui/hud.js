@@ -5,6 +5,7 @@
 
 import { getChampionAsset } from '../../assets/sprites/champions.js';
 import { escapeHtml } from './html.js';
+import { BattleAnnouncerUI } from './battle-announcer.js';
 import { getAbilityIcon } from '../../assets/icons/ability-icons.js';
 import { TARGET_TYPES } from '../data/constants.js';
 import { describeAbility } from './ability-description.js';
@@ -25,6 +26,7 @@ export class HudUI {
     this.lastBoundChampId = null;
 
     this.buildShell();
+    this.announcer = new BattleAnnouncerUI(this.root.querySelector('#battle-announcer'));
   }
 
   buildShell() {
@@ -44,6 +46,7 @@ export class HudUI {
         <button class="hud-mini-btn" id="btn-quit-match">Home</button>
       </div>
 
+      <div class="battle-announcer hidden" id="battle-announcer" role="status" aria-live="polite" aria-atomic="true"></div>
       <div class="hud-feed" id="hud-feed"></div>
       <div class="hud-respawn hidden" id="hud-respawn"></div>
 
@@ -193,6 +196,7 @@ export class HudUI {
   update(world) {
     const player = world.player;
     if (!player) return;
+    this.announcer.update(world);
 
     if (this.lastBoundChampId !== player.championId) {
       this.buildAbilityButtons(world);

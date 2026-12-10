@@ -14,6 +14,7 @@ import {
 } from '../data/constants.js';
 import { angleBetween, dist, normalize, projectPointOntoSegment, segmentCircleEntry } from './math.js';
 import { createProjectile } from './entities.js';
+import { recordChampionDeath } from './announcer.js';
 import {
   calculateMitigatedDamage,
   computeUnitStats,
@@ -229,6 +230,7 @@ export function handleUnitDeath(world, victim, killer) {
       }
     }
 
+    recordChampionDeath(world, victim, killer);
     world.addFeedMessage(
       `${killer ? killer.name : 'Structure'} eliminated ${victim.name}!`,
       victim.team === TEAMS.RED ? 'good' : 'bad'

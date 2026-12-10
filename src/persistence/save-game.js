@@ -4,11 +4,12 @@ import { getEntitySequence, setEntitySequence } from '../engine/entities.js';
 import { getXpForNextLevel } from '../data/constants.js';
 import { MAP_CONFIG } from '../data/map-config.js';
 import { MINION_TYPES } from '../data/minions-data.js';
+import { createAnnouncerState } from '../engine/announcer.js';
 
 export const SAVE_VERSION = 1;
 export const SAVE_STORAGE_KEY = 'stormchasers.save.v1';
 export const MAX_SAVE_BYTES = 4 * 1024 * 1024;
-const WORLD_KEYS = ['phase', 'winner', 'elapsedTime', 'waveCount', 'nextWaveTime', 'pendingSpawns', 'selectedTargetId', 'feed', 'champions', 'minions', 'structures', 'projectiles', 'zones', 'vfx'];
+const WORLD_KEYS = ['phase', 'winner', 'elapsedTime', 'waveCount', 'nextWaveTime', 'pendingSpawns', 'selectedTargetId', 'feed', 'champions', 'minions', 'structures', 'projectiles', 'zones', 'vfx', 'announcer'];
 const COLLECTIONS = ['champions', 'minions', 'structures', 'projectiles', 'zones', 'vfx', 'pendingSpawns', 'feed'];
 const CHAMPION_IDS = CHAMPION_LIST.map(champion => champion.id);
 const AVATARS = ['emblem', ...CHAMPION_IDS];
@@ -61,6 +62,10 @@ function validateSnapshot(snapshot) {
     requireValue(Number.isInteger(champion.level) && champion.level >= 1 && champion.level <= 18);
     requireValue(finite(champion.hp) && finite(champion.mana) && finite(champion.xp) && finite(champion.respawnTimer, -1));
     requireValue(typeof champion.isPlayer === 'boolean' && Array.isArray(champion.effects));
+    for (const key of ['killStreak', 'multiKillCount']) {
+      if (champion[key] !== undefined) requireValue(Number.isInteger(champion[key]) && finite(champion[key]));
+    }
+    if (champion.lastChampionKillAt != null) requireValue(finite(champion.lastChampionKillAt) && champion.lastChampionKillAt <= snapshot.elapsedTime + 1e-9);
     for (const key of ['kills', 'deaths', 'cs', 'skillPoints']) requireValue(Number.isInteger(champion[key]) && finite(champion[key]));
     for (const key of ['spawnX', 'spawnY', 'radius', 'xpToNext']) {
       requireValue(key === 'xpToNext' && champion.level === 18 && champion[key] === null || finite(champion[key]));
@@ -104,6 +109,21 @@ function validateSnapshot(snapshot) {
     if ('radius' in effect) requireValue(finite(effect.radius));
     if ('width' in effect) requireValue(finite(effect.width));
   }
+  if (snapshot.announcer != null) {
+    const state = snapshot.announcer;
+    requireValue(Number.isSafeInteger(state.nextId) && state.nextId > 0 && Array.isArray(state.queue) && state.queue.length <= 2000);
+    requireValue(state.current === null || state.current && typeof state.current === 'object');
+    const eventIds = new Set();
+    for (const event of [...state.queue, ...(state.current ? [state.current] : [])]) {
+      requireValue(event && ['kill', 'death', 'multikill', 'streak', 'ace'].includes(event.kind));
+      requireValue(Number.isSafeInteger(event.id) && event.id > 0 && event.id < state.nextId && !eventIds.has(event.id));
+      eventIds.add(event.id);
+      requireValue(typeof event.text === 'string' && event.text.length <= 200 && ['blue', 'red'].includes(event.team));
+      requireValue(Number.isInteger(event.tier) && event.tier >= 0 && event.tier <= 6);
+      requireValue(finite(event.duration, 0.001, 10) && finite(event.elapsed) && event.elapsed <= event.duration);
+      for (const champion of [event.killer, event.victim]) requireValue(champion === null || champion && CHAMPION_IDS.includes(champion.championId) && ['blue', 'red'].includes(champion.team));
+    }
+  }
 }
 
 export function snapshotWorld(world) {
@@ -136,10 +156,14 @@ export function restoreWorld(snapshot) {
   const enemy = data.champions.find(c => !c.isPlayer);
   const world = new GameWorld({ playerChampionId: player.championId, enemyChampionId: enemy.championId });
   for (const key of WORLD_KEYS) world[key] = data[key];
+  world.announcer = data.announcer ?? createAnnouncerState();
   for (const champion of world.champions) {
     champion.def = getChampionDef(champion.championId);
     champion.name = champion.def.name;
     champion.xpToNext = getXpForNextLevel(champion.level);
+    champion.killStreak ??= 0;
+    champion.multiKillCount ??= 0;
+    champion.lastChampionKillAt ??= null;
   }
   for (const minion of world.minions) minion.name = MINION_TYPES[minion.minionType].name;
   for (const structure of world.structures) structure.name = MAP_CONFIG.structures.find(config => config.id === structure.id).name;

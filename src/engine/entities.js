@@ -63,6 +63,9 @@ export function createChampion(def, team, isPlayer = false) {
 
     effects: [],
     kills: 0,
+    killStreak: 0,
+    multiKillCount: 0,
+    lastChampionKillAt: null,
     deaths: 0,
     cs: 0,
   };

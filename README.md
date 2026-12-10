@@ -81,3 +81,13 @@ The chemical pool has ten looping liquid frames, small seeded bubbles and soft v
 Canvas regressions can be run with `python tests/rendering-browser.py` using Python Playwright and Chromium at `/usr/bin/chromium`. They check 300 distinct champion poses, 34 VFX cells, transparent borders, loop continuity and pixel containment. Gameplay regressions use `node --test tests/*.test.mjs`.
 
 Launcher end-to-end checks run with `python tests/frontend-browser.py`. They cover English qualitative tooltips, hidden enemy picks, locked modes, profile persistence, JSON download/import, restored progression, and desktop/mobile layouts.
+
+## Battle announcer
+
+Champion deaths trigger an English top-center banner over the map. Killer and victim portraits are circular, with blue/red team borders. Banners use a translucent, feathered background and do not intercept map clicks. Multikills replace the standard kill banner for the second through fifth consecutive kills, with an inclusive ten-second window measured from the previous kill.
+
+The no-death streak resets when its owner dies. It announces Killing Spree at three kills, Rampage at four, Unstoppable at five, and Godlike from six onward. A matching Triple/Quadra/PENTA suppresses its corresponding streak message. Other earned streak messages follow the kill/multikill banner. ACE follows the sequence when the last living champion on the victim's team dies; in the current 1v1 mode this can happen on each champion kill. Posthumous kills still qualify for the time-based multikill window.
+
+Each banner lasts 2.4 seconds. Notifications queue in order, retain portrait snapshots and advance with match time. Both streak counters and the current/queued banners persist in saves; older saves initialize the new fields safely. Environmental champion deaths use a victim portrait and “has been slain.”
+
+Run announcer gameplay tests with `node --test tests/announcer.test.mjs` and browser presentation checks with `python tests/announcer-browser.py`. The browser check covers an actual projectile kill, the following ACE, all multikill/streak tiers, team-colored portrait borders, and mobile containment.

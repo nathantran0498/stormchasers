@@ -4,6 +4,7 @@
  */
 
 import { resolveBodyCollisions } from './collision.js';
+import { createAnnouncerState, updateAnnouncer } from './announcer.js';
 import { LEVELING, RESPAWN, TEAMS } from '../data/constants.js';
 import { MAP_CONFIG } from '../data/map-config.js';
 import { MINION_WAVE_CONFIG } from '../data/minions-data.js';
@@ -49,6 +50,7 @@ export class GameWorld {
     this.zones = [];
     this.vfx = [];
     this.feed = [];
+    this.announcer = createAnnouncerState();
     this.selectedTargetId = null;
 
     // Spawn structures (2 turrets + 1 nexus per team)
@@ -154,6 +156,7 @@ export class GameWorld {
   }
 
   step(dt) {
+    updateAnnouncer(this.announcer, Math.min(dt, 0.05));
     if (this.phase !== 'playing') {
       this.updateVfx(dt);
       return;
