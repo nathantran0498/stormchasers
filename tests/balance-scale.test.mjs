@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHAMPIONS } from '../src/data/champions/index.js';
 import { GameWorld } from '../src/engine/game-world.js';
+import { computeUnitStats } from '../src/engine/stats.js';
 import { createMinion } from '../src/engine/entities.js';
 import { castAbility, updateAbilityCasts } from '../src/engine/ability-system.js';
 import { tryBasicAttack } from '../src/engine/combat.js';
@@ -85,4 +86,24 @@ test('computed descriptions round fractional distances without exposing long for
   assert.match(describeAbility(reeva.player,'E'),/175 units/);
   assert.match(describeAbility(reeva.player,'E'),/55-unit/);
   assert.doesNotMatch(describeAbility(slay.player,'W'),/170\.0/);
+});
+
+test('champion growth uses a level curve, percentage attack speed and zero innate AP', () => {
+  for (const id of Object.keys(CHAMPIONS)) {
+    const {player} = new GameWorld({playerChampionId: id, enemyChampionId: 'slayther'});
+    const base = player.def.stats;
+    for (const [level, growth] of [[1, 0], [2, .736], [10, 7.812], [18, 17]]) {
+      player.level = level;
+      const stats = computeUnitStats(player);
+      assert.equal(stats.maxHp, Math.round(base.maxHp + growth * base.hpPerLevel));
+      assert.equal(stats.maxMana, Math.round(base.maxMana + growth * base.manaPerLevel));
+      close(stats.hpRegen, base.hpRegen + growth * base.hpRegenPerLevel);
+      close(stats.manaRegen, base.manaRegen + growth * base.manaRegenPerLevel);
+      close(stats.attackDamage, base.attackDamage + growth * base.adPerLevel);
+      close(stats.armor, base.armor + growth * base.armorPerLevel);
+      close(stats.magicResist, base.magicResist + growth * base.mrPerLevel);
+      close(stats.attackSpeed, base.attackSpeed * (1 + growth * base.asGrowthPctPerLevel / 100));
+      assert.equal(stats.abilityPower, 0);
+    }
+  }
 });

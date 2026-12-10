@@ -22,6 +22,15 @@ export function isActionLocked(unit) {
   return hasStatus(unit, 'stasis') || hasStatus(unit, 'stun') || Boolean(unit.activeLeap) || Boolean(unit.pendingAction);
 }
 
+// A mobile cast still occupies the action slot until release.
+export function actionBlocksMovement(unit) {
+  const action = unit.pendingAction;
+  if (action?.kind === 'ability' && unit.def.abilities[action.slot].canMoveDuringCast) {
+    return hasStatus(unit, 'stasis') || hasStatus(unit, 'stun') || Boolean(unit.activeLeap);
+  }
+  return isActionLocked(unit);
+}
+
 export function cancelPendingAction(unit) {
   unit.pendingAction = null;
   if (unit.visualEvent?.phase === 'windup') unit.visualEvent = null;

@@ -1,3 +1,4 @@
+import { computeUnitStats } from '../engine/stats.js';
 import { GameWorld } from '../engine/game-world.js';
 import { CHAMPION_LIST, getChampionDef } from '../data/champions/index.js';
 import { getEntitySequence, setEntitySequence } from '../engine/entities.js';
@@ -164,6 +165,9 @@ export function restoreWorld(snapshot) {
   for (const champion of world.champions) {
     champion.def = getChampionDef(champion.championId);
     champion.name = champion.def.name;
+    const { maxHp, maxMana } = computeUnitStats(champion);
+    champion.hp = Math.min(champion.hp, maxHp);
+    champion.mana = Math.min(champion.mana, maxMana);
     champion.xpToNext = getXpForNextLevel(champion.level);
     champion.killStreak ??= 0;
     champion.multiKillCount ??= 0;
@@ -174,6 +178,7 @@ export function restoreWorld(snapshot) {
     minion.name = type.name;
     minion.radius = type.radius;
     minion.attackRange = type.attackRange;
+    minion.xpReward = type.xpReward;
   }
   for (const structure of world.structures) {
     const config = MAP_CONFIG.structures.find(config => config.id === structure.id);

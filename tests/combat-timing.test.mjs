@@ -272,3 +272,27 @@ test('Obnoxious Cloud emits one gas jet per affected enemy at release', () => {
     assert.equal(cloud.hits.filter(hit => hit.kind === 'champion').length, Number(distance < 375));
   }
 });
+
+test('Slayther can continue and redirect movement during Q and E, then hits from his release position', () => {
+  for (const slot of ['Q', 'E']) {
+    const world = setup('slayther');
+    const {player, enemyBot} = world;
+    const start = {x: player.x, y: player.y};
+    const ability = player.def.abilities[slot];
+    enemyBot.x = start.x + ability.radius + enemyBot.radius + 6;
+    world.issuePlayerMove(start.x + 240, start.y);
+    assert.ok(castAbility(world, player, slot).ok);
+    advance(world, .08);
+    assert.ok(player.x > start.x + 6);
+    world.issuePlayerMove(start.x + 220, start.y + 60);
+    advance(world, ability.castTime - .09);
+    assert.ok(player.y > start.y);
+    assert.equal(player.pendingAction.slot, slot);
+    assert.equal(castAbility(world, player, 'W').ok, false);
+    assert.equal(hasStatus(enemyBot, 'armorShred'), false);
+    const hp = enemyBot.hp;
+    advance(world, .01);
+    assert.equal(player.pendingAction, null);
+    assert.ok(slot === 'Q' ? enemyBot.hp < hp : hasStatus(enemyBot, 'armorShred'));
+  }
+});

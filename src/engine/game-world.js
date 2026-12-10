@@ -11,7 +11,7 @@ import { MINION_WAVE_CONFIG } from '../data/minions-data.js';
 import { getChampionDef } from '../data/champions/index.js';
 import { dist } from './math.js';
 import { computeUnitStats } from './stats.js';
-import { cancelPendingAction, isActionLocked, isImmobilized, updateUnitEffects } from './status-effects.js';
+import { actionBlocksMovement, cancelPendingAction, isImmobilized, updateUnitEffects } from './status-effects.js';
 import {
   createChampion,
   createMinion,
@@ -117,7 +117,7 @@ export class GameWorld {
   issuePlayerMove(x, y) {
     if (this.phase !== 'playing' || !this.player.alive) return;
     if (this.player.pendingAction?.kind === 'attack') cancelPendingAction(this.player);
-    if (isActionLocked(this.player)) return;
+    if (actionBlocksMovement(this.player)) return;
     this.player.attackTargetId = null;
     this.player.moveTarget = { x, y };
     this.pushVfx({
@@ -140,7 +140,7 @@ export class GameWorld {
       cancelPendingAction(this.player);
     }
     if (this.phase !== 'playing' || !this.player.alive) return;
-    if (isActionLocked(this.player)) return;
+    if (actionBlocksMovement(this.player)) return;
 
     if (canTargetUnit(this, this.player, targetUnit)) {
       this.player.attackTargetId = targetUnit.id;
@@ -280,7 +280,7 @@ export class GameWorld {
         c.mana = Math.min(stats.maxMana, c.mana + stats.maxMana * RESPAWN.FOUNTAIN_MANA_PCT_PER_SEC * dt);
       }
 
-      if (isActionLocked(c)) continue;
+      if (actionBlocksMovement(c)) continue;
 
       // Player movement & basic attack target execution
       if (c.isPlayer) {

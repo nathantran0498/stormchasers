@@ -7,7 +7,7 @@ import { TEAMS, LANE_COMBAT_RANGE } from '../data/constants.js';
 import { MAP_CONFIG } from '../data/map-config.js';
 import { angleBetween, constrainToPlayableLane, dist, normalize } from './math.js';
 import { computeUnitStats } from './stats.js';
-import { cancelPendingAction, isActionLocked, isImmobilized, isUntargetable } from './status-effects.js';
+import { actionBlocksMovement, cancelPendingAction, isActionLocked, isImmobilized, isUntargetable } from './status-effects.js';
 import { canTargetUnit, tryBasicAttack } from './combat.js';
 import { canCastAbility, canRankUpAbility, castAbility, rankUpAbility } from './ability-system.js';
 
@@ -112,7 +112,7 @@ export function updateTurretsAI(world, dt) {
 export function updateBotChampionsAI(world, dt) {
   for (const bot of world.champions) {
     if (bot.isPlayer || !bot.alive) continue;
-    if (isActionLocked(bot)) continue;
+    if (actionBlocksMovement(bot)) continue;
 
     autoSpendSkillPoints(bot);
 
@@ -153,7 +153,7 @@ export function updateBotChampionsAI(world, dt) {
     // Try casting abilities on enemy champion when nearby
     if (enemyChamp && distToEnemyChamp < 760) {
       tryBotAbilities(world, bot, enemyChamp, stats, distToEnemyChamp);
-      if (isActionLocked(bot)) continue;
+      if (actionBlocksMovement(bot)) continue;
     }
 
     // Choose attack target (prioritize low-HP minions for last hitting, or enemy champion if close)
@@ -181,7 +181,7 @@ export function updateBotChampionsAI(world, dt) {
       const d = dist(bot, target);
       if (d <= stats.attackRange) {
         tryBasicAttack(world, bot, target);
-        if (isActionLocked(bot)) continue;
+        if (actionBlocksMovement(bot)) continue;
         // Ranged kiting slight step back if melee enemy is too close
         if (
           bot.def.attackType === 'ranged' &&

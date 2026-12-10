@@ -122,7 +122,7 @@ test('player descriptions retain computed damage while omitting cast timing and 
     }
   }
   const world = new GameWorld({ playerChampionId: 'annalita', enemyChampionId: 'slayther' });
-  assert.match(describeAbility(world.player, 'Q'), /87 magic damage/);
+  assert.match(describeAbility(world.player, 'Q'), /70 magic damage/);
   assert.match(describeAbility(world.player, 'Q'), /30\.0%/);
 });
 

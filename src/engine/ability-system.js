@@ -107,7 +107,7 @@ export function castAbility(world, champion, slot, payload = {}) {
   const windup = ab.castTime ?? 0.25;
   const castPayload = { ...payload };
   if (ab.targetType === TARGET_TYPES.POINT) Object.assign(castPayload, clampTargetPoint(champion, payload, ab.range));
-  champion.moveTarget = null;
+  if (!ab.canMoveDuringCast) champion.moveTarget = null;
   champion.pendingAction = {
     kind: 'ability', slot, rank, payload: castPayload, releaseAt: world.elapsedTime + windup,
   };

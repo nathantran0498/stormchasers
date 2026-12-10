@@ -31,7 +31,6 @@ export const REEVA = {
     attackDamage: 62,
     adPerLevel: 5.3,
     abilityPower: 0,
-    apPerLevel: 0,
     armor: 26,
     armorPerLevel: 3.6,
     magicResist: 30,

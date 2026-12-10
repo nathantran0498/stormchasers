@@ -33,7 +33,6 @@ export const SLAYTHER = {
     attackDamage: 68,
     adPerLevel: 5.6,
     abilityPower: 0,
-    apPerLevel: 0,
     armor: 36,
     armorPerLevel: 4.5,
     magicResist: 32,
@@ -64,6 +63,7 @@ export const SLAYTHER = {
     Q: {
       slot: 'Q',
       castTime: 0.75,
+      canMoveDuringCast: true,
       id: 'blade_whirlwind',
       name: 'Blade Whirlwind',
       targetType: TARGET_TYPES.SELF,
@@ -100,6 +100,7 @@ export const SLAYTHER = {
     E: {
       slot: 'E',
       castTime: 0.27,
+      canMoveDuringCast: true,
       id: 'vicious_warcry',
       name: 'Vicious Warcry',
       targetType: TARGET_TYPES.SELF,

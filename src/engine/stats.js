@@ -48,18 +48,19 @@ export function getReevaPenetratingAdMultiplier(champion, currentAd) {
 export function computeUnitStats(unit) {
   if (unit.kind === 'champion') {
     const s = unit.def.stats;
-    const lvOffset = unit.level - 1;
+    const levelsGained = unit.level - 1;
+    const growthFactor = levelsGained * (0.7195 + 0.0165 * levelsGained);
 
-    const maxHp = Math.round(s.maxHp + s.hpPerLevel * lvOffset);
-    const maxMana = Math.round(s.maxMana + s.manaPerLevel * lvOffset);
-    const hpRegen = s.hpRegen + s.hpRegenPerLevel * lvOffset;
-    const manaRegen = s.manaRegen + s.manaRegenPerLevel * lvOffset;
-    const attackDamage = s.attackDamage + s.adPerLevel * lvOffset;
-    const abilityPower = s.abilityPower + s.apPerLevel * lvOffset;
-    const baseArmor = s.armor + s.armorPerLevel * lvOffset;
-    const magicResist = s.magicResist + s.mrPerLevel * lvOffset;
+    const maxHp = Math.round(s.maxHp + s.hpPerLevel * growthFactor);
+    const maxMana = Math.round(s.maxMana + s.manaPerLevel * growthFactor);
+    const hpRegen = s.hpRegen + s.hpRegenPerLevel * growthFactor;
+    const manaRegen = s.manaRegen + s.manaRegenPerLevel * growthFactor;
+    const attackDamage = s.attackDamage + s.adPerLevel * growthFactor;
+    const abilityPower = s.abilityPower;
+    const baseArmor = s.armor + s.armorPerLevel * growthFactor;
+    const magicResist = s.magicResist + s.mrPerLevel * growthFactor;
 
-    const asBonusRatio = (s.asGrowthPctPerLevel / 100) * lvOffset;
+    const asBonusRatio = (s.asGrowthPctPerLevel / 100) * growthFactor;
     const attackSpeed = clamp(
       s.attackSpeed * (1 + asBonusRatio),
       COMBAT.MIN_ATTACK_SPEED,
