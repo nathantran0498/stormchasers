@@ -17,10 +17,8 @@ export function prepareUnitFrames(image, rows, team = 'blue', start = 0, count =
   const cw = image.naturalWidth / 5;
   // Measured transparent row gutters in the generated sheets; preserve full feet
   // and avoid extracting fragments from the action above/below the current cell.
-  const rowGuide = rows === 4 ? [0, 264, 539, 818, 1122]
-    : image.src.includes('melee-minion') ? [0, 164, 335, 499, 669, 830, 971]
-    : [0, 161, 327, 493, 649, 811, 971];
-  const sourceHeight = rows === 4 ? 1122 : 971;
+  const rowGuide = rows === 4 ? [0, 264, 539, 818, 1122] : [0, 1, 2, 3, 4, 5, 6];
+  const sourceHeight = rowGuide[rows];
   const sources = [];
   for (let index = start; index < start + count; index++) {
     const row = Math.floor(index / 5);
@@ -52,10 +50,9 @@ export function prepareUnitFrames(image, rows, team = 'blue', start = 0, count =
   const neutral = sources[0].bounds;
   const scale = UNIT_BODY_HEIGHT / neutral.height;
   const anchorX = neutral.left + neutral.width / 2;
-  const columnAnchors = sources.slice(0, 5).map(({ bounds }) => bounds.left + bounds.width / 2);
-  const frames = sources.map(({ canvas, bounds }, index) => {
+  const frames = sources.map(({ canvas, bounds }) => {
     const frame = document.createElement('canvas'); frame.width = frame.height = UNIT_FRAME_SIZE;
-    const bodyAnchor = rows === 6 ? columnAnchors[index % 5] : anchorX;
+    const bodyAnchor = rows === 6 ? cw / 2 : anchorX;
     const x = Math.max(6 - bounds.left * scale, Math.min(UNIT_FRAME_SIZE / 2 - bodyAnchor * scale, UNIT_FRAME_SIZE - 6 - (bounds.left + bounds.width) * scale));
     frame.getContext('2d').drawImage(canvas, x,
       UNIT_FOOT_Y - (bounds.top + bounds.height) * scale, canvas.width * scale, canvas.height * scale);

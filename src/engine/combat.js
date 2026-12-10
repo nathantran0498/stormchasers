@@ -198,15 +198,17 @@ export function handleUnitDeath(world, victim, killer) {
   victim.activeLeap = null;
   victim.effects = [];
 
-  world.pushVfx({
-    type: 'burst',
-    style: victim.championId ?? 'physical',
-    x: victim.x,
-    y: victim.y,
-    radius: victim.radius * 1.8,
-    color: victim.team === TEAMS.BLUE ? '#5ec2ff' : '#ff6b78',
-    duration: 0.55,
-  });
+  if (victim.kind !== 'minion') {
+    world.pushVfx({
+      type: 'burst',
+      style: victim.championId ?? 'physical',
+      x: victim.x,
+      y: victim.y,
+      radius: victim.radius * 1.8,
+      color: victim.team === TEAMS.BLUE ? '#5ec2ff' : '#ff6b78',
+      duration: 0.55,
+    });
+  }
 
   if (victim.kind === 'champion') {
     victim.deaths += 1;
@@ -328,7 +330,7 @@ export function updateBasicAttackWindups(world) {
     if (dist(attacker, target) > stats.attackRange + (attacker.kind === 'champion' ? 0 : target.radius * 0.45)) continue;
     attacker.facing = angleBetween(attacker, target);
     attacker.visualEvent = { type: 'attack', phase: 'release', time: world.elapsedTime, duration: 0.25 };
-    if (attacker.championId === 'reeva') attacker.visualEvent.shotFacing = attacker.facing;
+    if (attacker.championId === 'reeva' || attacker.kind === 'minion') attacker.visualEvent.shotFacing = attacker.facing;
     executeBasicAttackImpactOrLaunch(world, attacker, target, stats);
   }
 }
@@ -348,9 +350,9 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
 
   if (projSpeed > 0) {
     // The flash begins at release, after the attack windup.
-    if (attacker.kind === 'champion') {
+    if (attacker.kind === 'champion' || attacker.minionType === 'caster') {
       world.pushVfx({
-        type: 'muzzle', championId: attacker.championId, x: attacker.x, y: attacker.y, angle: attacker.facing,
+        type: 'muzzle', minionType: attacker.minionType, team: attacker.team, championId: attacker.championId, x: attacker.x, y: attacker.y, angle: attacker.facing,
         color: attacker.championId === 'annalita' ? '#b9f4ff' : '#ffe4a1', duration: 0.16,
       });
     }
@@ -358,7 +360,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
       createProjectile({
         kind: 'basic',
         startX: attacker.x, startY: attacker.y,
-        launchFacing: attacker.facing,
+        launchFacing: attacker.facing, minionType: attacker.minionType,
         spawnedAt: world.elapsedTime,
         team: attacker.team,
         ownerId: attacker.id,
@@ -398,7 +400,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
 
   world.pushVfx({
     type: 'slash',
-    style: attacker.championId,
+    style: attacker.championId ?? attacker.minionType,
     empowered: Boolean(slaytherW),
     x: attacker.x,
     y: attacker.y,
@@ -420,7 +422,12 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
 
 export function resolveBasicAttackProjectileHit(world, proj, target) {
   const attacker = world.findUnitById(proj.ownerId);
-  world.pushVfx({ type: 'impact', style: attacker?.championId ?? 'physical', x: target.x, y: target.y, radius: 30, duration: 0.3 });
+  const style = attacker?.championId ?? proj.minionType ?? attacker?.minionType ?? 'physical';
+  const contact = style === 'caster' ? proj : target;
+  world.pushVfx({
+    type: 'impact', style, team: proj.team, targetKind: target.kind, targetChampion: target.championId,
+    x: contact.x, y: contact.y, radius: 30, duration: 0.3,
+  });
 
   if (proj.reevaEActive && attacker && attacker.kind === 'champion') {
     const mainRaw = proj.damage * proj.reevaAdMult;

@@ -1,3 +1,4 @@
+import { staffTip, staffFlash, arcaneBolt, arcaneBurst, swordTrail } from './minion-effects.js';
 import { drawChemicalRound, drawGasCloud } from './chemical-effects.js';
 import { drawAxeAbility, drawAxeSweep, drawAxeContact } from './axe-effects.js';
 import { drawIceFacet, frostSocket, frostArt } from './frost-magic.js';
@@ -17,6 +18,12 @@ function rifleMuzzle(facing) {
   return { x: side * 64 * scale, y: -161 * scale };
 }
 
+function hitHeight(kind, championId) {
+  if (kind === 'structure') return 65;
+  if (kind === 'minion') return 25 * MINION_SIZE_RANGE_SCALE;
+  return getChampionDrawHeight(championId) * .36;
+}
+
 export function drawCombatProjectile(ctx, world, projectile) {
   if (projectile.kind === 'frostWave') {
     drawFrostWave(ctx, projectile);
@@ -24,6 +31,7 @@ export function drawCombatProjectile(ctx, world, projectile) {
   }
   const owner = world.findUnitById(projectile.ownerId);
   const target = world.findUnitById(projectile.targetId);
+  const caster = (projectile.minionType ?? owner?.minionType) === 'caster';
   const ice = owner?.championId === 'annalita';
   const chemical = owner?.championId === 'reeva';
   const dx = target ? target.x - projectile.x : projectile.vx ?? Math.cos(owner?.facing ?? 0);
@@ -32,24 +40,30 @@ export function drawCombatProjectile(ctx, world, projectile) {
   const startX = projectile.startX ?? owner?.x ?? projectile.x;
   const startY = projectile.startY ?? owner?.y ?? projectile.y;
   const distance = target ? Math.hypot(target.x - startX, target.y - startY) : 1;
-  const progress = target ? Math.min(1, Math.hypot(projectile.x - startX, projectile.y - startY) / Math.max(1, distance)) : 0;
+  const flightDistance = caster && target ? distance - target.radius - (projectile.radius ?? 0) : distance;
+  const progress = target ? Math.min(1, Math.hypot(projectile.x - startX, projectile.y - startY) / Math.max(1, flightDistance)) : 0;
   const launchHeight = owner?.kind === 'structure' ? 125 : owner?.kind === 'minion' ? 27 * MINION_SIZE_RANGE_SCALE : getChampionDrawHeight(owner?.championId) * 0.36;
   const socket = ice ? frostSocket(getChampionDrawHeight('annalita'),
     Math.cos(projectile.launchFacing ?? owner.facing) < 0 ? -1 : 1)
-    : chemical ? rifleMuzzle(projectile.launchFacing ?? owner.facing) : null;
-  const targetHeight = target?.kind === 'structure' ? 65 : target?.kind === 'minion' ? 25 * MINION_SIZE_RANGE_SCALE : getChampionDrawHeight(target?.championId) * 0.36;
+    : chemical ? rifleMuzzle(projectile.launchFacing ?? owner.facing) : caster ? staffTip(projectile.launchFacing ?? owner?.facing ?? 0) : null;
+  const targetHeight = hitHeight(target?.kind, target?.championId);
 
   ctx.save();
   keepArtworkUpright(ctx, projectile.x, projectile.y);
   ctx.translate(projectile.x + (socket?.x ?? 0) * (1 - progress),
     projectile.y + (socket?.y ?? -launchHeight) * (1 - progress) - targetHeight * progress);
   const remaining = 1 - progress;
-  const angle = chemical && target
+  const angle = (chemical || caster) && target
     ? Math.atan2(dy * GROUND_Y_SCALE - (socket.y + targetHeight) * remaining, dx - socket.x * remaining)
     : Math.atan2(dy * GROUND_Y_SCALE, dx);
   ctx.rotate(angle);
   const radius = projectile.radius ?? 7;
   const traveled = Math.hypot(projectile.x - startX, projectile.y - startY);
+  if (caster) {
+    arcaneBolt(ctx, projectile.team, traveled, world.elapsedTime);
+    ctx.restore();
+    return;
+  }
   const length = Math.min(traveled, chemical ? (projectile.reevaEActive ? 54 : 32) : ice ? 34 : 24);
   ctx.beginPath();
   ctx.rect(-length - radius, -radius, length + radius * 2, radius * 2);
@@ -86,11 +100,16 @@ export function drawCombatProjectile(ctx, world, projectile) {
 export function drawImpact(ctx, effect, progress) {
   ctx.save();
   keepArtworkUpright(ctx, effect.x, effect.y);
-  ctx.translate(effect.x, effect.y - 25);
+  ctx.translate(effect.x, effect.y - (effect.style === 'caster' ? hitHeight(effect.targetKind, effect.targetChampion) : 25));
   const ice = effect.style === 'annalita';
   const chemical = effect.style === 'reeva';
   const radius = effect.radius ?? 36;
   clipEffectDisk(ctx, 0, 0, radius);
+  if (effect.style === 'caster') {
+    arcaneBurst(ctx, effect.team, progress, radius);
+    ctx.restore();
+    return;
+  }
   if (effect.style === 'slayther') {
     drawAxeContact(ctx, effect, progress);
     ctx.restore();
@@ -278,6 +297,13 @@ export function drawWindup(ctx, world, champion) {
 
 export function drawMeleeSwing(ctx, effect, progress) {
   ctx.save();
+  if (effect.style === 'melee') {
+    keepArtworkUpright(ctx, effect.x, effect.y);
+    ctx.translate(effect.x, effect.y);
+    swordTrail(ctx, effect.angle, progress, effect.radius);
+    ctx.restore();
+    return;
+  }
   clipEffectDisk(ctx, effect.x, effect.y, effect.radius);
   ctx.translate(effect.x, effect.y);
   if (effect.style === 'slayther') {
@@ -303,6 +329,13 @@ export function drawMeleeSwing(ctx, effect, progress) {
 export function drawMuzzleFlash(ctx, effect, progress) {
   ctx.save();
   keepArtworkUpright(ctx, effect.x, effect.y);
+  if (effect.minionType === 'caster') {
+    const tip = staffTip(effect.angle);
+    ctx.translate(effect.x + tip.x, effect.y + tip.y);
+    staffFlash(ctx, effect.team, progress);
+    ctx.restore();
+    return;
+  }
   const height = getChampionDrawHeight(effect.championId);
   const socket = effect.championId === 'annalita'
     ? frostSocket(height, Math.cos(effect.angle) < 0 ? -1 : 1)
