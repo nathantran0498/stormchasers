@@ -46,15 +46,15 @@ Champion artwork uses tight alpha bounds, with feet anchored to the ground. Visi
 
 | Champion | Basic range | Basic windup | Projectile speed | Movement speed |
 | --- | ---: | ---: | ---: | ---: |
-| Annalita | 225 | 0.35s | 725/s | 285 |
-| Slayther | 115, empowered W 125 | 0.28s | Melee | 280 |
-| Reeva | 240 | 0.27s | 1180/s | 290 |
+| Annalita | 300 | 0.35s | 725/s | 285 |
+| Slayther | 155, empowered W 170 | 0.28s | Melee | 280 |
+| Reeva | 325 | 0.27s | 1180/s | 290 |
 
 | Champion | Q | W | E | R |
 | --- | --- | --- | --- | --- |
-| Annalita | 0.3s windup, fixed 280 length, width 65, 1s travel | 0.3s delay, placement 285, shared radius 145, lasts 4s | 0.3s windup, selected single target within 280, projectile 965/s | 0.3s windup, selected champion within 280 |
-| Slayther | 0.75s windup, radius 180 | 0.1s windup, grants 125 attack range until consumed/expired | 0.27s windup, radius 205 | 0.5s windup, 170 cast range, then 0.28s leap |
-| Reeva | 0.27s windup, range 240, projectile 1380/s | 0.3s windup, placement 265, radius 135, lasts 4s | 0.1s windup, 6s buff, range 240, pierces 140 behind target, width 55 | 0.3s windup, radius 325 |
+| Annalita | 0.3s windup, fixed 310 length, width 70, 1s travel | 0.3s delay, placement 300, shared radius 150, lasts 4s | 0.3s windup, selected single target within 310, projectile 965/s | 0.3s windup, selected champion within 300 |
+| Slayther | 0.75s windup, radius 275 | 0.1s windup, grants 170 attack range until consumed/expired | 0.27s windup, radius 300 | 0.5s windup, 225 cast range, then 0.28s leap |
+| Reeva | 0.27s windup, range 325, projectile 1380/s | 0.3s windup, placement 325, radius 135, lasts 4s | 0.1s windup, 6s buff, range 325, pierces 175 behind target, width 55 | 0.3s windup, radius 375 |
 
 All champion windups are configurable in their champion definitions. Basic attack and targeted-cast ranges use center distance. Mana and cooldown are committed when casting starts. Stun, stasis, death, or Stop cancel a pending action. Movement or a new attack target cancels a basic attack windup. A spell can replace an attack windup. Targeted actions validate their target again at release. Already launched projectiles continue normally.
 
@@ -74,7 +74,7 @@ Targeted missiles keep their selected target and register contact at the body bo
 
 ## Minion targeting and VFX
 
-All turrets have a 300-unit center-to-center attack range. Both minion types acquire targets within 380 units, prioritizing enemy minions, then targetable structures, then champions. They retain an equally ranked target to avoid interrupted swings. A champion starting a basic attack against an allied champion, or dealing champion damage, draws defensive minion aggro within 380. Defensive aggro overrides normal priorities until the attacker dies, becomes untargetable, or moves beyond 380; returning inside does not restore the old aggro.
+All turrets have a 385-unit center-to-center attack range. Both minion types acquire targets within 380 units, prioritizing enemy minions, then targetable structures, then champions. They retain an equally ranked target to avoid interrupted swings. A champion starting a basic attack against an allied champion, or dealing champion damage, draws defensive minion aggro within 380. Defensive aggro overrides normal priorities until the attacker dies, becomes untargetable, or moves beyond 380; returning inside does not restore the old aggro.
 
 The chemical pool has ten looping liquid frames, small seeded bubbles and soft vapor. Impact flipbooks interpolate premultiplied alpha and composite once with source-over. Isolated cells, transparent gutters, alpha cleanup and feathering remove rectangular texture borders. AoE and pool particles clip to their ground hit disks, frost waves clip to their traveled hit strip, and impact particles clip to the declared impact radius around the visible contact point. Upright character status art has its own local visual volume.
 

@@ -108,7 +108,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=Path.cwd())) 
             for(const [id,x]of columns){const instance=instances[id];bc.save();bc.scale(2,2);instance.unit.x=x;instance.unit.y=290;instance.sprite.draw(bc,{elapsedTime:time},instance.unit);bc.restore();
               bc.fillStyle='#e9dfc8';bc.font='600 20px "Be Vietnam Pro"';bc.textAlign='center';bc.fillText(instance.def.name,x*2,628);bc.fillStyle='#9fbdcd';bc.font='400 15px "Be Vietnam Pro"';bc.fillText(targets[id]+' units',x*2,657);}
             bc.save();bc.scale(2,2);bc.translate(480,290);drawTurretSprite(bc,a.UNIT_SHEET.image,'blue');bc.restore();
-            bc.fillStyle='#e9dfc8';bc.font='600 20px "Be Vietnam Pro"';bc.textAlign='center';bc.fillText('Turret',960,628);bc.fillStyle='#9fbdcd';bc.font='400 15px "Be Vietnam Pro"';bc.fillText('200 units / 300 range',960,657);
+            bc.fillStyle='#e9dfc8';bc.font='600 20px "Be Vietnam Pro"';bc.textAlign='center';bc.fillText('Turret',960,628);bc.fillStyle='#9fbdcd';bc.font='400 15px "Be Vietnam Pro"';bc.fillText('200 units / 385 range',960,657);
             bc.save();bc.scale(2,2);minionSprite.draw(bc,{elapsedTime:time},melee);minionSprite.draw(bc,{elapsedTime:time},caster);bc.restore();
             bc.fillStyle='#e9dfc8';bc.font='600 20px \"Be Vietnam Pro\"';bc.fillText('Minions',1190,628);bc.fillStyle='#9fbdcd';bc.font='400 13px \"Be Vietnam Pro\"';bc.fillText('70% scale',1190,657);
             bc.textAlign='left';bc.fillStyle='#58798d';bc.font='400 10px "Be Vietnam Pro"';bc.fillText('ACTUAL RENDERED SILHOUETTES  /  2x VIEW',48,701);

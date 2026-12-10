@@ -96,9 +96,9 @@ test('Annalita Q travels its fixed distance over one second and hits progressive
   advance(world, 0.01);
   const wave = world.projectiles[0];
   assert.equal(wave.kind, 'frostWave');
-  assert.equal(wave.maxRange, 280);
-  assert.equal(wave.speed, 280);
-  assert.equal(wave.radius * 2, 65);
+  assert.equal(wave.maxRange, 310);
+  assert.equal(wave.speed, 310);
+  assert.equal(wave.radius * 2, 70);
   advance(world, 0.2);
   assert.equal(world.enemyBot.hp, world.enemyBot.def.stats.maxHp);
   advance(world, 0.2);
@@ -109,24 +109,24 @@ test('Annalita Q travels its fixed distance over one second and hits progressive
   const hp = world.enemyBot.hp;
   advance(world, 0.5);
   assert.equal(world.projectiles.length, 0);
-  assert.ok(Math.abs(wave.traveled - 280) < 1e-8);
+  assert.ok(Math.abs(wave.traveled - 310) < 1e-8);
   assert.ok(world.enemyBot.hp >= hp);
 });
 
-test('Annalita W starts after 0.3s with a shared 145-unit aura radius', () => {
+test('Annalita W starts after 0.3s with a shared 150-unit aura radius', () => {
   const world = setup('annalita', 150);
   castAbility(world, world.player, 'W', { x: 1075, y: 1800 });
   advance(world, 0.29);
   assert.equal(world.zones.length, 0);
   assert.equal(hasStatus(world.player, 'msBonus'), false);
   advance(world, 0.01);
-  assert.equal(world.zones[0].radius, 145);
-  assert.equal(world.zones[0].auraRadius, 145);
+  assert.equal(world.zones[0].radius, 150);
+  assert.equal(world.zones[0].auraRadius, 150);
   assert.equal(hasStatus(world.player, 'msBonus'), true);
   assert.equal(hasStatus(world.enemyBot, 'slow'), true);
 });
 
-test('Annalita E targets one unit after 0.3s and rejects targets beyond 280 units', () => {
+test('Annalita E targets one unit after 0.3s and rejects targets beyond 310 units', () => {
   const world = setup('annalita', 210);
   const bystander = createMinion('melee', 'red');
   bystander.x = 1150; bystander.y = 1800;
@@ -142,7 +142,7 @@ test('Annalita E targets one unit after 0.3s and rejects targets beyond 280 unit
   assert.ok(world.enemyBot.hp < world.enemyBot.def.stats.maxHp);
   // The minion may move/attack but is never struck by E on its way to the selected champion.
   assert.equal(bystander.hp, hp);
-  const far = setup('annalita', 280 + 0.01);
+  const far = setup('annalita', 310 + 0.01);
   assert.equal(castAbility(far, far.player, 'E', { targetId: far.enemyBot.id }).reason, 'out_of_range');
 });
 
@@ -156,19 +156,19 @@ test('Annalita R applies stasis only at 0.3s', () => {
 });
 
 test('Slayther W range buff is consumed by the empowered hit and expires correctly', () => {
-  const world = setup('slayther', 120);
-  assert.equal(computeUnitStats(world.player).attackRange, 115);
+  const world = setup('slayther', 165);
+  assert.equal(computeUnitStats(world.player).attackRange, 155);
   assert.equal(tryBasicAttack(world, world.player, world.enemyBot), false);
   castAbility(world, world.player, 'W');
   advance(world, 0.1);
-  assert.equal(computeUnitStats(world.player).attackRange, 125);
+  assert.equal(computeUnitStats(world.player).attackRange, 170);
   assert.equal(tryBasicAttack(world, world.player, world.enemyBot), true);
   advance(world, 0.28);
-  assert.equal(computeUnitStats(world.player).attackRange, 115);
-  const expiry = setup('slayther', 120);
+  assert.equal(computeUnitStats(world.player).attackRange, 155);
+  const expiry = setup('slayther', 165);
   castAbility(expiry, expiry.player, 'W');
   advance(expiry, 5.21);
-  assert.equal(computeUnitStats(expiry.player).attackRange, 115);
+  assert.equal(computeUnitStats(expiry.player).attackRange, 155);
 });
 
 test('Slayther Q/E/R wait before applying their effects', () => {
@@ -191,7 +191,7 @@ test('drawing ratio, new movement speeds and attack ranges match the requested v
   assert.equal(getChampionDrawHeight('slayther'), 125);
   assert.equal(getChampionDrawHeight('annalita'), 116.5);
   assert.equal(getChampionDrawHeight('reeva'), 114);
-  for (const [id, range, speed] of [['annalita', 225, 285], ['slayther', 115, 280], ['reeva', 240, 290]]) {
+  for (const [id, range, speed] of [['annalita', 300, 285], ['slayther', 155, 280], ['reeva', 325, 290]]) {
     const world = setup(id);
     const stats = computeUnitStats(world.player);
     assert.equal(stats.attackRange, range);
@@ -230,17 +230,17 @@ test('all Reeva abilities use their default windups and new ranges', () => {
     if (slot === 'W') assert.equal(world.zones[0].radius, 135);
     if (slot === 'E') {
       const buff = world.player.effects.find((effect) => effect.type === 'reevaE');
-      assert.equal(buff.pierceLength, 140);
+      assert.equal(buff.pierceLength, 175);
       assert.equal(buff.pierceWidth, 55);
     }
     if (slot === 'R') assert.ok(world.enemyBot.hp < world.enemyBot.def.stats.maxHp);
   }
-  const world = setup('reeva', 240.01);
+  const world = setup('reeva', 325.01);
   assert.equal(castAbility(world, world.player, 'Q', { targetId: world.enemyBot.id }).ok, false);
 });
 
 test('new cast boundaries and exact wave lifespan are respected', () => {
-  const world = setup('slayther', 170 + 0.01);
+  const world = setup('slayther', 225 + 0.01);
   assert.equal(castAbility(world, world.player, 'R', { targetId: world.enemyBot.id }).ok, false);
   const q = setup();
   castAbility(q, q.player, 'Q', { x: 1010, y: 1800 });

@@ -43,7 +43,7 @@ test('older match saves use the current turret range when resumed', () => {
   const world = setup();
   for (const structure of world.structures) if (structure.structureKind === 'turret') structure.attackRange = 380;
   const restored = restoreWorld(roundTrip(world).match);
-  assert.ok(restored.structures.filter(s => s.structureKind === 'turret').every(s => s.attackRange === 300));
+  assert.ok(restored.structures.filter(s => s.structureKind === 'turret').every(s => s.attackRange === 385));
 });
 
 test('match restoration keeps class behavior, references, statistics, HP, cooldowns, status and waves', () => {
