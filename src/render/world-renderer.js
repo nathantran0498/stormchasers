@@ -4,7 +4,7 @@ import { drawChemicalPierce, drawToxinOrbit } from './chemical-effects.js';
  * health/mana/status bars, ability indicators, and VFX.
  */
 
-import { getChampionDrawHeight, TURRET_DRAW_HEIGHT, MINION_DRAW_HEIGHT } from '../../assets/sprites/unit-sizes.js';
+import { NEXUS_ANCHOR_Y, NEXUS_DRAW_SIZE, getChampionDrawHeight, TURRET_DRAW_HEIGHT, MINION_DRAW_HEIGHT } from '../../assets/sprites/unit-sizes.js';
 import { TEAMS, MINION_SIZE_RANGE_SCALE } from '../data/constants.js';
 import { MAP_CONFIG, WORLD_SIZE } from '../data/map-config.js';
 import { MAP_VISUAL_ASSETS } from '../../assets/sprites/map-props.js';
@@ -20,7 +20,7 @@ import { drawChemicalPool } from './chemical-pool.js';
 import { ChampionSprite } from './champion-sprite.js';
 import { drawTurretSprite, drawTurretDestruction } from './structure-sprite.js';
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
-import { drawTerrainArt } from './terrain-art.js';
+import { drawTerrainArt, drawFountainSteps } from './terrain-art.js';
 
 import { drawRime, drawSolidPillar } from './frost-magic.js';
 
@@ -91,11 +91,15 @@ export class WorldRenderer {
   }
 
   drawMapTerrain(ctx, camera, world) {
-    drawTerrainArt(ctx);
+    const halfWidth = this.canvas.width / (2 * camera.zoom);
+    const halfHeight = this.canvas.height / (2 * camera.zoom * GROUND_Y_SCALE);
+    drawTerrainArt(ctx, camera.x - halfWidth, camera.y - halfHeight,
+      camera.x + halfWidth, camera.y + halfHeight);
 
     // Healing ground remains readable while preserving the plaza's stonework.
     for (const team of ['blue', 'red']) {
       const fountain = MAP_CONFIG.fountains[team];
+      drawFountainSteps(ctx, fountain, team === TEAMS.BLUE);
       const rgb = team === 'blue' ? '75,185,255' : '255,85,105';
       const glow = ctx.createRadialGradient(fountain.x, fountain.y, 10, fountain.x, fountain.y, fountain.radius);
       glow.addColorStop(0, `rgba(${rgb},0.14)`);
@@ -210,8 +214,8 @@ export class WorldRenderer {
 
   drawStructure(ctx, world, structure) {
     const nexus = structure.structureKind === 'nexus';
-    const width = nexus ? 185 : 150;
-    const height = nexus ? 185 : TURRET_DRAW_HEIGHT;
+    const width = nexus ? NEXUS_DRAW_SIZE : 150;
+    const height = nexus ? NEXUS_DRAW_SIZE : TURRET_DRAW_HEIGHT;
     const color = structure.team === TEAMS.BLUE ? '#62d5ff' : '#ff687b';
     ctx.save();
     ctx.translate(structure.x, structure.y);
@@ -226,10 +230,11 @@ export class WorldRenderer {
       ctx.filter = 'grayscale(1) brightness(0.55)';
       ctx.scale(1, 0.28);
     }
-    if (nexus) drawSheetCell(ctx, UNIT_SHEET.image, 1, structure.team === TEAMS.BLUE ? 0 : 1, 4, 2, width, height);
+    if (nexus) drawSheetCell(ctx, UNIT_SHEET.image, 1, structure.team === TEAMS.BLUE ? 0 : 1, 4, 2, width, height, NEXUS_ANCHOR_Y);
     else drawTurretSprite(ctx, UNIT_SHEET.image, structure.team);
     ctx.filter = 'none';
     if (structure.alive) {
+      if (nexus) ctx.translate(0, height * (0.92 - NEXUS_ANCHOR_Y));
       const glow = ctx.createRadialGradient(0, -height * 0.65, 0, 0, -height * 0.65, 35);
       glow.addColorStop(0, color + '65');
       glow.addColorStop(1, color + '00');
@@ -323,7 +328,7 @@ export class WorldRenderer {
     const w = s.structureKind === 'nexus' ? 110 : 78;
     const h = 9;
     const x = s.x - w / 2;
-    const y = s.y - (s.structureKind === 'nexus' ? 177 : TURRET_DRAW_HEIGHT + 12);
+    const y = s.y - (s.structureKind === 'nexus' ? NEXUS_DRAW_SIZE * NEXUS_ANCHOR_Y + 8 : TURRET_DRAW_HEIGHT + 12);
     ctx.fillStyle = 'rgba(8, 12, 20, 0.9)';
     ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
     ctx.fillStyle = s.team === TEAMS.BLUE ? '#3aa8ff' : '#ff4d5e';

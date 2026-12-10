@@ -238,6 +238,7 @@ export class GameWorld {
     for (const c of this.champions) {
       // Respawn timer
       if (!c.alive) {
+        c.fountainElapsed = 0;
         c.respawnTimer -= dt;
         if (c.respawnTimer <= 0) {
           c.alive = true;
@@ -278,9 +279,16 @@ export class GameWorld {
       // Fountain healing
       const fountain = MAP_CONFIG.fountains[c.team];
       if (dist(c, fountain) <= fountain.radius) {
-        const healAmt = stats.maxHp * RESPAWN.FOUNTAIN_HEAL_PCT_PER_SEC * dt;
-        c.hp = Math.min(stats.maxHp, c.hp + healAmt);
-        c.mana = Math.min(stats.maxMana, c.mana + stats.maxMana * RESPAWN.FOUNTAIN_MANA_PCT_PER_SEC * dt);
+        const elapsed = (c.fountainElapsed ?? 0) + dt;
+        const ticks = Math.floor((elapsed + 1e-9) / RESPAWN.FOUNTAIN_TICK_SECONDS);
+        c.fountainElapsed = Math.max(0, elapsed - ticks * RESPAWN.FOUNTAIN_TICK_SECONDS);
+        if (ticks > 0) {
+          const fraction = ticks * RESPAWN.FOUNTAIN_RESTORE_FRACTION;
+          c.hp = Math.min(stats.maxHp, c.hp + stats.maxHp * fraction);
+          c.mana = Math.min(stats.maxMana, c.mana + stats.maxMana * fraction);
+        }
+      } else {
+        c.fountainElapsed = 0;
       }
 
       if (actionBlocksMovement(c)) continue;

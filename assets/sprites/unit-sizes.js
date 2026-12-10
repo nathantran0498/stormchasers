@@ -1,5 +1,8 @@
 import { MINION_SIZE_RANGE_SCALE } from '../../src/data/constants.js';
 
+// Ground contact lies at the center of the plinth, above its front lip.
+export const NEXUS_ANCHOR_Y = 0.75;
+export const NEXUS_DRAW_SIZE = 320;
 export const TURRET_DRAW_HEIGHT = 285;
 // Visible neutral silhouettes, after removing transparent atlas margins.
 export const CHAMPION_DRAW_HEIGHTS = Object.freeze({ annalita: 116.5, slayther: 125, reeva: 114 });

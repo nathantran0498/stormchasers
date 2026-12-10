@@ -52,10 +52,9 @@ export class Camera {
   }
 
   clampPosition() {
-    const halfWidth = Math.min(this.width / this.zoom, WORLD_SIZE) / 2;
-    const halfHeight = Math.min(this.height / (GROUND_Y_SCALE * this.zoom), WORLD_SIZE) / 2;
-    this.x = clamp(this.x, halfWidth, WORLD_SIZE - halfWidth);
-    this.y = clamp(this.y, halfHeight, WORLD_SIZE - halfHeight);
+    // The scenery extends beyond the playable map by a viewport on every side.
+    this.x = clamp(this.x, 0, WORLD_SIZE);
+    this.y = clamp(this.y, 0, WORLD_SIZE);
   }
 
   worldToScreen(wx, wy) {

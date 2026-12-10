@@ -15,8 +15,8 @@ export const LANE_HALF_WIDTH = 240 * LANE_WIDTH_SCALE;
 export const BASE_PLAZA_RADIUS = 350 * LANE_WIDTH_SCALE;
 export const MAP_REVISION = 2;
 
-const BLUE_NEXUS_POS = { x: 280, y: WORLD_SIZE - 280 };
-const RED_NEXUS_POS = { x: WORLD_SIZE - 280, y: 280 };
+const BLUE_LANE_START = { x: 280, y: WORLD_SIZE - 280 };
+const RED_LANE_END = { x: WORLD_SIZE - 280, y: 280 };
 
 /**
  * Linear interpolation along the diagonal lane from Blue Nexus (t=0) to Red Nexus (t=1).
@@ -25,16 +25,21 @@ const RED_NEXUS_POS = { x: WORLD_SIZE - 280, y: 280 };
  */
 export function lanePoint(t) {
   return {
-    x: BLUE_NEXUS_POS.x + (RED_NEXUS_POS.x - BLUE_NEXUS_POS.x) * t,
-    y: BLUE_NEXUS_POS.y + (RED_NEXUS_POS.y - BLUE_NEXUS_POS.y) * t,
+    x: BLUE_LANE_START.x + (RED_LANE_END.x - BLUE_LANE_START.x) * t,
+    y: BLUE_LANE_START.y + (RED_LANE_END.y - BLUE_LANE_START.y) * t,
   };
 }
+
+// The engraved sun sits 95/580 of the way across the square terrain texture.
+const sunInset = WORLD_SIZE / 2 + (95 / 580 - 0.5) * ORIGINAL_WORLD_SIZE * LANE_LENGTH_SCALE;
+const blueSun = { x: sunInset, y: WORLD_SIZE - sunInset };
+const redSun = { x: WORLD_SIZE - sunInset, y: sunInset };
 
 export const MAP_CONFIG = {
   worldSize: WORLD_SIZE,
   laneHalfWidth: LANE_HALF_WIDTH,
-  laneStart: BLUE_NEXUS_POS,
-  laneEnd: RED_NEXUS_POS,
+  laneStart: BLUE_LANE_START,
+  laneEnd: RED_LANE_END,
 
   fountains: {
     [TEAMS.BLUE]: {
@@ -95,8 +100,8 @@ export const MAP_CONFIG = {
       kind: 'nexus',
       tier: 3,
       team: TEAMS.BLUE,
-      ...lanePoint(0.0),
-      radius: 66,
+      ...blueSun,
+      radius: 100,
       maxHp: 3800,
       attackDamage: 0,
       attackSpeed: 0,
@@ -145,8 +150,8 @@ export const MAP_CONFIG = {
       kind: 'nexus',
       tier: 3,
       team: TEAMS.RED,
-      ...lanePoint(1.0),
-      radius: 66,
+      ...redSun,
+      radius: 100,
       maxHp: 3800,
       attackDamage: 0,
       attackSpeed: 0,
@@ -158,8 +163,8 @@ export const MAP_CONFIG = {
   ],
 
   minionSpawns: {
-    [TEAMS.BLUE]: lanePoint(0.055),
-    [TEAMS.RED]: lanePoint(0.945),
+    [TEAMS.BLUE]: lanePoint(0.12),
+    [TEAMS.RED]: lanePoint(0.88),
   },
 
   laneWaypoints: {
@@ -169,7 +174,7 @@ export const MAP_CONFIG = {
       lanePoint(0.5),
       lanePoint(0.67),
       lanePoint(0.84),
-      lanePoint(1.0),
+      redSun,
     ],
     [TEAMS.RED]: [
       lanePoint(0.84),
@@ -177,7 +182,7 @@ export const MAP_CONFIG = {
       lanePoint(0.5),
       lanePoint(0.33),
       lanePoint(0.16),
-      lanePoint(0.0),
+      blueSun,
     ],
   },
 };

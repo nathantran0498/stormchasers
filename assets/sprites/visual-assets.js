@@ -9,7 +9,8 @@ function loadImage(path) {
   return { image, ready };
 }
 
-export const TERRAIN = loadImage('../art/lane.png');
+export const TERRAIN = loadImage('../art/lane-hd.webp');
+export const RAVINE = loadImage('../art/ravine.webp');
 export const ANNALITA_PORTRAIT = loadImage('../art/annalita-portrait.png');
 export const ANNALITA_SHEET = loadImage('../art/annalita-atlas.png');
 export const SLAYTHER_ACTIONS = loadImage('../art/slayther-actions.webp');
@@ -29,14 +30,14 @@ export const CHEMICAL_POOL_SHEET = loadImage('../art/chemical-pool.png');
 export const UNIT_SHEET = loadImage('../art/units-atlas.png');
 
 export const visualAssetsReady = Promise.all([
-  TERRAIN.ready, ANNALITA_PORTRAIT.ready, ANNALITA_SHEET.ready, ANNALITA_ACTIONS.ready, SLAYTHER_ACTIONS.ready, UNIT_SHEET.ready, SLAYTHER_SHEET.ready, REEVA_SHEET.ready, REEVA_ACTIONS.ready, CHEMICAL_ART.ready, PORTRAIT_SHEET.ready, MELEE_MINION_SHEET.ready, CASTER_MINION_SHEET.ready, TURRET_DESTRUCTION_SHEET.ready, FROST_ART.ready, AXE_ART.ready, VFX_SHEET.ready, CHEMICAL_POOL_SHEET.ready,
+  TERRAIN.ready, RAVINE.ready, ANNALITA_PORTRAIT.ready, ANNALITA_SHEET.ready, ANNALITA_ACTIONS.ready, SLAYTHER_ACTIONS.ready, UNIT_SHEET.ready, SLAYTHER_SHEET.ready, REEVA_SHEET.ready, REEVA_ACTIONS.ready, CHEMICAL_ART.ready, PORTRAIT_SHEET.ready, MELEE_MINION_SHEET.ready, CASTER_MINION_SHEET.ready, TURRET_DESTRUCTION_SHEET.ready, FROST_ART.ready, AXE_ART.ready, VFX_SHEET.ready, CHEMICAL_POOL_SHEET.ready,
 ]);
 
-export function drawSheetCell(ctx, image, column, row, columns, rows, width, height) {
+export function drawSheetCell(ctx, image, column, row, columns, rows, width, height, anchorY = 0.92) {
   const cellWidth = image.naturalWidth / columns;
   const cellHeight = image.naturalHeight / rows;
   ctx.drawImage(image, column * cellWidth, row * cellHeight, cellWidth, cellHeight,
-    -width / 2, -height * 0.92, width, height);
+    -width / 2, -height * anchorY, width, height);
 }
 
 // Keep each reference bust at native resolution, including on high-DPI displays.

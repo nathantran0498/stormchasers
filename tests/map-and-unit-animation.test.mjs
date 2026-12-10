@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { MAP_CONFIG, WORLD_SIZE, ORIGINAL_LANE_LENGTH, LANE_LENGTH, LANE_HALF_WIDTH, lanePoint } from '../src/data/map-config.js';
 import { MINION_DEATH_DURATION } from '../src/data/constants.js';
 import { MINION_DRAW_HEIGHT, MINION_DRAW_WIDTH } from '../assets/sprites/unit-sizes.js';
+import { computeUnitStats } from '../src/engine/stats.js';
 import { Camera } from '../src/render/camera.js';
 import { constrainToPlayableLane, dist } from '../src/engine/math.js';
 import { GameWorld } from '../src/engine/game-world.js';
@@ -28,7 +29,7 @@ test('lane grows 1200 along its centerline and 1.5 times across it, including st
   close(outside.x, edge.x); close(outside.y, edge.y);
 });
 
-test('zoomed-out camera inverts screen/world positions and clamps its actual visible footprint', () => {
+test('zoomed-out camera inverts screen/world positions and can center either fountain at every viewport size', () => {
   const camera = new Camera();
   assert.equal(camera.zoom, .88);
   camera.resize(1280, 720); camera.snapTo(lanePoint(.5));
@@ -38,9 +39,17 @@ test('zoomed-out camera inverts screen/world positions and clamps its actual vis
   }
   close(camera.screenToWorld(1280, 0).x - camera.screenToWorld(0, 0).x, 1280 / .88);
   camera.x = camera.y = -1000; camera.clampPosition();
-  close(camera.screenToWorld(0, 0).x, 0); close(camera.screenToWorld(0, 0).y, 0);
+  close(camera.x, 0); close(camera.y, 0);
   camera.x = camera.y = WORLD_SIZE + 1000; camera.clampPosition();
-  close(camera.screenToWorld(1280, 720).x, WORLD_SIZE); close(camera.screenToWorld(1280, 720).y, WORLD_SIZE);
+  close(camera.x, WORLD_SIZE); close(camera.y, WORLD_SIZE);
+  for (const [width, height] of [[1280, 720], [3440, 1440], [800, 1024]]) {
+    camera.resize(width, height);
+    for (const fountain of Object.values(MAP_CONFIG.fountains)) {
+      camera.snapTo(fountain);
+      const p = camera.worldToScreen(fountain.x, fountain.y);
+      close(p.x, width / 2); close(p.y, height / 2);
+    }
+  }
 });
 
 test('larger minions keep requested ranges; dead minions finish their clip without targets, collisions or repeated rewards', () => {
@@ -82,4 +91,26 @@ test('legacy match coordinates migrate once to the extended map while preserving
   assert.equal(projectile.maxRange, 310);
   const resumed = restoreWorld(snapshotWorld(restored));
   close(resumed.player.x, restored.player.x); close(resumed.player.y, restored.player.y);
+});
+
+test('allied fountain pulses both resources after each half second of continuous presence', () => {
+  const world = new GameWorld({ playerChampionId: 'annalita', enemyChampionId: 'reeva' });
+  const p = world.player;
+  const stats = computeUnitStats(p);
+  p.hp = p.mana = 10;
+  world.updateChampions(.49);
+  close(p.hp, 10 + stats.hpRegen * .49);
+  close(p.mana, 10 + stats.manaRegen * .49);
+  Object.assign(p, { x: world.enemyBot.spawnX, y: world.enemyBot.spawnY });
+  world.updateChampions(.01);
+  close(p.fountainElapsed, 0);
+  Object.assign(p, { x: p.spawnX, y: p.spawnY });
+  for (let i = 0; i < 30; i++) world.updateChampions(1 / 60);
+  close(p.hp, 10 + stats.hpRegen + stats.maxHp * .075);
+  close(p.mana, 10 + stats.manaRegen + stats.maxMana * .075);
+  p.hp = stats.maxHp - 1;
+  p.mana = stats.maxMana - 1;
+  world.updateChampions(.5);
+  close(p.hp, stats.maxHp);
+  close(p.mana, stats.maxMana);
 });

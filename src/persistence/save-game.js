@@ -3,7 +3,7 @@ import { computeUnitStats } from '../engine/stats.js';
 import { GameWorld } from '../engine/game-world.js';
 import { CHAMPION_LIST, getChampionDef } from '../data/champions/index.js';
 import { getEntitySequence, setEntitySequence } from '../engine/entities.js';
-import { getXpForNextLevel, TURRET_ATTACK_RANGE } from '../data/constants.js';
+import { getXpForNextLevel, RESPAWN, TURRET_ATTACK_RANGE } from '../data/constants.js';
 import { MAP_CONFIG, MAP_REVISION } from '../data/map-config.js';
 import { migrateMapSnapshot } from './map-migration.js';
 import { MINION_TYPES } from '../data/minions-data.js';
@@ -65,6 +65,9 @@ function validateSnapshot(snapshot) {
     requireValue(champion.kind === 'champion' && CHAMPION_IDS.includes(champion.championId));
     requireValue(Number.isInteger(champion.level) && champion.level >= 1 && champion.level <= 18);
     requireValue(finite(champion.hp) && finite(champion.mana) && finite(champion.xp) && finite(champion.respawnTimer, -1));
+    if (champion.fountainElapsed !== undefined) {
+      requireValue(finite(champion.fountainElapsed) && champion.fountainElapsed < RESPAWN.FOUNTAIN_TICK_SECONDS);
+    }
     if (champion.gold !== undefined) requireValue(finite(champion.gold));
     if (champion.inventory !== undefined) requireValue(Array.isArray(champion.inventory) &&
       champion.inventory.every(key => itemsByKey.get(key)?.price != null));
@@ -192,6 +195,7 @@ export function restoreWorld(snapshot) {
   for (const structure of world.structures) {
     const config = MAP_CONFIG.structures.find(config => config.id === structure.id);
     structure.name = config.name;
+    structure.radius = config.radius;
     structure.x = config.x; structure.y = config.y;
     if (structure.structureKind === 'turret') structure.attackRange = TURRET_ATTACK_RANGE;
   }
