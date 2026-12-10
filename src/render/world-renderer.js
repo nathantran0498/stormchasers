@@ -353,19 +353,35 @@ export class WorldRenderer {
       ctx.fillRect(x, y - 6, w * progress, 3);
     }
 
-    // Name & Level
-    ctx.fillStyle = '#e8f1fa';
+    // Center the name over the complete plate, including its level medallion.
     ctx.font = 'bold 11px "Be Vietnam Pro", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`Lv.${c.level} ${c.name}`, c.x, y - 5);
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 2.75;
+    ctx.strokeStyle = '#0b121b';
+    const nameY = y - (action ? 9 : 5);
+    ctx.strokeText(c.name, c.x - 6, nameY);
+    ctx.fillStyle = '#fff2d6';
+    ctx.fillText(c.name, c.x - 6, nameY);
 
-    // Frame
-    ctx.fillStyle = 'rgba(7, 11, 18, 0.92)';
+    const rim = ctx.createLinearGradient(0, y - 2, 0, y + 16);
+    rim.addColorStop(0, '#efdaa9');
+    rim.addColorStop(.35, '#978666');
+    rim.addColorStop(1, '#544937');
+    ctx.fillStyle = rim;
+    ctx.beginPath();
+    ctx.roundRect(x - 3, y - 2, w + 6, 18, [4, 2, 4, 2]);
+    ctx.fill();
+    ctx.fillStyle = '#101c25';
     ctx.fillRect(x - 1, y - 1, w + 2, 16);
 
-    // HP bar
     const hpRatio = Math.max(0, Math.min(1, c.hp / stats.maxHp));
-    ctx.fillStyle = c.team === TEAMS.BLUE ? '#38d178' : '#f24b5c';
+    const health = ctx.createLinearGradient(0, y, 0, y + 9);
+    const blue = c.team === TEAMS.BLUE;
+    health.addColorStop(0, blue ? '#8aefae' : '#ff9a95');
+    health.addColorStop(.35, blue ? '#3bc184' : '#ef5660');
+    health.addColorStop(1, blue ? '#21734f' : '#962e41');
+    ctx.fillStyle = health;
     ctx.fillRect(x, y, w * hpRatio, 9);
 
     // Slayther R Execute Threshold Marker on enemy champion
@@ -388,6 +404,18 @@ export class WorldRenderer {
     const manaRatio = stats.maxMana > 0 ? Math.max(0, Math.min(1, c.mana / stats.maxMana)) : 0;
     ctx.fillStyle = '#3399ff';
     ctx.fillRect(x, y + 10, w * manaRatio, 4);
+
+    ctx.beginPath();
+    ctx.arc(x - 8, y + 7, 10, 0, Math.PI * 2);
+    ctx.fillStyle = rim;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x - 8, y + 7, 8.2, 0, Math.PI * 2);
+    ctx.fillStyle = '#112631';
+    ctx.fill();
+    ctx.fillStyle = '#fae8bd';
+    ctx.font = 'bold 10px "Be Vietnam Pro", sans-serif';
+    ctx.fillText(String(c.level), x - 8, y + 10.5);
 
     // Status Badges (Frostbite / Toxin)
     this.drawStatusBadges(ctx, c, x, y + 17);

@@ -98,97 +98,59 @@
 
 .hud-bottom-center {
   position: fixed;
-  bottom: 12px;
+  bottom: 9px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  background: var(--bg-panel);
-  border: 1.5px solid var(--border-gold);
-  border-radius: 14px;
-  padding: 10px 14px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  align-items: center;
+  gap: 16px;
+  padding: 12px 19px 10px;
+  color: #f1ead6;
+  border: 2px solid transparent;
+  border-radius: 15px 4px;
+  background: radial-gradient(ellipse at 35% 0%, #193840, transparent 60%),
+    linear-gradient(155deg, #19242a, #090f16 75%) padding-box;
+  background-clip: padding-box;
+  background-color: #111b21;
+  border-color: #b69d65 #705e48 #847354 #d4bf91;
+  box-shadow: inset 0 0 0 2px #11191d, inset 0 0 0 3px #47504c, 0 4px 16px #000b;
   z-index: 20;
 }
-
-.hud-champ-box {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 190px;
+.hud-champ-box { width: 129px; align-self: stretch; display: grid; align-content: center; gap: 6px; }
+.hud-champ-name {
+  color: #f2dbaa;
+  font-size: 14px;
+  letter-spacing: .055em;
+  border-bottom: 1px solid #746447;
+  padding-bottom: 4px;
 }
-
+.hud-stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px 12px; }
+.stat-cell { display: flex; justify-content: space-between; align-items: baseline; gap: 3px; font-size: 11px; }
+.stat-k { color: #a1bbc0; font-size: 9px; font-weight: 700; letter-spacing: .04em; }
+.stat-v { color: #f6efdf; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hud-medallion { width: 80px; position: relative; padding-bottom: 5px; }
 .hud-portrait-wrap {
   position: relative;
-  width: 58px;
-  height: 58px;
+  width: 80px; height: 80px; padding: 5px;
+  box-sizing: border-box; border-radius: 50%;
+  background: conic-gradient(from 36deg, #654621, #ffe4a4 16%, #695032 29%, #b9d3db 44%, #3d4b50 50%, #fcebc6 69%, #936c37 84%, #ead29c);
+  box-shadow: 0 0 0 2px #091418, 0 0 0 3px #7e7559;
 }
-
-#hud-portrait {
-  object-fit: cover;
-  object-position: center;
-  width: 58px;
-  height: 58px;
-  border-radius: 10px;
-  border: 1.5px solid var(--gold);
+.hud-portrait-wrap::before {
+  content: ''; position: absolute; width: 24px; height: 24px;
+  left: 50%; top: -15px; transform: translateX(-50%);
+  background: url('../assets/art/stormchasers-emblem.png') center/contain no-repeat;
+  filter: drop-shadow(0 1px 2px #00141c); pointer-events: none;
 }
-
+#hud-portrait { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; border: 2px solid #162f39; box-sizing: border-box; }
 .hud-level-badge {
-  position: absolute;
-  right: -6px;
-  bottom: -4px;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: #131f33;
-  border: 1.5px solid var(--gold);
-  color: var(--gold);
-  font-size: 12px;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%);
+  min-width: 23px; height: 19px; border-radius: 9px;
+  display: grid; place-items: center; font-size: 11px; font-weight: 800;
+  background: #10252e; border: 1px solid #d9bb7f; color: #fff0ce;
 }
-
-.hud-xp-bar {
-  height: 5px;
-  background: #1b2a42;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.hud-xp-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #b87aff, #f2c96d);
-  width: 0%;
-}
-
-.hud-stats-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-}
-
-.stat-cell {
-  background: rgba(20, 32, 50, 0.85);
-  border-radius: 5px;
-  padding: 3px 5px;
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-}
-
-.stat-k {
-  color: var(--text-muted);
-  font-weight: 700;
-}
-
-.stat-v {
-  color: var(--text-main);
-  font-weight: 700;
-}
-
+.hud-xp-bar { margin: 9px auto 0; width: 75%; height: 3px; background: #35444a; overflow: hidden; }
+.hud-xp-fill { height: 100%; width: 0; background: linear-gradient(90deg,#289eab,#acfbff); }
 .hud-center-deck {
   display: flex;
   flex-direction: column;
@@ -198,7 +160,7 @@
 
 .hud-skill-points {
   position: absolute;
-  top: -32px;
+  top: -51px;
   left: 50%;
   transform: translateX(-50%);
   background: linear-gradient(90deg, #876321, #c89d45);
@@ -247,8 +209,10 @@
   width: 54px;
   height: 54px;
   padding: 0;
-  border-radius: 9px;
-  border: 1.5px solid #486387;
+  border-radius: 6px 2px;
+  border: 2px solid;
+  border-color: #dbc799 #998465 #766047 #bda477;
+  box-shadow: 0 0 0 1px #080d11;
   background: #101b2c;
   overflow: hidden;
   cursor: pointer;
@@ -348,7 +312,7 @@
   height: 18px;
   background: #0d1624;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 5px;
+  border-radius: 6px 2px;
   overflow: hidden;
 }
 
@@ -358,11 +322,11 @@
 }
 
 .hp-bar .hud-bar-fill {
-  background: linear-gradient(90deg, #21a658, #3ae080);
+  background: linear-gradient(180deg, #83dba8, #338360 48%, #205d47 52%, #32926d);
 }
 
 .mana-bar .hud-bar-fill {
-  background: linear-gradient(90deg, #1d69c9, #4aa8ff);
+  background: linear-gradient(180deg, #76d4ef, #287caa 48%, #1c5684 52%, #346e9b);
 }
 
 .hud-bar-text {
@@ -533,4 +497,16 @@
   .announcer-banner,
   .battle-announcer.is-leaving .announcer-banner { animation: none; }
   .battle-announcer.is-leaving .announcer-banner { opacity: .25; }
+}
+
+@media (max-width: 680px) {
+  .hud-bottom-center { gap: 9px; padding: 9px 10px; }
+  .hud-champ-box { width: 92px; }
+  .hud-stats-grid { column-gap: 6px; }
+  .hud-medallion, .hud-portrait-wrap { width: 58px; }
+  .hud-portrait-wrap { height: 58px; }
+  .hud-abilities-row { gap: 4px; }
+  .ab-btn, .ab-slot-wrap.is-passive .ab-btn { width: clamp(30px, 7vw, 44px); height: clamp(30px, 7vw, 44px); }
+  .ab-pips { gap: 1px; }
+  .ab-pip { width: 4px; }
 }

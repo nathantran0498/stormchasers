@@ -54,19 +54,23 @@ export class HudUI {
         <div class="hud-tooltip hidden" id="hud-tooltip"></div>
 
         <div class="hud-champ-box">
+          <strong class="hud-champ-name" id="hud-champ-name"></strong>
+          <div class="hud-stats-grid">
+            <div class="stat-cell" title="Attack damage"><span class="stat-k">AD</span><span class="stat-v" id="stat-ad">0</span></div>
+            <div class="stat-cell" title="Ability power"><span class="stat-k">AP</span><span class="stat-v" id="stat-ap">0</span></div>
+            <div class="stat-cell" title="Armor"><span class="stat-k">ARM</span><span class="stat-v" id="stat-arm">0</span></div>
+            <div class="stat-cell" title="Magic resistance"><span class="stat-k">MR</span><span class="stat-v" id="stat-mr">0</span></div>
+            <div class="stat-cell" title="Attack speed"><span class="stat-k">AS</span><span class="stat-v" id="stat-as">0</span></div>
+            <div class="stat-cell" title="Movement speed"><span class="stat-k">MS</span><span class="stat-v" id="stat-ms">0</span></div>
+          </div>
+        </div>
+
+        <div class="hud-medallion">
           <div class="hud-portrait-wrap">
             <img id="hud-portrait" alt="Champion" />
             <div class="hud-level-badge" id="hud-level">1</div>
           </div>
           <div class="hud-xp-bar"><div class="hud-xp-fill" id="hud-xp-fill"></div></div>
-          <div class="hud-stats-grid">
-            <div class="stat-cell"><span class="stat-k">AD</span><span class="stat-v" id="stat-ad">0</span></div>
-            <div class="stat-cell"><span class="stat-k">AP</span><span class="stat-v" id="stat-ap">0</span></div>
-            <div class="stat-cell"><span class="stat-k">ARM</span><span class="stat-v" id="stat-arm">0</span></div>
-            <div class="stat-cell"><span class="stat-k">MR</span><span class="stat-v" id="stat-mr">0</span></div>
-            <div class="stat-cell"><span class="stat-k">AS</span><span class="stat-v" id="stat-as">0</span></div>
-            <div class="stat-cell"><span class="stat-k">MS</span><span class="stat-v" id="stat-ms">0</span></div>
-          </div>
         </div>
 
         <div class="hud-center-deck">
@@ -106,6 +110,7 @@ export class HudUI {
   buildAbilityButtons(world) {
     const player = world.player;
     this.lastBoundChampId = player.championId;
+    this.root.querySelector('#hud-champ-name').textContent = player.name;
     const row = this.root.querySelector('#hud-abilities-row');
     row.innerHTML = ['P', 'Q', 'W', 'E', 'R']
       .map((slot) => {
