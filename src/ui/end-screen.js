@@ -45,8 +45,8 @@ export class EndScreenUI {
           </div>
         </div>
         <div class="end-actions">
-          <button class="end-btn primary" id="btn-play-again">PLAY AGAIN</button>
-          <button class="end-btn" id="btn-back-cs">CHAMPION SELECT</button>
+          <button class="end-btn primary" id="btn-play-again">CHOOSE CHAMPION</button>
+          <button class="end-btn" id="btn-back-cs">HOME</button>
         </div>
       </div>
     `;

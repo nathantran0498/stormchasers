@@ -4,6 +4,7 @@
  */
 
 import { getChampionAsset } from '../../assets/sprites/champions.js';
+import { escapeHtml } from './html.js';
 import { getAbilityIcon } from '../../assets/icons/ability-icons.js';
 import { TARGET_TYPES } from '../data/constants.js';
 import { describeAbility } from './ability-description.js';
@@ -15,11 +16,12 @@ import {
 } from '../engine/ability-system.js';
 
 export class HudUI {
-  constructor(rootEl, { camera, uiState, onSelectChampScreen }) {
+  constructor(rootEl, { camera, uiState, onSelectChampScreen, onSaveGame }) {
     this.root = rootEl;
     this.camera = camera;
     this.uiState = uiState;
     this.onSelectChampScreen = onSelectChampScreen;
+    this.onSaveGame = onSaveGame;
     this.lastBoundChampId = null;
 
     this.buildShell();
@@ -38,7 +40,8 @@ export class HudUI {
           <span id="hud-timer">00:00</span>
         </div>
         <button class="hud-mini-btn" id="btn-cam-lock" title="Toggle Camera Lock (Y). Free camera: screen edges, left-/middle-drag, arrow keys or minimap.">Cam: Locked</button>
-        <button class="hud-mini-btn" id="btn-quit-match">Champ Select</button>
+        <button class="hud-mini-btn" id="btn-save-game">Save &amp; download</button>
+        <button class="hud-mini-btn" id="btn-quit-match">Home</button>
       </div>
 
       <div class="hud-feed" id="hud-feed"></div>
@@ -86,6 +89,7 @@ export class HudUI {
     this.root.querySelector('#btn-quit-match').addEventListener('click', () => {
       this.onSelectChampScreen();
     });
+    this.root.querySelector('#btn-save-game').addEventListener('click', () => this.onSaveGame());
   }
 
   show() {
@@ -296,7 +300,7 @@ export class HudUI {
     const feedEl = this.root.querySelector('#hud-feed');
     feedEl.innerHTML = world.feed
       .slice(0, 4)
-      .map((f) => `<div class="feed-item tone-${f.tone}">${f.text}</div>`)
+      .map((f) => `<div class="feed-item tone-${['normal', 'highlight'].includes(f.tone) ? f.tone : 'normal'}">${escapeHtml(f.text)}</div>`)
       .join('');
     if (this.uiState.hoveredAbilitySlot) this.renderTooltip(world, this.uiState.hoveredAbilitySlot);
 

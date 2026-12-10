@@ -11,6 +11,14 @@ Because modern browsers block ES module imports over `file://`, serve the folder
 - **Windows Quick Start**: Double-click `Launch Game.bat` (uses built-in Windows PowerShell `HttpListener` on `http://127.0.0.1:8765/` and opens your browser).
 - **Or any static server**: e.g. `npx serve .` or `python -m http.server 8765`.
 
+## Launcher and saves
+
+The English launcher opens with a summoner name and avatar. This is a local profile, stored in the current browser. Import a Stormchasers JSON save on the sign-in screen to bring a profile and saved match to another device. The home page shows the summoner and the most recent saved match, with a Resume Match action for an unfinished game.
+
+Choose **1v1 — Ancient Ruin** to enter blind pick. **3v3 — Ancient Ruin** and **5v5 — Fallen Relics** are locked and gray. The available roster is sorted alphabetically, with your champion on the left and a hidden opponent on the right. Lock-in selects an AI opponent and reveals both champions on the loading screen. Mirror picks are allowed. Hover, focus or tap the passive and ability icons for qualitative English descriptions based on the original kits, without damage amounts, cooldowns, costs or formulas. In-game tooltips retain calculated combat values.
+
+Use **Save & download** during a match to store a checkpoint and download a portable JSON file. The game also saves every twenty seconds, when returning Home, at match end and when leaving the page. Resume restores champion progression, units, cooldowns, pending attacks/casts, projectiles, zones, and wave state. Projectile hit sets and the entity ID sequence are restored to prevent duplicate hits or IDs. Save files are versioned and validated before replacing the current profile. A save contains only local game data; the launcher does not use an online account server.
+
 ## Controls
 
 - **Right-Click**: Move to ground location or select an enemy to attack.
@@ -18,16 +26,19 @@ Because modern browsers block ES module imports over `file://`, serve the folder
 - **Q / W / E / R**: Cast abilities toward cursor / target.
 - **+ Button or Ctrl + Q / W / E / R**: Rank up abilities (Q/W/E up to rank 5; R up to rank 3 unlocked at Lv 6, 11, 16).
 - **S**: Stop moving/attacking.
+- **Save & download**: Save the current match locally and download its JSON file.
+- **Home**: Save progress and return to mode selection.
 - **Y**: Toggle Camera Lock (hold **Space** to snap to champion). With the camera unlocked, move the pointer to a screen edge, hold the left or middle mouse button and drag, use arrow keys, or click the minimap to pan.
 
 ## Architecture
 
 - `src/data/`: Pure data-driven configs (`constants.js`, `map-config.js`, `minions-data.js`, `champions/*.js`).
 - `assets/`: Separate placeholder SVG icons and sprite definitions (`icons/ability-icons.js`, `sprites/*.js`).
-- `assets/art/`: Generated PNG terrain, blue/red structure and minion atlas (4×2), and champion animation atlases with 10 actions × 10 source poses (100 per champion). Atlas guides register uneven gutters, isolate silhouettes and align feet. Images and prepared frame caches load before Champion Select. Portrait images are generated reframings of the supplied splash references.
+- `assets/art/`: Generated PNG terrain, blue/red structure and minion atlas (4×2), and champion animation atlases with 10 actions × 10 source poses (100 per champion). Atlas guides register uneven gutters, isolate silhouettes and align feet. Images and prepared frame caches load before the launcher. Portrait images are generated reframings of the supplied splash references.
 - `src/engine/`: Pure gameplay simulation (`game-world.js`, `combat.js`, `ability-system.js`, `status-effects.js`, `stats.js`, `ai.js`, `entities.js`, `math.js`).
 - `src/render/`: Canvas 2D world & minimap renderers (`camera.js`, `world-renderer.js`, `minimap-renderer.js`).
-- `src/input/` & `src/ui/`: Input controller, Champion Select, HUD, Target Panel, Victory/Defeat modal.
+- `src/input/` & `src/ui/`: Input controller, summoner launcher, blind pick, loading, HUD, Target Panel, Victory/Defeat modal.
+- `src/persistence/`: Versioned local profile and match save serialization, validation and restoration.
 
 ## Combat timing
 
@@ -68,3 +79,5 @@ All turrets have a 380-unit center-to-center attack range. Both minion types acq
 The chemical pool has ten looping liquid frames, small seeded bubbles and soft vapor. Impact flipbooks interpolate premultiplied alpha and composite once with source-over. Isolated cells, transparent gutters, alpha cleanup and feathering remove rectangular texture borders. AoE and pool particles clip to their ground hit disks, frost waves clip to their traveled hit strip, and impact particles clip to the declared impact radius around the visible contact point. Upright character status art has its own local visual volume.
 
 Canvas regressions can be run with `python tests/rendering-browser.py` using Python Playwright and Chromium at `/usr/bin/chromium`. They check 300 distinct champion poses, 34 VFX cells, transparent borders, loop continuity and pixel containment. Gameplay regressions use `node --test tests/*.test.mjs`.
+
+Launcher end-to-end checks run with `python tests/frontend-browser.py`. They cover English qualitative tooltips, hidden enemy picks, locked modes, profile persistence, JSON download/import, restored progression, and desktop/mobile layouts.

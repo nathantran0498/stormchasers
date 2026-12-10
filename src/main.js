@@ -17,6 +17,7 @@ import { visualAssetsReady, ANNALITA_PORTRAIT, createChampionPortrait, ANNALITA_
 import { prepareChampionFrames } from './render/champion-frames.js';
 import { prepareEffectFrames } from './render/fx-textures.js';
 import { CHAMPION_ASSETS } from '../assets/sprites/champions.js';
+import { createSave, restoreWorld, readLocalSave, writeLocalSave } from './persistence/save-game.js';
 
 const gameScreen = document.getElementById('game-screen');
 const champSelectRoot = document.getElementById('champ-select-screen');
@@ -31,7 +32,11 @@ const worldRenderer = new WorldRenderer(worldCanvas);
 const minimapRenderer = new MinimapRenderer(minimapCanvas);
 
 let world = null;
-let lastMatchConfig = { playerChampionId: 'annalita', enemyChampionId: 'slayther' };
+let latestSave = null;
+try { latestSave = readLocalSave(window.localStorage); } catch { /* Session can still run without browser storage. */ }
+let nextAutosaveTime = 20;
+let endSaved = false;
+let toastTimer;
 
 const uiState = {
   pendingCastSlot: null,
@@ -49,16 +54,25 @@ const targetPanel = new TargetPanelUI(targetPanelRoot);
 const hud = new HudUI(hudRoot, {
   camera,
   uiState,
-  onSelectChampScreen: returnToChampSelect,
+  onSelectChampScreen: returnToHome,
+  onSaveGame: () => saveCurrentMatch({ download: true }),
 });
 
 const endScreen = new EndScreenUI(endScreenRoot, {
-  onPlayAgain: () => startMatch(lastMatchConfig),
-  onChampSelect: returnToChampSelect,
+  onPlayAgain: () => { returnToHome(); champSelect.showPick(); },
+  onChampSelect: returnToHome,
 });
 
 const champSelect = new ChampSelectUI(champSelectRoot, {
   onStartMatch: startMatch,
+  getSave: () => latestSave,
+  onLogin: profile => persistSave(latestSave ? { ...latestSave, profile } : createSave(profile)),
+  onImportSave: save => persistSave(save),
+  onResume: save => {
+    try { activateWorld(restoreWorld(save.match)); }
+    catch { showToast('Unable to resume this match. Please import a valid save.'); }
+  },
+  onExportSave: () => { if (latestSave) downloadSave(latestSave); },
 });
 
 const input = new InputController({
@@ -80,31 +94,81 @@ function resizeCanvas() {
 window.addEventListener('resize', resizeCanvas);
 resizeCanvas();
 
+function showToast(message) {
+  let toast = document.getElementById('save-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'save-toast'; toast.className = 'sc-toast';
+    toast.setAttribute('role', 'status'); toast.setAttribute('aria-live', 'polite');
+    document.body.append(toast);
+  }
+  toast.textContent = message;
+  toast.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.add('hidden'), 4500);
+}
+
+function persistSave(save, quiet = false) {
+  latestSave = save;
+  try { writeLocalSave(window.localStorage, save); return true; }
+  catch {
+    if (!quiet) showToast('Browser storage is unavailable. Download a save file to keep your progress.');
+    return false;
+  }
+}
+
+function downloadSave(save) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(save, null, 2)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url; link.download = 'Stormchasers-save.json';
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function saveCurrentMatch({ download = false, quiet = false } = {}) {
+  if (!world || !champSelect.profile) return;
+  const save = createSave(champSelect.profile, world);
+  const stored = persistSave(save, quiet || download);
+  if (download) {
+    downloadSave(save);
+    showToast(stored ? 'Match saved. Save file downloaded.' : 'Save file downloaded. Browser storage is unavailable.');
+  }
+}
+
 function startMatch(config) {
-  lastMatchConfig = config;
-  world = new GameWorld(config);
+  activateWorld(new GameWorld(config));
+  saveCurrentMatch({ quiet: true });
+}
+
+function activateWorld(nextWorld) {
+  world = nextWorld;
   input.resetPointer();
   uiState.pendingCastSlot = null;
   uiState.hoveredAbilitySlot = null;
   camera.locked = true;
   camera.snapTo(world.player);
-
+  nextAutosaveTime = world.elapsedTime + 20;
+  endSaved = false;
   champSelect.hide();
   gameScreen.classList.remove('hidden');
+  hud.lastBoundChampId = null;
   hud.show();
   endScreen.reset();
   hud.update(world);
   targetPanel.update(world);
 }
 
-function returnToChampSelect() {
+function returnToHome() {
+  saveCurrentMatch();
   world = null;
   input.resetPointer();
   endScreen.reset();
   hud.hide();
   gameScreen.classList.add('hidden');
-  champSelect.show();
+  champSelect.showHome();
 }
+
+window.addEventListener('beforeunload', () => saveCurrentMatch({ quiet: true }));
 
 let lastTime = performance.now();
 function frame(now) {
@@ -120,7 +184,12 @@ function frame(now) {
     hud.update(world);
     targetPanel.update(world);
 
+    if (world.phase === 'playing' && world.elapsedTime >= nextAutosaveTime) {
+      saveCurrentMatch({ quiet: true });
+      nextAutosaveTime = world.elapsedTime + 20;
+    }
     if (world.phase === 'ended') {
+      if (!endSaved) { saveCurrentMatch({ quiet: true }); endSaved = true; }
       endScreen.show(world);
     }
   }
@@ -128,12 +197,12 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-champSelectRoot.textContent = 'Loading Stormchasers…';
+champSelectRoot.innerHTML = '<div class="sc-boot"><img src="assets/art/stormchasers-emblem.png" alt="" /><h1>STORMCHASERS</h1><p>Preparing your journey…</p></div>';
 champSelectRoot.setAttribute('role', 'status');
 Promise.all([
   visualAssetsReady,
-  document.fonts.load('400 14px "Be Vietnam Pro"', 'Stormchasers Đấu trường'),
-  document.fonts.load('700 14px "Be Vietnam Pro"', 'Stormchasers Đấu trường'),
+  document.fonts.load('400 14px "Be Vietnam Pro"', 'Stormchasers'),
+  document.fonts.load('700 14px "Be Vietnam Pro"', 'Stormchasers'),
 ]).then(() => {
   for (const [id, sheet] of Object.entries({ annalita: ANNALITA_SHEET, slayther: SLAYTHER_SHEET, reeva: REEVA_SHEET })) {
     prepareChampionFrames(sheet.image, id);
@@ -144,7 +213,7 @@ Promise.all([
   CHAMPION_ASSETS.slayther.portrait = createChampionPortrait(0);
   CHAMPION_ASSETS.reeva.portrait = createChampionPortrait(1);
   champSelectRoot.removeAttribute('role');
-  champSelect.show();
+  champSelect.showLogin(latestSave);
   lastTime = performance.now();
   requestAnimationFrame(frame);
 }).catch((error) => {

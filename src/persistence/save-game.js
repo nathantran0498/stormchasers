@@ -1,0 +1,163 @@
+import { GameWorld } from '../engine/game-world.js';
+import { CHAMPION_LIST, getChampionDef } from '../data/champions/index.js';
+import { getEntitySequence, setEntitySequence } from '../engine/entities.js';
+import { getXpForNextLevel } from '../data/constants.js';
+import { MAP_CONFIG } from '../data/map-config.js';
+import { MINION_TYPES } from '../data/minions-data.js';
+
+export const SAVE_VERSION = 1;
+export const SAVE_STORAGE_KEY = 'stormchasers.save.v1';
+export const MAX_SAVE_BYTES = 4 * 1024 * 1024;
+const WORLD_KEYS = ['phase', 'winner', 'elapsedTime', 'waveCount', 'nextWaveTime', 'pendingSpawns', 'selectedTargetId', 'feed', 'champions', 'minions', 'structures', 'projectiles', 'zones', 'vfx'];
+const COLLECTIONS = ['champions', 'minions', 'structures', 'projectiles', 'zones', 'vfx', 'pendingSpawns', 'feed'];
+const CHAMPION_IDS = CHAMPION_LIST.map(champion => champion.id);
+const AVATARS = ['emblem', ...CHAMPION_IDS];
+
+export function normalizeProfile(profile) {
+  const name = typeof profile?.name === 'string' ? profile.name.normalize('NFC').trim() : '';
+  if ([...name].length < 2 || [...name].length > 24 || !/^[\p{L}\p{N} _.'-]+$/u.test(name)) {
+    throw new Error("Use 2 to 24 characters: letters, numbers, spaces, or . _ ' -");
+  }
+  if (!AVATARS.includes(profile?.avatar)) throw new Error('Invalid summoner avatar.');
+  return { name, avatar: profile.avatar };
+}
+
+function requireValue(value, message = 'The saved match data is invalid.') {
+  if (!value) throw new Error(message);
+}
+const finite = (value, minimum = 0, maximum = 1e12) => typeof value === 'number' && Number.isFinite(value) && value >= minimum && value <= maximum;
+
+function validateTree(value, depth = 0, budget = { remaining: 180000 }) {
+  requireValue(depth < 22 && --budget.remaining > 0, 'The save file contains too much nested data.');
+  if (typeof value === 'number') requireValue(Number.isFinite(value));
+  if (typeof value === 'string') requireValue(value.length < 10000);
+  if (value && typeof value === 'object') {
+    for (const [key, child] of Object.entries(value)) {
+      requireValue(!['__proto__', 'prototype', 'constructor'].includes(key), 'The save file contains an invalid field.');
+      validateTree(child, depth + 1, budget);
+    }
+  }
+}
+
+function validateSnapshot(snapshot) {
+  requireValue(snapshot && typeof snapshot === 'object');
+  requireValue(['playing', 'ended'].includes(snapshot.phase));
+  requireValue([null, 'blue', 'red'].includes(snapshot.winner));
+  requireValue(finite(snapshot.elapsedTime) && finite(snapshot.nextWaveTime) && Number.isInteger(snapshot.waveCount) && snapshot.waveCount >= 0);
+  requireValue(Number.isSafeInteger(snapshot.entitySequence) && snapshot.entitySequence > 0);
+  for (const key of COLLECTIONS) requireValue(Array.isArray(snapshot[key]) && snapshot[key].length <= (key === 'feed' ? 6 : 2000));
+  requireValue(snapshot.champions.length === 2 && snapshot.structures.length === 6);
+  const ids = new Set();
+  for (const unit of [...snapshot.champions, ...snapshot.minions, ...snapshot.structures, ...snapshot.projectiles, ...snapshot.zones]) {
+    requireValue(unit && typeof unit.id === 'string' && /^[a-zA-Z0-9_-]{1,90}$/.test(unit.id) && !ids.has(unit.id));
+    const suffix = unit.id.match(/_(\d+)$/)?.[1];
+    if (suffix) requireValue(Number.isSafeInteger(Number(suffix)) && Number(suffix) < Number.MAX_SAFE_INTEGER - 100000);
+    ids.add(unit.id);
+    requireValue(finite(unit.x, -10000, 10000) && finite(unit.y, -10000, 10000) && typeof unit.alive === 'boolean');
+    requireValue(['blue', 'red'].includes(unit.team));
+  }
+  for (const champion of snapshot.champions) {
+    requireValue(champion.kind === 'champion' && CHAMPION_IDS.includes(champion.championId));
+    requireValue(Number.isInteger(champion.level) && champion.level >= 1 && champion.level <= 18);
+    requireValue(finite(champion.hp) && finite(champion.mana) && finite(champion.xp) && finite(champion.respawnTimer, -1));
+    requireValue(typeof champion.isPlayer === 'boolean' && Array.isArray(champion.effects));
+    for (const key of ['kills', 'deaths', 'cs', 'skillPoints']) requireValue(Number.isInteger(champion[key]) && finite(champion[key]));
+    for (const key of ['spawnX', 'spawnY', 'radius', 'xpToNext']) {
+      requireValue(key === 'xpToNext' && champion.level === 18 && champion[key] === null || finite(champion[key]));
+    }
+    for (const slot of ['Q', 'W', 'E', 'R']) {
+      requireValue(Number.isInteger(champion.ranks?.[slot]) && champion.ranks[slot] >= 0 && champion.ranks[slot] <= (slot === 'R' ? 3 : 5));
+      requireValue(finite(champion.cooldowns?.[slot]));
+    }
+  }
+  requireValue(snapshot.champions.filter(c => c.isPlayer && c.team === 'blue').length === 1);
+  requireValue(snapshot.champions.filter(c => !c.isPlayer && c.team === 'red').length === 1);
+  for (const unit of [...snapshot.minions, ...snapshot.structures]) {
+    requireValue(finite(unit.hp) && finite(unit.maxHp, 1) && finite(unit.radius, 1) && Array.isArray(unit.effects));
+    if (unit.kind === 'minion') requireValue(['melee', 'caster'].includes(unit.minionType));
+    else requireValue(unit.kind === 'structure' && MAP_CONFIG.structures.some(config => config.id === unit.id && config.kind === unit.structureKind && config.team === unit.team));
+    for (const key of ['attackDamage', 'attackRange', 'attackSpeed', 'armor', 'magicResist']) requireValue(finite(unit[key]));
+  }
+  for (const unit of [...snapshot.champions, ...snapshot.minions, ...snapshot.structures]) {
+    requireValue(finite(unit.attackCooldown) && finite(unit.facing, -1e6, 1e6) && unit.effects.length <= 100);
+    for (const effect of unit.effects) requireValue(effect && typeof effect.type === 'string' && finite(effect.remaining, -1));
+    if (unit.pendingAction) {
+      requireValue(['attack', 'ability'].includes(unit.pendingAction.kind) && finite(unit.pendingAction.releaseAt));
+      if (unit.pendingAction.kind === 'ability') {
+        requireValue(['Q', 'W', 'E', 'R'].includes(unit.pendingAction.slot) && unit.pendingAction.payload && typeof unit.pendingAction.payload === 'object');
+        requireValue(Number.isInteger(unit.pendingAction.rank) && unit.pendingAction.rank >= 1 && unit.pendingAction.rank <= (unit.pendingAction.slot === 'R' ? 3 : 5));
+      }
+    }
+    if (unit.activeLeap) for (const key of ['startX', 'startY', 'elapsed', 'startedAt', 'threshold', 'maxRange']) requireValue(finite(unit.activeLeap[key]));
+    if (unit.activeLeap) requireValue(finite(unit.activeLeap.duration, 0.001));
+  }
+  for (const minion of snapshot.minions) requireValue(minion.kind === 'minion' && finite(minion.moveSpeed) && Number.isInteger(minion.waypointIndex));
+  for (const projectile of snapshot.projectiles) {
+    requireValue(['basic', 'targetedAbility', 'frostWave'].includes(projectile.kind) && finite(projectile.speed) && finite(projectile.radius));
+    requireValue(Array.isArray(projectile.hitIds) && projectile.hitIds.length <= 2000 && projectile.hitIds.every(id => typeof id === 'string'));
+  }
+  for (const zone of snapshot.zones) requireValue(['pillar_of_ice', 'chemical_strand'].includes(zone.kind) && finite(zone.elapsed) && finite(zone.duration, 0.001) && finite(zone.radius));
+  for (const item of snapshot.feed) requireValue(typeof item.text === 'string' && typeof item.tone === 'string' && finite(item.time));
+  for (const item of snapshot.pendingSpawns) requireValue(item && ['melee', 'caster'].includes(item.type) && finite(item.delay, -1) && finite(item.elapsedMin));
+  for (const effect of snapshot.vfx) {
+    requireValue(effect && typeof effect.type === 'string' && finite(effect.duration, 0.001) && finite(effect.elapsed));
+    if ('radius' in effect) requireValue(finite(effect.radius));
+    if ('width' in effect) requireValue(finite(effect.width));
+  }
+}
+
+export function snapshotWorld(world) {
+  const snapshot = Object.fromEntries(WORLD_KEYS.map(key => [key, world[key]]));
+  snapshot.entitySequence = getEntitySequence();
+  return JSON.parse(JSON.stringify(snapshot, (key, value) => key === 'def' ? undefined : value instanceof Set ? [...value] : value));
+}
+
+export function createSave(profile, world = null) {
+  return { format: 'stormchasers', version: SAVE_VERSION, savedAt: new Date().toISOString(), profile: normalizeProfile(profile), match: world ? snapshotWorld(world) : null };
+}
+
+export function parseSave(text) {
+  requireValue(typeof text === 'string' && new TextEncoder().encode(text).length <= MAX_SAVE_BYTES, 'Save files must be smaller than 4 MB.');
+  let save;
+  try { save = JSON.parse(text); } catch { throw new Error('Unable to read the JSON file. Please choose a Stormchasers save.'); }
+  validateTree(save);
+  requireValue(save?.format === 'stormchasers' && save.version === SAVE_VERSION, 'This is not a supported Stormchasers save.');
+  requireValue(typeof save.savedAt === 'string' && Number.isFinite(Date.parse(save.savedAt)), 'Invalid save date.');
+  const profile = normalizeProfile(save.profile);
+  if (save.match !== null) validateSnapshot(save.match);
+  return { format: 'stormchasers', version: SAVE_VERSION, savedAt: save.savedAt, profile, match: save.match };
+}
+
+export function restoreWorld(snapshot) {
+  validateTree(snapshot);
+  validateSnapshot(snapshot);
+  const data = structuredClone(snapshot);
+  const player = data.champions.find(c => c.isPlayer);
+  const enemy = data.champions.find(c => !c.isPlayer);
+  const world = new GameWorld({ playerChampionId: player.championId, enemyChampionId: enemy.championId });
+  for (const key of WORLD_KEYS) world[key] = data[key];
+  for (const champion of world.champions) {
+    champion.def = getChampionDef(champion.championId);
+    champion.name = champion.def.name;
+    champion.xpToNext = getXpForNextLevel(champion.level);
+  }
+  for (const minion of world.minions) minion.name = MINION_TYPES[minion.minionType].name;
+  for (const structure of world.structures) structure.name = MAP_CONFIG.structures.find(config => config.id === structure.id).name;
+  world.player = world.champions.find(c => c.isPlayer);
+  world.enemyBot = world.champions.find(c => !c.isPlayer);
+  for (const projectile of world.projectiles) projectile.hitIds = new Set(projectile.hitIds);
+  const maximumSuffix = Math.max(0, ...[...world.getAllUnits(), ...world.projectiles, ...world.zones].map(unit => Number(unit.id.match(/_(\d+)$/)?.[1] ?? 0)));
+  setEntitySequence(Math.max(data.entitySequence, maximumSuffix + 1));
+  return world;
+}
+
+export function readLocalSave(storage) {
+  try {
+    const text = storage.getItem(SAVE_STORAGE_KEY);
+    return text ? parseSave(text) : null;
+  } catch { return null; }
+}
+
+export function writeLocalSave(storage, save) {
+  storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(save));
+}

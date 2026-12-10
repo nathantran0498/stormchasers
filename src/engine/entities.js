@@ -13,6 +13,9 @@ export function resetEntityIds() {
   nextEntitySeq = 1;
 }
 
+export function getEntitySequence() { return nextEntitySeq; }
+export function setEntitySequence(value) { nextEntitySeq = value; }
+
 export function createId(prefix) {
   const id = `${prefix}_${nextEntitySeq}`;
   nextEntitySeq += 1;

@@ -18,7 +18,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=Path.
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.on('response', lambda r: errors.append(str(r.status)+' '+r.url) if r.status >= 400 else None)
         page.goto(f'http://127.0.0.1:{server.server_port}/')
-        page.wait_for_selector('#btn-start-match')
+        page.wait_for_selector('#btn-login')
         result = page.evaluate('''async () => {
           const assets = await import('/assets/sprites/visual-assets.js');
           await assets.visualAssetsReady;
