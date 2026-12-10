@@ -1,3 +1,6 @@
+import { WORLD_SIZE } from '../src/data/map-config.js';
+// Translate legacy combat fixtures onto the centerline of the extended map.
+const MAP_SHIFT = (WORLD_SIZE - 2800) / 2;
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHAMPIONS } from '../src/data/champions/index.js';
@@ -17,8 +20,8 @@ const expectedGeometry={
 };
 const setup=(id,distance=100)=>{
   const world=new GameWorld({playerChampionId:id,enemyChampionId:'slayther'});
-  Object.assign(world.player,{x:1400,y:1400,level:6,ranks:{Q:1,W:1,E:1,R:1},mana:9999});
-  Object.assign(world.enemyBot,{x:1400+distance,y:1400});
+  Object.assign(world.player,{x:1400 + MAP_SHIFT,y:1400 + MAP_SHIFT,level:6,ranks:{Q:1,W:1,E:1,R:1},mana:9999});
+  Object.assign(world.enemyBot,{x:1400 + MAP_SHIFT+distance,y:1400 + MAP_SHIFT});
   return world;
 };
 
@@ -50,16 +53,16 @@ test('ground-placement casts clamp to the new ranges and create their configured
   for(const [id,range,radius]of [['annalita',300,150],['reeva',325,135]]){
     const world=setup(id);
     // Cast along the lane so its edge does not shorten the range clamp.
-    assert.equal(castAbility(world,world.player,'W',{x:2400,y:400}).ok,true);
+    assert.equal(castAbility(world,world.player,'W',{x:2400 + MAP_SHIFT,y:400 + MAP_SHIFT}).ok,true);
     world.elapsedTime=world.player.pendingAction.releaseAt;updateAbilityCasts(world);
     close(Math.hypot(world.zones[0].x-world.player.x,world.zones[0].y-world.player.y),range);
     close(world.zones[0].radius,radius);
   }
 });
 
-test('minions use 70 percent visual scale, attack ranges and body radii',()=>{
-  close(MINION_DRAW_HEIGHT,61*.7);close(MINION_DRAW_WIDTH,52*.7);
-  for(const [type,range,radius]of [['melee',95*.7,17*.7],['caster',340*.7,15*.7]]){
+test('minions use doubled visual scale, requested attack ranges and matching body radii',()=>{
+  close(MINION_DRAW_HEIGHT,61*1.4);close(MINION_DRAW_WIDTH,52*1.4);
+  for(const [type,range,radius]of [['melee',130,17*1.4],['caster',300,15*1.4]]){
     const unit=createMinion(type,'blue');close(unit.attackRange,range);close(unit.radius,radius);
   }
 });
@@ -71,8 +74,8 @@ test('resuming older saves upgrades minion geometry to the current balance',()=>
   world.minions=[melee,caster];
   const save=parseSave(JSON.stringify(createSave({name:'Scale Test',avatar:'emblem'},world)));
   const restored=restoreWorld(save.match);
-  close(restored.minions[0].attackRange,66.5);close(restored.minions[1].attackRange,238);
-  close(restored.minions[0].radius,11.9);close(restored.minions[1].radius,10.5);
+  close(restored.minions[0].attackRange,130);close(restored.minions[1].attackRange,300);
+  close(restored.minions[0].radius,23.8);close(restored.minions[1].radius,21);
   assert.equal(restored.minions[0].hp,123);assert.equal(restored.minions[1].hp,234);
 });
 

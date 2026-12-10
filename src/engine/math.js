@@ -2,7 +2,7 @@
  * Pure 2D geometry and math helpers for simulation.
  */
 
-import { MAP_CONFIG, WORLD_SIZE } from '../data/map-config.js';
+import { MAP_CONFIG, WORLD_SIZE, BASE_PLAZA_RADIUS } from '../data/map-config.js';
 
 export function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val));
@@ -67,7 +67,7 @@ export function constrainToPlayableLane(x, y, radius = 0) {
 
   const bluePlaza = MAP_CONFIG.laneStart;
   const redPlaza = MAP_CONFIG.laneEnd;
-  const plazaRadius = 350 - pad;
+  const plazaRadius = BASE_PLAZA_RADIUS - pad;
 
   const dBlue = Math.hypot(cx - bluePlaza.x, cy - bluePlaza.y);
   const dRed = Math.hypot(cx - redPlaza.x, cy - redPlaza.y);

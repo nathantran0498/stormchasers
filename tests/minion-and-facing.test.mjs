@@ -1,3 +1,6 @@
+import { WORLD_SIZE } from '../src/data/map-config.js';
+// Translate legacy combat fixtures onto the centerline of the extended map.
+const MAP_SHIFT = (WORLD_SIZE - 2800) / 2;
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameWorld } from '../src/engine/game-world.js';
@@ -27,8 +30,8 @@ test('sprite mirroring retains direction near vertical movement but allows delib
 test('ranged bot maintains aim toward its opponent during backward movement', () => {
   const world = new GameWorld({ playerChampionId: 'slayther', enemyChampionId: 'reeva' });
   world.structures = [];
-  world.player.x = 1500; world.player.y = 1300;
-  world.enemyBot.x = 1580; world.enemyBot.y = 1220;
+  world.player.x = 1500 + MAP_SHIFT; world.player.y = 1300 + MAP_SHIFT;
+  world.enemyBot.x = 1580 + MAP_SHIFT; world.enemyBot.y = 1220 + MAP_SHIFT;
   world.enemyBot.skillPoints = 0;
   world.enemyBot.cooldowns = { Q: 99, W: 99, E: 99, R: 99 };
   world.enemyBot.attackCooldown = 1;
@@ -45,7 +48,7 @@ test('low-health retreat has a recovery threshold instead of oscillating at 25%'
   const world = new GameWorld({ playerChampionId: 'slayther', enemyChampionId: 'reeva' });
   world.structures = [];
   const bot = world.enemyBot;
-  bot.x = 1600; bot.y = 1200;
+  bot.x = 1600 + MAP_SHIFT; bot.y = 1200 + MAP_SHIFT;
   const maximum = computeUnitStats(bot).maxHp;
   bot.hp = maximum * 0.249;
   updateBotChampionsAI(world, 0.016);
@@ -62,8 +65,8 @@ test('minion windups release the attack and projectile at the correct animation 
   for (const type of ['melee', 'caster']) {
     const world = new GameWorld({ playerChampionId: 'annalita', enemyChampionId: 'slayther' });
     const minion = createMinion(type, 'blue');
-    minion.x = 1400; minion.y = 1400;
-    world.enemyBot.x = 1450; world.enemyBot.y = 1400;
+    minion.x = 1400 + MAP_SHIFT; minion.y = 1400 + MAP_SHIFT;
+    world.enemyBot.x = 1450 + MAP_SHIFT; world.enemyBot.y = 1400 + MAP_SHIFT;
     world.minions = [minion];
     const target = world.enemyBot;
     const hp = target.hp;

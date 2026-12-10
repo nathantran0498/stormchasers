@@ -11,14 +11,15 @@ import { computeUnitStats } from '../engine/stats.js';
 import { isImmobilized, isUntargetable } from '../engine/status-effects.js';
 import { isStructureProtected } from '../engine/combat.js';
 import { dist } from '../engine/math.js';
-import { TERRAIN, UNIT_SHEET, drawSheetCell } from '../../assets/sprites/visual-assets.js';
+import { UNIT_SHEET, drawSheetCell } from '../../assets/sprites/visual-assets.js';
 import { drawCombatProjectile, drawImpact, drawAbilityEffect, drawChampionBuffs, drawWindup, drawMeleeSwing, drawMuzzleFlash } from './combat-effects.js';
 import { MinionSprite } from './minion-sprite.js';
 import { drawVfxTexture, clipEffectDisk, clipEffectStrip } from './fx-textures.js';
 import { drawChemicalPool } from './chemical-pool.js';
 import { ChampionSprite } from './champion-sprite.js';
-import { drawTurretSprite } from './structure-sprite.js';
+import { drawTurretSprite, drawTurretDestruction } from './structure-sprite.js';
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
+import { drawTerrainArt } from './terrain-art.js';
 
 export class WorldRenderer {
   constructor(canvas) {
@@ -38,8 +39,9 @@ export class WorldRenderer {
     ctx.fillRect(0, 0, w, h);
 
     // Apply camera transform
-    ctx.translate(w * 0.5 - camera.x, h * 0.5 - camera.y * GROUND_Y_SCALE);
-    ctx.scale(1, GROUND_Y_SCALE);
+    ctx.translate(w * 0.5, h * 0.5);
+    ctx.scale(camera.zoom, camera.zoom * GROUND_Y_SCALE);
+    ctx.translate(-camera.x, -camera.y);
 
     this.drawMapTerrain(ctx, camera, world);
     this.drawZones(ctx, world);
@@ -49,7 +51,7 @@ export class WorldRenderer {
     // Draw structures, minions, champions sorted by Y for crisp overlap
     const units = [
       ...world.structures,
-      ...world.minions.filter((m) => m.alive),
+      ...world.minions.filter((m) => m.alive || world.elapsedTime - m.visualEvent?.time < m.visualEvent?.duration),
       ...world.champions.filter((c) => c.alive ||
         (world.elapsedTime - c.visualEvent?.time < 2.4)),
     ].sort((a, b) => a.y - b.y);
@@ -84,7 +86,7 @@ export class WorldRenderer {
   }
 
   drawMapTerrain(ctx, camera, world) {
-    ctx.drawImage(TERRAIN.image, 0, 0, WORLD_SIZE, WORLD_SIZE);
+    drawTerrainArt(ctx);
 
     // Healing ground remains readable while preserving the plaza's stonework.
     for (const team of ['blue', 'red']) {
@@ -216,6 +218,11 @@ export class WorldRenderer {
     ctx.save();
     ctx.translate(structure.x, structure.y);
     this.drawShadow(ctx, width * 0.38);
+    if (!nexus && !structure.alive) {
+      drawTurretDestruction(ctx, structure.team, world.elapsedTime - (structure.visualEvent?.time ?? -Infinity));
+      ctx.restore();
+      return;
+    }
     if (!structure.alive) {
       ctx.globalAlpha = 0.45;
       ctx.filter = 'grayscale(1) brightness(0.55)';
@@ -296,12 +303,14 @@ export class WorldRenderer {
     const w = 36;
     const h = 5;
     const transform = ctx.getTransform();
-    const x = Math.round(m.x - w / 2 + transform.e) - transform.e;
-    const y = Math.round(m.y - MINION_DRAW_HEIGHT + transform.f) - transform.f;
+    const sx = transform.a, sy = transform.d;
+    const x = (Math.round((m.x - w / 2) * sx + transform.e) - transform.e) / sx;
+    const y = (Math.round((m.y - MINION_DRAW_HEIGHT) * sy + transform.f) - transform.f) / sy;
+    const screenWidth = Math.round(w * sx), height = Math.round(h * sy) / sy;
     ctx.fillStyle = 'rgba(8, 12, 20, 0.85)';
-    ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+    ctx.fillRect(x - 1 / sx, y - 1 / sy, (screenWidth + 2) / sx, height + 2 / sy);
     ctx.fillStyle = m.team === TEAMS.BLUE ? '#39a3ff' : '#f24b5c';
-    ctx.fillRect(x, y, Math.round(w * Math.max(0, Math.min(1, m.hp / m.maxHp))), h);
+    ctx.fillRect(x, y, Math.round(screenWidth * Math.max(0, Math.min(1, m.hp / m.maxHp))) / sx, height);
   }
 
   drawStructureBar(ctx, world, s) {

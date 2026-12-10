@@ -1,3 +1,6 @@
+import { WORLD_SIZE } from '../src/data/map-config.js';
+// Translate legacy combat fixtures onto the centerline of the extended map.
+const MAP_SHIFT = (WORLD_SIZE - 2800) / 2;
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameWorld } from '../src/engine/game-world.js';
@@ -11,18 +14,18 @@ function setup(champion = 'annalita') {
   const world = new GameWorld({ playerChampionId: champion, enemyChampionId: 'slayther' });
   world.nextWaveTime = Infinity;
   world.structures = [];
-  world.player.x = 1100; world.player.y = 1700;
-  world.enemyBot.x = 2400; world.enemyBot.y = 400; world.enemyBot.isPlayer = true;
+  world.player.x = 1100 + MAP_SHIFT; world.player.y = 1700 + MAP_SHIFT;
+  world.enemyBot.x = 2400 + MAP_SHIFT; world.enemyBot.y = 400 + MAP_SHIFT; world.enemyBot.isPlayer = true;
   return world;
 }
 
 test('ground bodies separate from each other and from live structures', () => {
   const world = setup();
-  const structure = { id: 'wall', alive: true, x: 1400, y: 1400, radius: 44 };
+  const structure = { id: 'wall', alive: true, x: 1400 + MAP_SHIFT, y: 1400 + MAP_SHIFT, radius: 44 };
   world.structures = [structure];
   for (let i = 0; i < 8; i++) {
     const minion = createMinion('melee', 'blue');
-    minion.x = 1400; minion.y = 1400;
+    minion.x = 1400 + MAP_SHIFT; minion.y = 1400 + MAP_SHIFT;
     world.minions.push(minion);
   }
   for (let i = 0; i < 30; i++) resolveBodyCollisions(world);
@@ -40,16 +43,16 @@ test('player can walk around a tower on the way to a destination', () => {
   const world = setup();
   const structure = {
     id: 'wall', alive: true, kind: 'structure', structureKind: 'turret',
-    team: 'blue', x: 1400, y: 1400, radius: 44, hp: 2000, maxHp: 2000,
+    team: 'blue', x: 1400 + MAP_SHIFT, y: 1400 + MAP_SHIFT, radius: 44, hp: 2000, maxHp: 2000,
     attackRange: 0, attackSpeed: 0, attackDamage: 0, attackCooldown: 0, effects: [],
   };
   world.structures = [structure];
-  world.issuePlayerMove(1700, 1100);
+  world.issuePlayerMove(1700 + MAP_SHIFT, 1100 + MAP_SHIFT);
   for (let i = 0; i < 800; i++) {
     world.step(0.02);
     assert.ok(dist(world.player, structure) >= world.player.radius + structure.radius + 5.9);
   }
-  assert.ok(dist(world.player, { x: 1700, y: 1100 }) < 3);
+  assert.ok(dist(world.player, { x: 1700 + MAP_SHIFT, y: 1100 + MAP_SHIFT }) < 3);
   world.issuePlayerMove(structure.x, structure.y);
   for (let i = 0; i < 500; i++) world.step(0.02);
   assert.equal(world.player.moveTarget, null);
@@ -59,12 +62,12 @@ test('swept contact catches a fast projectile and hits the nearest body first', 
   const world = setup();
   const near = createMinion('melee', 'red');
   const far = createMinion('melee', 'red');
-  near.x = 1200; near.y = 1700;
-  far.x = 1270; far.y = 1700;
+  near.x = 1200 + MAP_SHIFT; near.y = 1700 + MAP_SHIFT;
+  far.x = 1270 + MAP_SHIFT; far.y = 1700 + MAP_SHIFT;
   world.minions = [far, near];
   const projectile = createProjectile({
     kind: 'skillshot', ownerId: world.player.id, team: 'blue',
-    x: 1100, y: 1700, vx: 1, vy: 0, speed: 10000, radius: 5,
+    x: 1100 + MAP_SHIFT, y: 1700 + MAP_SHIFT, vx: 1, vy: 0, speed: 10000, radius: 5,
     maxRange: 1000, pierce: false,
   });
   world.projectiles = [projectile];
@@ -79,12 +82,12 @@ test('a targeted projectile registers once when it touches the selected minion b
   const world = setup();
   const selected = createMinion('melee', 'red');
   const other = createMinion('melee', 'red');
-  selected.x = 1300; selected.y = 1700;
-  other.x = 1250; other.y = 1670;
+  selected.x = 1300 + MAP_SHIFT; selected.y = 1700 + MAP_SHIFT;
+  other.x = 1250 + MAP_SHIFT; other.y = 1670 + MAP_SHIFT;
   world.minions = [selected, other];
   const projectile = createProjectile({
     kind: 'basic', ownerId: world.player.id, targetId: selected.id, team: 'blue',
-    x: 1100, y: 1700, speed: 10000, radius: 7, damage: 52, damageType: 'physical',
+    x: 1100 + MAP_SHIFT, y: 1700 + MAP_SHIFT, speed: 10000, radius: 7, damage: 52, damageType: 'physical',
   });
   world.projectiles = [projectile];
   updateProjectiles(world, 0.05, onAbilityProjectileHit);
@@ -122,9 +125,9 @@ test('minion health never rises across real combat ticks and new waves have uniq
 });
 
 test('contact math handles zero-length segments and exact tangents', () => {
-  assert.equal(segmentCircleEntry({ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 10, y: 0 }, 1), null);
-  assert.equal(segmentCircleEntry({ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, 1), 0);
-  assert.equal(segmentCircleEntry({ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 5, y: 1 }, 1), 0.5);
+  assert.equal(segmentCircleEntry({ x: 0 + MAP_SHIFT, y: 0 + MAP_SHIFT }, { x: 0 + MAP_SHIFT, y: 0 + MAP_SHIFT }, { x: 10 + MAP_SHIFT, y: 0 + MAP_SHIFT }, 1), null);
+  assert.equal(segmentCircleEntry({ x: 0 + MAP_SHIFT, y: 0 + MAP_SHIFT }, { x: 0 + MAP_SHIFT, y: 0 + MAP_SHIFT }, { x: 0 + MAP_SHIFT, y: 0 + MAP_SHIFT }, 1), 0);
+  assert.equal(segmentCircleEntry({ x: 0 + MAP_SHIFT, y: 0 + MAP_SHIFT }, { x: 10 + MAP_SHIFT, y: 0 + MAP_SHIFT }, { x: 5 + MAP_SHIFT, y: 1 + MAP_SHIFT }, 1), 0.5);
 });
 
 test('Reeva piercing attacks only damage secondary units behind the selected target', () => {
@@ -132,13 +135,13 @@ test('Reeva piercing attacks only damage secondary units behind the selected tar
   const primary = createMinion('caster', 'red');
   const behind = createMinion('caster', 'red');
   const inFront = createMinion('caster', 'red');
-  primary.x = 1400; primary.y = 1700;
-  behind.x = 1500; behind.y = 1700;
-  inFront.x = 1350; inFront.y = 1700;
+  primary.x = 1400 + MAP_SHIFT; primary.y = 1700 + MAP_SHIFT;
+  behind.x = 1500 + MAP_SHIFT; behind.y = 1700 + MAP_SHIFT;
+  inFront.x = 1350 + MAP_SHIFT; inFront.y = 1700 + MAP_SHIFT;
   world.minions = [primary, behind, inFront];
   const projectile = createProjectile({
     kind: 'basic', ownerId: world.player.id, targetId: primary.id, team: 'blue',
-    x: 1100, y: 1700, startX: 1100, startY: 1700, speed: 10000,
+    x: 1100 + MAP_SHIFT, y: 1700 + MAP_SHIFT, startX: 1100, startY: 1700, speed: 10000,
     radius: 7, damage: 52, damageType: 'physical', reevaEActive: true,
     reevaAdMult: 1.1, reevaPierceLength: 150, reevaPierceWidth: 70, reevaSecondaryMult: 0.6,
   });

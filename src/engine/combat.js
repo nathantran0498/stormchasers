@@ -6,6 +6,8 @@
 import {
   COMBAT,
   LANE_COMBAT_RANGE,
+  MINION_DEATH_DURATION,
+  TURRET_DESTRUCTION_DURATION,
   DAMAGE_TYPES,
   getXpForNextLevel,
   LEVELING,
@@ -189,7 +191,7 @@ export function handleUnitDeath(world, victim, killer) {
   if (!victim.alive) return;
   cancelPendingAction(victim);
   victim.alive = false;
-  victim.visualEvent = { type: 'death', time: world.elapsedTime, duration: 2.4 };
+  victim.visualEvent = { type: 'death', time: world.elapsedTime, duration: victim.kind === 'minion' ? MINION_DEATH_DURATION : victim.kind === 'structure' ? TURRET_DESTRUCTION_DURATION : 2.4 };
   victim.hp = 0;
   victim.attackTargetId = null;
   victim.moveTarget = null;

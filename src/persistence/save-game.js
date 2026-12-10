@@ -2,7 +2,8 @@ import { GameWorld } from '../engine/game-world.js';
 import { CHAMPION_LIST, getChampionDef } from '../data/champions/index.js';
 import { getEntitySequence, setEntitySequence } from '../engine/entities.js';
 import { getXpForNextLevel, TURRET_ATTACK_RANGE } from '../data/constants.js';
-import { MAP_CONFIG } from '../data/map-config.js';
+import { MAP_CONFIG, MAP_REVISION } from '../data/map-config.js';
+import { migrateMapSnapshot } from './map-migration.js';
 import { MINION_TYPES } from '../data/minions-data.js';
 import { createAnnouncerState } from '../engine/announcer.js';
 
@@ -42,6 +43,7 @@ function validateTree(value, depth = 0, budget = { remaining: 180000 }) {
 
 function validateSnapshot(snapshot) {
   requireValue(snapshot && typeof snapshot === 'object');
+  requireValue(snapshot.mapRevision == null || [1, MAP_REVISION].includes(snapshot.mapRevision));
   requireValue(['playing', 'ended'].includes(snapshot.phase));
   requireValue([null, 'blue', 'red'].includes(snapshot.winner));
   requireValue(finite(snapshot.elapsedTime) && finite(snapshot.nextWaveTime) && Number.isInteger(snapshot.waveCount) && snapshot.waveCount >= 0);
@@ -128,6 +130,7 @@ function validateSnapshot(snapshot) {
 
 export function snapshotWorld(world) {
   const snapshot = Object.fromEntries(WORLD_KEYS.map(key => [key, world[key]]));
+  snapshot.mapRevision = MAP_REVISION;
   snapshot.entitySequence = getEntitySequence();
   return JSON.parse(JSON.stringify(snapshot, (key, value) => key === 'def' ? undefined : value instanceof Set ? [...value] : value));
 }
@@ -152,6 +155,7 @@ export function restoreWorld(snapshot) {
   validateTree(snapshot);
   validateSnapshot(snapshot);
   const data = structuredClone(snapshot);
+  migrateMapSnapshot(data);
   const player = data.champions.find(c => c.isPlayer);
   const enemy = data.champions.find(c => !c.isPlayer);
   const world = new GameWorld({ playerChampionId: player.championId, enemyChampionId: enemy.championId });
@@ -172,7 +176,9 @@ export function restoreWorld(snapshot) {
     minion.attackRange = type.attackRange;
   }
   for (const structure of world.structures) {
-    structure.name = MAP_CONFIG.structures.find(config => config.id === structure.id).name;
+    const config = MAP_CONFIG.structures.find(config => config.id === structure.id);
+    structure.name = config.name;
+    structure.x = config.x; structure.y = config.y;
     if (structure.structureKind === 'turret') structure.attackRange = TURRET_ATTACK_RANGE;
   }
   world.player = world.champions.find(c => c.isPlayer);

@@ -188,8 +188,8 @@ export class GameWorld {
     updateZones(this, clampedDt);
     updateProjectiles(this, clampedDt, onAbilityProjectileHit);
 
-    // Clean up dead minions
-    this.minions = this.minions.filter((m) => m.alive);
+    // Keep non-targetable corpses until their death flipbook has finished.
+    this.minions = this.minions.filter((m) => m.alive || this.elapsedTime - (m.visualEvent?.time ?? -Infinity) < (m.visualEvent?.duration ?? 0));
     this.updateVfx(clampedDt);
   }
 

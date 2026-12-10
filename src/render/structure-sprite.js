@@ -1,6 +1,20 @@
 import { TURRET_DRAW_HEIGHT } from '../../assets/sprites/unit-sizes.js';
 import { getSpriteBounds } from './sprite-bounds.js';
+import { TURRET_DESTRUCTION_SHEET } from '../../assets/sprites/visual-assets.js';
+import { TURRET_DESTRUCTION_DURATION } from '../data/constants.js';
+import { prepareUnitFrames, drawUnitFrames, createUnitBlendCanvas } from './unit-flipbook.js';
 const cache = new WeakMap();
+let destructionBlend;
+
+export function prepareTurretDestruction(team) {
+  return prepareUnitFrames(TURRET_DESTRUCTION_SHEET.image, 4, team, team === 'blue' ? 0 : 10, 10);
+}
+
+export function drawTurretDestruction(ctx, team, age) {
+  destructionBlend ??= createUnitBlendCanvas();
+  const phase = Math.min(9, Math.max(0, age) / TURRET_DESTRUCTION_DURATION * 9);
+  drawUnitFrames(ctx, destructionBlend, prepareTurretDestruction(team), 0, phase, TURRET_DRAW_HEIGHT);
+}
 
 export function prepareTurretSprite(image, team) {
   let teams = cache.get(image);

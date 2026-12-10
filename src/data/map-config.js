@@ -5,11 +5,18 @@
 
 import { TEAMS, TURRET_ATTACK_RANGE } from './constants.js';
 
-export const WORLD_SIZE = 2800;
-export const LANE_HALF_WIDTH = 240;
+export const ORIGINAL_WORLD_SIZE = 2800;
+export const ORIGINAL_LANE_LENGTH = Math.hypot(2240, 2240);
+export const LANE_LENGTH = ORIGINAL_LANE_LENGTH + 1200;
+export const LANE_LENGTH_SCALE = LANE_LENGTH / ORIGINAL_LANE_LENGTH;
+export const LANE_WIDTH_SCALE = 1.5;
+export const WORLD_SIZE = ORIGINAL_WORLD_SIZE + 1200 / Math.SQRT2;
+export const LANE_HALF_WIDTH = 240 * LANE_WIDTH_SCALE;
+export const BASE_PLAZA_RADIUS = 350 * LANE_WIDTH_SCALE;
+export const MAP_REVISION = 2;
 
-const BLUE_NEXUS_POS = { x: 280, y: 2520 };
-const RED_NEXUS_POS = { x: 2520, y: 280 };
+const BLUE_NEXUS_POS = { x: 280, y: WORLD_SIZE - 280 };
+const RED_NEXUS_POS = { x: WORLD_SIZE - 280, y: 280 };
 
 /**
  * Linear interpolation along the diagonal lane from Blue Nexus (t=0) to Red Nexus (t=1).
@@ -18,8 +25,8 @@ const RED_NEXUS_POS = { x: 2520, y: 280 };
  */
 export function lanePoint(t) {
   return {
-    x: Math.round(BLUE_NEXUS_POS.x + (RED_NEXUS_POS.x - BLUE_NEXUS_POS.x) * t),
-    y: Math.round(BLUE_NEXUS_POS.y + (RED_NEXUS_POS.y - BLUE_NEXUS_POS.y) * t),
+    x: BLUE_NEXUS_POS.x + (RED_NEXUS_POS.x - BLUE_NEXUS_POS.x) * t,
+    y: BLUE_NEXUS_POS.y + (RED_NEXUS_POS.y - BLUE_NEXUS_POS.y) * t,
   };
 }
 
@@ -32,12 +39,12 @@ export const MAP_CONFIG = {
   fountains: {
     [TEAMS.BLUE]: {
       x: 150,
-      y: 2650,
+      y: WORLD_SIZE - 150,
       radius: 210,
       spawnOffset: { x: 55, y: -55 },
     },
     [TEAMS.RED]: {
-      x: 2650,
+      x: WORLD_SIZE - 150,
       y: 150,
       radius: 210,
       spawnOffset: { x: -55, y: 55 },

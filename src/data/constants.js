@@ -11,7 +11,9 @@ export const TEAMS = {
 // Minion center-to-center acquisition, protection and disengage range.
 export const LANE_COMBAT_RANGE = 380;
 export const TURRET_ATTACK_RANGE = 385;
-export const MINION_SIZE_RANGE_SCALE = 0.7;
+export const MINION_SIZE_RANGE_SCALE = 1.4;
+export const MINION_DEATH_DURATION = 1.2;
+export const TURRET_DESTRUCTION_DURATION = 1.5;
 export const CHAMPION_ATTACK_RANGES = Object.freeze({ annalita: 300, slayther: 155, reeva: 325 });
 export const CHAMPION_RANGE_SCALES = Object.freeze({
   annalita: CHAMPION_ATTACK_RANGES.annalita / 325,

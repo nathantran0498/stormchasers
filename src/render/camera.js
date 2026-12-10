@@ -9,10 +9,11 @@ import { GROUND_Y_SCALE } from './projection.js';
 export class Camera {
   constructor() {
     this.x = 400;
-    this.y = 2400;
+    this.y = WORLD_SIZE - 400;
     this.width = 1280;
     this.height = 720;
     this.locked = true;
+    this.zoom = 0.88;
     this.panSpeed = 950;
   }
 
@@ -51,23 +52,23 @@ export class Camera {
   }
 
   clampPosition() {
-    const halfWidth = Math.min(this.width, WORLD_SIZE) / 2;
-    const halfHeight = Math.min(this.height / GROUND_Y_SCALE, WORLD_SIZE) / 2;
+    const halfWidth = Math.min(this.width / this.zoom, WORLD_SIZE) / 2;
+    const halfHeight = Math.min(this.height / (GROUND_Y_SCALE * this.zoom), WORLD_SIZE) / 2;
     this.x = clamp(this.x, halfWidth, WORLD_SIZE - halfWidth);
     this.y = clamp(this.y, halfHeight, WORLD_SIZE - halfHeight);
   }
 
   worldToScreen(wx, wy) {
     return {
-      x: wx - this.x + this.width * 0.5,
-      y: (wy - this.y) * GROUND_Y_SCALE + this.height * 0.5,
+      x: (wx - this.x) * this.zoom + this.width * 0.5,
+      y: (wy - this.y) * GROUND_Y_SCALE * this.zoom + this.height * 0.5,
     };
   }
 
   screenToWorld(sx, sy) {
     return {
-      x: sx - this.width * 0.5 + this.x,
-      y: (sy - this.height * 0.5) / GROUND_Y_SCALE + this.y,
+      x: (sx - this.width * 0.5) / this.zoom + this.x,
+      y: (sy - this.height * 0.5) / (GROUND_Y_SCALE * this.zoom) + this.y,
     };
   }
 }

@@ -7,6 +7,7 @@ import { GameWorld } from './engine/game-world.js';
 import { castAbility } from './engine/ability-system.js';
 import { Camera } from './render/camera.js';
 import { WorldRenderer } from './render/world-renderer.js';
+import { prepareMinionFrames } from './render/minion-sprite.js';
 import { MinimapRenderer } from './render/minimap-renderer.js';
 import { InputController } from './input/input-controller.js';
 import { ChampSelectUI } from './ui/champ-select.js';
@@ -16,7 +17,7 @@ import { EndScreenUI } from './ui/end-screen.js';
 import { visualAssetsReady, ANNALITA_PORTRAIT, createChampionPortrait, ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET, VFX_SHEET, CHEMICAL_POOL_SHEET, UNIT_SHEET } from '../assets/sprites/visual-assets.js';
 import { prepareChampionFrames } from './render/champion-frames.js';
 import { prepareEffectFrames } from './render/fx-textures.js';
-import { prepareTurretSprite } from './render/structure-sprite.js';
+import { prepareTurretSprite, prepareTurretDestruction } from './render/structure-sprite.js';
 import { CHAMPION_ASSETS } from '../assets/sprites/champions.js';
 import { createSave, restoreWorld, readLocalSave, writeLocalSave } from './persistence/save-game.js';
 
@@ -210,6 +211,10 @@ Promise.all([
   }
   prepareTurretSprite(UNIT_SHEET.image, 'blue');
   prepareTurretSprite(UNIT_SHEET.image, 'red');
+  for (const team of ['blue', 'red']) {
+    prepareMinionFrames('melee', team); prepareMinionFrames('caster', team);
+    prepareTurretDestruction(team);
+  }
   prepareEffectFrames(VFX_SHEET.image, 6, 4);
   prepareEffectFrames(CHEMICAL_POOL_SHEET.image, 5, 2);
   CHAMPION_ASSETS.annalita.portrait = ANNALITA_PORTRAIT.image.src;

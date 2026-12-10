@@ -13,6 +13,7 @@ import { isUntargetable } from '../engine/status-effects.js';
 import { canCastAbility, castAbility, rankUpAbility } from '../engine/ability-system.js';
 import { canTargetUnit } from '../engine/combat.js';
 import { GROUND_Y_SCALE } from '../render/projection.js';
+import { WORLD_SIZE } from '../data/map-config.js';
 
 function createGameCursor(color) {
   const canvas = document.createElement('canvas');
@@ -129,8 +130,8 @@ export class InputController {
       const rect = this.minimapCanvas.getBoundingClientRect();
       const nx = (e.clientX - rect.left) / rect.width;
       const ny = (e.clientY - rect.top) / rect.height;
-      const wx = nx * 2800;
-      const wy = ny * 2800;
+      const wx = nx * WORLD_SIZE;
+      const wy = ny * WORLD_SIZE;
 
       if (e.button === 2) {
         world.issuePlayerMove(wx, wy);
@@ -152,8 +153,8 @@ export class InputController {
       if (!this.drag.active && Math.hypot(dx, dy) < 5) return;
       this.drag.active = true;
       this.canvas.classList.add('cursor-pan');
-      this.camera.x -= dx;
-      this.camera.y -= dy / GROUND_Y_SCALE;
+      this.camera.x -= dx / this.camera.zoom;
+      this.camera.y -= dy / (GROUND_Y_SCALE * this.camera.zoom);
       this.drag.x = e.clientX;
       this.drag.y = e.clientY;
       this.camera.clampPosition();

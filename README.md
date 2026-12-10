@@ -60,7 +60,7 @@ All champion windups are configurable in their champion definitions. Basic attac
 
 Player-facing descriptions show the ability behavior and calculated damage. Cast timing and extra range/radius metadata are available in configuration.
 
-Melee minions move at 235 units/s and attack at 0.6 attacks/s. Caster minions move at 225 units/s and attack at 0.5 attacks/s. Their six-frame attacks use 0.22s and 0.28s windups respectively, with damage/projectile release at the strike pose. The minion attack atlas and the frost, dust, vapor and ice-enclosure VFX atlas both use a 6×4 grid.
+Melee minions move at 235 units/s and attack at 0.6 attacks/s. Caster minions move at 225 units/s and attack at 0.5 attacks/s. Melee range is 130 and caster range is 300. Each type has ten native frames for walking, ten for attacking and ten for death, with blue/red cloth and crystal colors. Attacks use 0.22s and 0.28s windups respectively; frame six starts exactly when the strike/projectile releases. Walk cadence follows distance traveled. Corpses remain non-targetable and non-colliding for the 1.2s death sequence, then fade out and are removed. Turrets use ten destruction frames over 1.5s, then retain a low rubble silhouette. All flipbooks use transparent isolated cells, a fixed neutral-body scale and premultiplied-alpha interpolation.
 
 Ranged bots keep facing their opponent while backstepping. Sprite orientation retains its last side near vertical travel. Retreat uses separate entry and exit thresholds to avoid rapid direction oscillation.
 
@@ -96,6 +96,12 @@ Run announcer gameplay tests with `node --test tests/announcer.test.mjs` and bro
 
 ## Size and distance tuning
 
-Edit champion visible heights and turret height in `assets/sprites/unit-sizes.js`. Basic attack ranges, derived ability-distance scales, minion size/range scale and turret range live in `src/data/constants.js`. Champion ability lengths, widths, placement ranges and effect radii are tuned explicitly in `src/data/champions/`. Ancillary ice-pillar core/projectile dimensions and Slayther landing visuals retain derived scaling from their attack-range baselines. Minion rendering, collision radius and attack range use a common 0.7 scale: melee range 66.5, caster range 238, with a 42.7-unit atlas draw height. Minion acquisition/defensive aggro remains 380. Older saves adopt the current minion geometry and turret range when restored.
+Edit champion visible heights and turret height in `assets/sprites/unit-sizes.js`. Basic attack ranges, derived ability-distance scales, minion size/range scale and turret range live in `src/data/constants.js`. Champion ability lengths, widths, placement ranges and effect radii are tuned explicitly in `src/data/champions/`. Ancillary ice-pillar core/projectile dimensions and Slayther landing visuals retain derived scaling from their attack-range baselines. Minion rendering and collision radius are doubled from the previous 0.7 scale to 1.4: draw height 85.4, melee body radius 23.8, caster body radius 21. Attack ranges are tuned independently: melee 130 and caster 300. Minion acquisition/defensive aggro remains 380. Older saves adopt the current minion geometry and turret range when restored.
 
 `python tests/champion-idle-browser.py` checks the actual cropped draw heights, motion restricted to the torso, fixed idle silhouettes and ground anchors, and run-to-idle transitions. It also captures a short comparison clip in `/tmp/stormchasers-idle-heights.webm`.
+
+## Expanded battlefield
+
+The playable lane is 720 units wide (previously 480). Nexus-to-nexus length is 4367.8 units, exactly 1200 longer than the previous 3167.8. World bounds expand to about 3648.5 units per side while retaining the diagonal layout. Bases, towers, wave spawns and waypoints derive from the extended endpoints; battlefield and minimap artwork share an aligned stretch along/across the lane. Camera zoom defaults to 0.88, with screen/world picking, drag panning, camera bounds and minimap clicks accounting for zoom and current world size. Legacy saves remap their positions once onto the larger battlefield while preserving progression.
+
+Run `node --test tests/*.test.mjs` for map geometry, camera inversion, corpse lifetime and save migration regressions. `python tests/unit-animation-browser.py` checks 140 isolated unit/turret frames, all ten frames per action, reduced corpse/rubble height, attack release timing, zoom-aware dragging and minimap input, and captures the expanded map in `/tmp/stormchasers-expanded-map.png`.

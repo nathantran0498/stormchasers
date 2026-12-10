@@ -3,7 +3,7 @@
  * and active camera viewport box.
  */
 
-import { TERRAIN } from '../../assets/sprites/visual-assets.js';
+import { drawTerrainArt } from './terrain-art.js';
 import { TEAMS } from '../data/constants.js';
 import { WORLD_SIZE } from '../data/map-config.js';
 
@@ -22,7 +22,7 @@ export class MinimapRenderer {
     ctx.fillStyle = '#090e17';
     ctx.fillRect(0, 0, size, size);
 
-    ctx.drawImage(TERRAIN.image, 0, 0, size, size);
+    ctx.save(); ctx.scale(scale, scale); drawTerrainArt(ctx); ctx.restore();
 
     // Structures
     for (const s of world.structures) {

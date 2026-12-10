@@ -1,3 +1,6 @@
+import { WORLD_SIZE } from '../src/data/map-config.js';
+// Translate legacy combat fixtures onto the centerline of the extended map.
+const MAP_SHIFT = (WORLD_SIZE - 2800) / 2;
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameWorld } from '../src/engine/game-world.js';
@@ -9,15 +12,15 @@ import { CHAMPION_ACTION_ROWS, CHAMPION_ATLAS_GUIDES, CHAMPION_FRAME_COUNT, cham
 
 function setup(type = 'melee') {
   const world = new GameWorld({ playerChampionId: 'annalita', enemyChampionId: 'slayther' });
-  world.player.x = 1400; world.player.y = 1400;
-  world.enemyBot.x = 1600; world.enemyBot.y = 1400;
+  world.player.x = 1400 + MAP_SHIFT; world.player.y = 1400 + MAP_SHIFT;
+  world.enemyBot.x = 1600 + MAP_SHIFT; world.enemyBot.y = 1400 + MAP_SHIFT;
   const minion = createMinion(type, 'blue');
-  Object.assign(minion, { x: 1400, y: 1400, attackCooldown: 10 });
+  Object.assign(minion, { x: 1400 + MAP_SHIFT, y: 1400 + MAP_SHIFT, attackCooldown: 10 });
   const enemy = createMinion('caster', 'red');
-  Object.assign(enemy, { x: 1700, y: 1400, attackCooldown: 10, effects: [{ type: 'stun', remaining: 99 }] });
+  Object.assign(enemy, { x: 1700 + MAP_SHIFT, y: 1400 + MAP_SHIFT, attackCooldown: 10, effects: [{ type: 'stun', remaining: 99 }] });
   world.minions = [minion, enemy];
   const structure = world.structures.find(s => s.team === 'red' && s.structureKind === 'turret');
-  Object.assign(structure, { x: 1550, y: 1400, requiresId: null, attackCooldown: 10 });
+  Object.assign(structure, { x: 1550 + MAP_SHIFT, y: 1400 + MAP_SHIFT, requiresId: null, attackCooldown: 10 });
   world.structures = [structure];
   return { world, minion, enemy, structure };
 }
@@ -27,13 +30,13 @@ for (const type of ['melee', 'caster']) {
     const { world, minion, enemy, structure } = setup(type);
     updateMinionsAI(world, 0);
     assert.equal(minion.attackTargetId, enemy.id);
-    enemy.x = 1780.01;
+    enemy.x = 1780.01 + MAP_SHIFT;
     updateMinionsAI(world, 0);
     assert.equal(minion.attackTargetId, structure.id);
-    structure.x = 1780.01;
+    structure.x = 1780.01 + MAP_SHIFT;
     updateMinionsAI(world, 0);
     assert.equal(minion.attackTargetId, world.enemyBot.id);
-    enemy.x = 1780;
+    enemy.x = 1780 + MAP_SHIFT;
     updateMinionsAI(world, 0);
     assert.equal(minion.attackTargetId, enemy.id);
   });
@@ -57,8 +60,8 @@ for (const type of ['melee', 'caster']) {
 
 test('champion basic attack triggers defense on windup and replaces a pending minion attack', () => {
   const { world, minion, enemy } = setup('caster');
-  world.enemyBot.x = 1500;
-  enemy.x = 1600;
+  world.enemyBot.x = 1500 + MAP_SHIFT;
+  enemy.x = 1600 + MAP_SHIFT;
   minion.attackCooldown = 0;
   assert.equal(tryBasicAttack(world, minion, enemy), true);
   assert.equal(minion.pendingAction.targetId, enemy.id);
@@ -69,14 +72,14 @@ test('champion basic attack triggers defense on windup and replaces a pending mi
 
 test('defense ignores out-of-range aggressors, friendly hits, minion attacks and untargetable/dead aggressors', () => {
   const { world, minion, enemy } = setup();
-  world.enemyBot.x = 1780.01;
+  world.enemyBot.x = 1780.01 + MAP_SHIFT;
   dealDamage(world, world.enemyBot, world.player, 10, 'physical');
   assert.equal(minion.championAggroId ?? null, null);
   dealDamage(world, enemy, world.player, 10, 'physical');
   assert.equal(minion.championAggroId ?? null, null);
   dealDamage(world, world.player, world.player, 10, 'physical');
   assert.equal(minion.championAggroId ?? null, null);
-  world.enemyBot.x = 1600;
+  world.enemyBot.x = 1600 + MAP_SHIFT;
   dealDamage(world, world.enemyBot, world.player, 10, 'physical');
   world.enemyBot.alive = false;
   updateMinionsAI(world, 0);

@@ -1,3 +1,6 @@
+import { WORLD_SIZE } from '../src/data/map-config.js';
+// Translate legacy combat fixtures onto the centerline of the extended map.
+const MAP_SHIFT = (WORLD_SIZE - 2800) / 2;
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameWorld } from '../src/engine/game-world.js';
@@ -12,14 +15,14 @@ function setup(champion = 'annalita', distance = 200) {
   const world = new GameWorld({ playerChampionId: champion, enemyChampionId: 'slayther' });
   world.structures = [];
   world.nextWaveTime = Infinity;
-  world.player.x = 1000;
-  world.player.y = 1800;
+  world.player.x = 1000 + MAP_SHIFT;
+  world.player.y = 1800 + MAP_SHIFT;
   world.player.level = 18;
   world.player.ranks = { Q: 1, W: 1, E: 1, R: 1 };
   world.player.hp = computeUnitStats(world.player).maxHp;
   world.player.mana = 9999;
-  world.enemyBot.x = 1000 + distance;
-  world.enemyBot.y = 1800;
+  world.enemyBot.x = 1000 + MAP_SHIFT + distance;
+  world.enemyBot.y = 1800 + MAP_SHIFT;
   world.enemyBot.isPlayer = true;
   return world;
 }
@@ -55,11 +58,11 @@ test('moving, stopping and changing attack targets cancel the old windup', () =>
     const world = setup();
     tryBasicAttack(world, world.player, world.enemyBot);
     advance(world, 0.2);
-    if (command === 'move') world.issuePlayerMove(900, 1800);
+    if (command === 'move') world.issuePlayerMove(900 + MAP_SHIFT, 1800 + MAP_SHIFT);
     if (command === 'stop') world.stopPlayerActions();
     if (command === 'switch') {
       const minion = createMinion('melee', 'red');
-      minion.x = 1800; minion.y = 1000;
+      minion.x = 1800 + MAP_SHIFT; minion.y = 1000 + MAP_SHIFT;
       world.minions.push(minion);
       world.issuePlayerSelectAndAttack(minion);
     }
@@ -72,7 +75,7 @@ test('moving, stopping and changing attack targets cancel the old windup', () =>
 test('CC and death cancel casts without delayed ghost effects after respawn', () => {
   for (const interruption of ['stun', 'stasis', 'death']) {
     const world = setup();
-    castAbility(world, world.player, 'W', { x: 1100, y: 1700 });
+    castAbility(world, world.player, 'W', { x: 1100 + MAP_SHIFT, y: 1700 + MAP_SHIFT });
     advance(world, 0.2);
     if (interruption === 'death') dealDamage(world, world.enemyBot, world.player, 999999, 'true');
     else applyTimedEffect(world.player, { type: interruption, remaining: 0.1 });
@@ -90,7 +93,7 @@ test('CC and death cancel casts without delayed ghost effects after respawn', ()
 
 test('Annalita Q travels its fixed distance over one second and hits progressively once', () => {
   const world = setup('annalita', 150);
-  castAbility(world, world.player, 'Q', { x: 1001, y: 1800 });
+  castAbility(world, world.player, 'Q', { x: 1001 + MAP_SHIFT, y: 1800 + MAP_SHIFT });
   advance(world, 0.29);
   assert.equal(world.projectiles.length, 0);
   advance(world, 0.01);
@@ -115,7 +118,7 @@ test('Annalita Q travels its fixed distance over one second and hits progressive
 
 test('Annalita W starts after 0.3s with a shared 150-unit aura radius', () => {
   const world = setup('annalita', 150);
-  castAbility(world, world.player, 'W', { x: 1075, y: 1800 });
+  castAbility(world, world.player, 'W', { x: 1075 + MAP_SHIFT, y: 1800 + MAP_SHIFT });
   advance(world, 0.29);
   assert.equal(world.zones.length, 0);
   assert.equal(hasStatus(world.player, 'msBonus'), false);
@@ -129,7 +132,7 @@ test('Annalita W starts after 0.3s with a shared 150-unit aura radius', () => {
 test('Annalita E targets one unit after 0.3s and rejects targets beyond 310 units', () => {
   const world = setup('annalita', 210);
   const bystander = createMinion('melee', 'red');
-  bystander.x = 1150; bystander.y = 1800;
+  bystander.x = 1150 + MAP_SHIFT; bystander.y = 1800 + MAP_SHIFT;
   world.minions.push(bystander);
   const hp = bystander.hp;
   castAbility(world, world.player, 'E', { targetId: world.enemyBot.id });
@@ -209,7 +212,7 @@ test('targeted casts fizzle if the target dies or leaves range, without charging
     assert.equal(world.player.mana, mana - cost);
     advance(world, 0.2);
     if (invalid === 'dead') dealDamage(world, world.player, world.enemyBot, 99999, 'true');
-    else world.enemyBot.x = 1500;
+    else world.enemyBot.x = 1500 + MAP_SHIFT;
     advance(world, 0.4);
     assert.equal(world.projectiles.length, 0);
     assert.equal(world.player.pendingAction, null);
@@ -219,7 +222,7 @@ test('targeted casts fizzle if the target dies or leaves range, without charging
 test('all Reeva abilities use their default windups and new ranges', () => {
   for (const [slot, delay] of [['Q', 0.27], ['W', 0.3], ['E', 0.1], ['R', 0.3]]) {
     const world = setup('reeva', 100);
-    castAbility(world, world.player, slot, { targetId: world.enemyBot.id, x: 1100, y: 1800 });
+    castAbility(world, world.player, slot, { targetId: world.enemyBot.id, x: 1100 + MAP_SHIFT, y: 1800 + MAP_SHIFT });
     advance(world, delay - 0.01);
     assert.equal(world.projectiles.length, 0);
     assert.equal(world.zones.length, 0);
@@ -243,7 +246,7 @@ test('new cast boundaries and exact wave lifespan are respected', () => {
   const world = setup('slayther', 225 + 0.01);
   assert.equal(castAbility(world, world.player, 'R', { targetId: world.enemyBot.id }).ok, false);
   const q = setup();
-  castAbility(q, q.player, 'Q', { x: 1010, y: 1800 });
+  castAbility(q, q.player, 'Q', { x: 1010 + MAP_SHIFT, y: 1800 + MAP_SHIFT });
   advance(q, 0.3);
   assert.equal(q.projectiles[0].traveled, 0);
   advance(q, 0.99);
