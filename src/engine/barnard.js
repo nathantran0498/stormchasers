@@ -11,7 +11,7 @@ function ritual(world,unit,slot,radius,duration) {
 }
 
 export function validWardTarget(c,target) {
-  return target!==c && target?.alive && target.kind==='champion' && target.team===c.team && dist(c,target)<=c.def.abilities.W.range;
+  return target!==c && target?.alive && target.kind==='champion' && target.team===c.team;
 }
 
 export function releaseBarnard(world,c,slot,rank,point) {

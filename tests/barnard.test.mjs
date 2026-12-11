@@ -65,3 +65,16 @@ test('Innate Strength requires a teammate and Cleanse releases both champions im
   }
   assert.equal(target.effects.some(e=>e.type==='ccImmune'),false);
 });
+
+test('Innate Strength locks an ally in range even if they move away before release',()=>{
+  const {world,c,ally}=setup();
+  const cast=()=>castAbility(world,c,'W',{targetId:ally.id}).ok;
+  ally.x=c.x+c.def.abilities.W.range+80;
+  assert.equal(cast(),false);
+  ally.x=c.x+100;
+  assert.ok(cast());
+  ally.x=c.x+c.def.abilities.W.range+80;
+  world.elapsedTime=c.pendingAction.releaseAt;
+  updateAbilityCasts(world);
+  assert.ok(ally.effects.some(e=>e.type==='wardArmor'));
+});

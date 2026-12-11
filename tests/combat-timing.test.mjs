@@ -203,7 +203,7 @@ test('drawing ratio, new movement speeds and attack ranges match the requested v
   }
 });
 
-test('targeted casts fizzle if the target dies or leaves range, without charging twice', () => {
+test('targeted shots follow fleeing targets but fizzle on death, without charging twice', () => {
   for (const invalid of ['dead', 'range']) {
     const world = setup('annalita', 210);
     const mana = world.player.mana;
@@ -215,6 +215,12 @@ test('targeted casts fizzle if the target dies or leaves range, without charging
     if (invalid === 'dead') dealDamage(world, world.player, world.enemyBot, 99999, 'true');
     else world.enemyBot.x = 1500 + MAP_SHIFT;
     advance(world, 0.4);
+    if (invalid === 'range') {
+      assert.equal(world.projectiles[0].targetId, world.enemyBot.id);
+      const hp = world.enemyBot.hp;
+      advance(world, 0.4);
+      assert.ok(world.enemyBot.hp < hp);
+    }
     assert.equal(world.projectiles.length, 0);
     assert.equal(world.player.pendingAction, null);
   }
@@ -360,5 +366,46 @@ test('activated basic attack buffs reset the recovery timer only on successful r
     applyTimedEffect(other,{type:'stun',remaining:1},interrupted.enemyBot);
     advance(interrupted,.5);
     assert.ok(other.attackCooldown > 1);
+  }
+});
+
+test('basic attacks and unit spells check range only when starting the windup', () => {
+  for (const [hero, slot] of [['slayther'], ['reeva'], ['verosa','Q'], ['annalita','R'], ['reeva','Q'], ['arin','R']]) {
+    const world = setup(hero, 385);
+    const {player, enemyBot:target} = world;
+    const start = () => slot ? castAbility(world, player, slot, {targetId:target.id}).ok :
+      tryBasicAttack(world, player, target);
+    assert.equal(start(), false, hero);
+    target.x = player.x + 110;
+    assert.equal(start(), true, hero);
+    const hp = target.hp;
+    advance(world, .05);
+    target.x = player.x + 550;
+    advance(world, 1);
+    assert.ok(target.hp < hp, hero);
+  }
+});
+
+test('a fleeing enemy can still dodge an area attack', () => {
+  const world = setup('slayther', 110);
+  const hp = world.enemyBot.hp;
+  assert.ok(castAbility(world, world.player, 'Q', {}).ok);
+  world.enemyBot.x += 450;
+  advance(world, 1);
+  assert.equal(world.enemyBot.hp, hp);
+});
+
+test('minions finish a committed attack after losing sight and aggro', () => {
+  for (const type of ['melee','caster','siege']) {
+    const world = setup('annalita', 250);
+    const minion = createMinion(type, 'blue');
+    Object.assign(minion, {x:world.enemyBot.x-100, y:world.enemyBot.y});
+    world.minions.push(minion);
+    const hp = world.enemyBot.hp;
+    assert.ok(tryBasicAttack(world, minion, world.enemyBot));
+    world.enemyBot.x += 450;
+    advance(world, 1.6);
+    assert.ok(world.enemyBot.hp < hp, type);
+    assert.equal(minion.attackTargetId, null);
   }
 });

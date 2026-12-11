@@ -91,7 +91,10 @@ export function canCastAbility(world, champion, slot, payload = {}) {
   const ab = champion.def.abilities[slot];
   if (champion.championId==='ciara' && slot==='Q' && isImmobilized(champion)) return {ok:false,reason:'rooted'};
   if (champion.championId==='barnard' && ['W','E'].includes(slot) && isImmobilized(champion)) return {ok:false,reason:'rooted'};
-  if (ab.targetType===TARGET_TYPES.UNIT_ALLY_CHAMPION && !validWardTarget(champion,world.findUnitById(payload.targetId))) return {ok:false,reason:'no_target'};
+  if (ab.targetType === TARGET_TYPES.UNIT_ALLY_CHAMPION) {
+    const ally = world.findUnitById(payload.targetId);
+    if (!validWardTarget(champion, ally) || dist(champion, ally) > ab.range) return {ok:false,reason:'no_target'};
+  }
   if (champion.championId === 'antares' && slot==='W' && isImmobilized(champion)) return {ok:false,reason:'rooted'};
   if (ab.targetType === TARGET_TYPES.UNIT_ENEMY || ab.targetType === TARGET_TYPES.UNIT_ENEMY_CHAMPION) {
     const target = world.findUnitById(payload.targetId);
@@ -192,11 +195,12 @@ export function updateAbilityCasts(world) {
     if (!champion.alive || isActionLocked(champion)) continue;
     const ab = champion.def.abilities[action.slot];
     const butcheringLeap = champion.championId === 'slayther' && action.slot === 'R';
+    // Range is checked at cast start. Only target validity matters at release.
     if (action.payload.targetId && !butcheringLeap) {
       const target = world.findUnitById(action.payload.targetId);
       if (ab.targetType===TARGET_TYPES.UNIT_ALLY_CHAMPION) {
         if (!validWardTarget(champion,target)) continue;
-      } else if (!canTargetUnit(world, champion, target) || dist(champion, target) > ab.range) continue;
+      } else if (!canTargetUnit(world, champion, target)) continue;
     }
     if (butcheringLeap && isImmobilized(champion)) continue;
     champion.visualEvent = { type: 'cast', slot: action.slot, phase: 'release', time: world.elapsedTime, duration: 0.3 };

@@ -77,7 +77,6 @@ function offensiveAction(ctx, ab, rule, target, values) {
   switch (ab.targetType) {
     case T.UNIT_ENEMY:
     case T.UNIT_ENEMY_CHAMPION:
-      if (dist(bot,predict(target,ab.castTime ?? 0)) > ab.range) return;
       payload = {targetId:target.id};
       break;
     case T.DIRECTION:

@@ -19,7 +19,7 @@ export function releaseVerosa(world,c,slot,rank,payload) {
   const targets=slot==='Q' ? [world.findUnitById(payload.targetId)] : world.getEnemiesOf(c.team);
   for (const target of targets) {
     if (!canTargetUnit(world,c,target) || target.kind==='structure') continue;
-    if (dist(c,target)>(ab.radius ?? ab.range)+target.radius) continue;
+    if (slot!=='Q' && dist(c,target)>(ab.radius ?? ab.range)+target.radius) continue;
     if (slot==='E' && Math.cos(angleBetween(c,target)-c.facing)<Math.cos(ab.arcDegrees*Math.PI/360)) continue;
     const blocked=hasMagicShield(target);
     dealDamage(world,c,target,values.damage,'magic',{slot:slot});

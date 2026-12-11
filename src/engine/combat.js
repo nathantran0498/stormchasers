@@ -626,7 +626,6 @@ export function updateBasicAttackWindups(world) {
     const target = world.findUnitById(action.targetId);
     if (!canTargetUnit(world, attacker, target)) continue;
     const stats = computeUnitStats(attacker);
-    if (dist(attacker, target) > shotRange(world,attacker,target,stats) + (attacker.kind === 'champion' ? 0 : target.radius * 0.45)) continue;
     attacker.facing = angleBetween(attacker, target);
     attacker.visualEvent = { type: 'attack', phase: 'release', time: world.elapsedTime, duration: 0.25 };
     if (attacker.championId==='lesley') {

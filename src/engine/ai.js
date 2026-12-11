@@ -13,7 +13,7 @@ import { planPurchase, makePurchase } from './bot-shop.js';
 import { canOpenShop } from './equipment.js';
 import { legacyProfiles, legacyFinisher, tryBotAbilities } from './legacy-bot-skills.js';
 import { computeUnitStats, calculateMitigatedDamage } from './stats.js';
-import { actionBlocksMovement, cancelPendingAction, isActionLocked, isImmobilized, isUntargetable } from './status-effects.js';
+import { actionBlocksMovement, isActionLocked, isImmobilized, isUntargetable } from './status-effects.js';
 import { canTargetUnit, tryBasicAttack } from './combat.js';
 import { canCastAbility, canRankUpAbility, castAbility, rankUpAbility } from './ability-system.js';
 
@@ -25,10 +25,9 @@ export function updateMinionsAI(world, dt) {
     const forced = world.findUnitById(m.championAggroId);
     const defending = visibleTo(world,m.team,forced) && canTargetUnit(world, m, forced) && dist(m, forced) <= MINION_AGGRO_RANGE;
     if (!defending) m.championAggroId = null;
-    // Re-evaluate priorities so an arriving minion immediately outranks a champion.
+    // Retarget the next attack without cancelling a committed swing when the target leaves sight.
     const taunter=world.findUnitById(m.effects.find(e=>e.type==='taunt')?.sourceId);
     const target = taunter?.alive ? taunter : defending ? forced : findMinionTarget(world, m, LANE_COMBAT_RANGE);
-    if (m.pendingAction?.kind === 'attack' && m.pendingAction.targetId !== target?.id) cancelPendingAction(m);
     m.attackTargetId = target?.id ?? null;
     if (isActionLocked(m)) continue;
 
