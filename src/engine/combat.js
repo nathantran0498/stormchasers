@@ -1,3 +1,4 @@
+import { trackMission } from './mission-stats.js';
 import { basicHitRitual } from './barnard.js';
 import { passiveTier } from '../data/champions/arin.js';
 import { minionGold, removeInventorySlot } from './equipment.js';
@@ -43,13 +44,14 @@ export function canTargetUnit(world, attacker, target) {
 /**
  * Applies healing to a unit, respecting Grievous Wounds / Frostbite heal reduction.
  */
-export function healUnit(world, unit, rawAmount, label = null) {
+export function healUnit(world, unit, rawAmount, label = null, source = unit) {
   if (!unit || !unit.alive || rawAmount <= 0) return 0;
   const stats = computeUnitStats(unit);
   const effectiveHeal = rawAmount * (1 - (stats.healReduction || 0));
   const missing = Math.max(0, stats.maxHp - unit.hp);
   const actual = Math.min(missing, effectiveHeal);
   unit.hp += actual;
+  if (unit.kind === 'champion') trackMission(source, 'healing', actual);
 
   if (actual >= 3) {
     world.pushVfx({
@@ -138,28 +140,37 @@ function triggerSupportItems(world, owner, enemy, ap) {
     const fraction = c => c.hp / computeUnitStats(c).maxHp;
     const recipient = allies.reduce((best,c) => fraction(c) < fraction(best) ? c : best, owner);
     if (beacon || fraction(recipient) < 1) {
-      healUnit(world, recipient, beacon ? 65 + .15*ap : 35 + .10*ap);
+      healUnit(world, recipient, beacon ? 65 + .15*ap : 35 + .10*ap, null, owner);
       if (beacon) {
         const amount = 55 + .10*ap;
         const shield = recipient.effects.find(e => e.type === 'kindleShield');
         if (shield) {
+          if (amount >= shield.amount) shield.sourceId = owner.id;
           shield.amount = Math.max(shield.amount, amount);
           shield.remaining = 2;
-        } else applyTimedEffect(recipient, {type:'kindleShield', tag:'kindle', remaining:2, amount});
+        } else applyTimedEffect(recipient, {type:'kindleShield', shieldAgainst:'all', tag:'kindle', sourceId:owner.id, remaining:2, amount}, owner);
       }
       owner.kindleReadyAt = world.elapsedTime + 8;
     }
   }
   if ((carillon || items.includes('galebell')) && world.elapsedTime >= (owner.crosswindReadyAt ?? 0)) {
-    applyTimedEffect(enemy,{type:'slow', tag:'crosswind', remaining:1.5, pct:carillon ? .25 : .15});
+    applyTimedEffect(enemy,{type:'slow', tag:'crosswind', remaining:1.5, pct:carillon ? .25 : .15}, owner);
     if (carillon) {
       for (const ally of world.champions) {
         if (ally.alive && ally.team === owner.team && dist(owner,ally) <= 350)
-          applyTimedEffect(ally,{type:'msBonus', tag:'crosswind', remaining:2, pct:.15});
+          applyTimedEffect(ally,{type:'msBonus', beneficial:true, tag:'crosswind', remaining:2, pct:.15}, owner);
       }
     }
     owner.crosswindReadyAt = world.elapsedTime + 8;
   }
+}
+
+function absorbShield(world, attacker, target, shield, damage) {
+  const absorbed = Math.min(damage, shield.amount);
+  if (target.kind === 'champion' && attacker?.kind === 'champion' && attacker.team !== target.team) {
+    trackMission(world.findUnitById(shield.sourceId), 'shielding', absorbed);
+  }
+  return absorbed;
 }
 
 export function dealDamage(world, attacker, target, rawAmount, damageType, options = {}) {
@@ -184,9 +195,10 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
       !options.isExecute && damageType !== DAMAGE_TYPES.TRUE) finalDamage *= 1 - guardReduction(world,target);
 
   if (damageType === DAMAGE_TYPES.MAGIC) {
-    const shield=target.effects?.find(e=>e.type==='magicShield' && e.amount>0);
-    if (shield) {
-      const absorbed=Math.min(finalDamage,shield.amount);
+    for (const shield of target.effects ?? []) {
+      if (finalDamage <= 0) break;
+      if (shield.shieldAgainst !== 'magic' && shield.type !== 'magicShield') continue;
+      const absorbed=absorbShield(world, attacker, target, shield, finalDamage);
       finalDamage-=absorbed;
       shield.amount-=absorbed;
       if (shield.amount<=0) target.effects=target.effects.filter(e=>e!==shield);
@@ -196,8 +208,8 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
   if (!options.isExecute && target.effects) {
     for (const shield of target.effects) {
       if (finalDamage <= 0) break;
-      if (shield.type !== 'kindleShield' && shield.type !== 'amberShield') continue;
-      const absorbed = Math.min(finalDamage, shield.amount);
+      if (shield.shieldAgainst !== 'all' && shield.type !== 'kindleShield' && shield.type !== 'amberShield') continue;
+      const absorbed = absorbShield(world, attacker, target, shield, finalDamage);
       finalDamage -= absorbed;
       shield.amount -= absorbed;
       if (shield.amount <= 0) target.effects = target.effects.filter(e => e !== shield);
@@ -209,7 +221,7 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
   }
   if (damageType === DAMAGE_TYPES.MAGIC && attacker?.kind === 'champion' && attacker.team !== target.team &&
       target.inventory?.includes('hourglass') && world.elapsedTime >= (target.borrowedTimeReadyAt ?? 0)) {
-    applyTimedEffect(target, {type:'msBonus', tag:'borrowedTime', pct:.10, remaining:2});
+    applyTimedEffect(target, {type:'msBonus', tag:'borrowedTime', pct:.10, remaining:2}, target);
     target.borrowedTimeReadyAt = world.elapsedTime + 10;
   }
 
@@ -224,11 +236,16 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
     kunaiMark = target.effects?.find(e => e.type === 'kunaiMark' && e.tag === attacker.id);
     if (kunaiMark) {
       target.effects = target.effects.filter(e => e !== kunaiMark);
-      applyTimedEffect(attacker,{type:'msBonus',tag:'dark_kunai',remaining:2,pct:kunaiMark.speed});
+      applyTimedEffect(attacker,{type:'msBonus',tag:'dark_kunai',remaining:2,pct:kunaiMark.speed}, attacker);
       world.pushVfx({type:'shadowSlash',style:'mark',x:target.x,y:target.y,endX:target.x,endY:target.y,duration:.32});
     }
   }
   const damageDealt = Math.min(target.hp, finalDamage);
+  if (target.kind==='champion' && attacker?.team!==target.team) trackMission(attacker,'damage',damageDealt);
+  if (target.kind === 'champion' && attacker?.kind === 'champion' && attacker.team !== target.team) {
+    trackMission(target, 'damageTaken', damageDealt);
+    if (!options.basic) trackMission(attacker, 'abilityDamage', damageDealt);
+  }
   if (target.championId === 'arin' && !target.isPlayer && attacker?.kind === 'champion' &&
       attacker.team !== target.team && dist(attacker,target) <= target.def.abilities.W.range) {
     target.approachDamage = (target.approachDamage ?? 0) + damageDealt;
@@ -397,7 +414,10 @@ export function handleUnitDeath(world, victim, killer) {
       const xp = champ.level < LEVELING.MAX_LEVEL ? victim.xpReward * fraction : 0;
       const before = Math.floor(champ.gold);
       champ.gold = Math.round((champ.gold + minionGold(victim.minionType, world.elapsedTime) * fraction) * 1000) / 1000;
-      if (lastHit) champ.cs += 1;
+      if (lastHit) {
+        champ.cs += 1;
+        if (victim.minionType==='siege') trackMission(champ,'siege');
+      }
       grantXp(world, champ, xp);
       if (champ.isPlayer) {
         world.pushVfx({ type: 'floatingText', x: victim.x, y: victim.y - 72,
@@ -408,6 +428,7 @@ export function handleUnitDeath(world, victim, killer) {
   }
 
   if (victim.kind === 'structure') {
+    if (killer?.team!==victim.team) trackMission(killer,'structures');
     if (victim.structureKind === 'nexus') {
       world.winner = victim.team === TEAMS.RED ? TEAMS.BLUE : TEAMS.RED;
       world.phase = 'ended';

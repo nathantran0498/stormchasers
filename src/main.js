@@ -22,7 +22,9 @@ import { prepareChampionFrames } from './render/champion-frames.js';
 import { prepareEffectFrames } from './render/fx-textures.js';
 import { prepareTurretSprite, prepareTurretDestruction } from './render/structure-sprite.js';
 import { CHAMPION_ASSETS } from '../assets/sprites/champions.js';
-import { createSave, restoreWorld, readLocalSave, writeLocalSave } from './persistence/save-game.js';
+import { writeLocalSave } from './persistence/save-game.js';
+
+import { newSummoner, readSummoner, finishMatch } from './persistence/summoner.js';
 
 const gameScreen = document.getElementById('game-screen');
 const champSelectRoot = document.getElementById('champ-select-screen');
@@ -38,8 +40,8 @@ const minimapRenderer = new MinimapRenderer(minimapCanvas);
 
 let world = null;
 let latestSave = null;
-try { latestSave = readLocalSave(window.localStorage); } catch { /* Session can still run without browser storage. */ }
-let nextAutosaveTime = 20;
+try { latestSave = readSummoner(window.localStorage); } catch { /* Session can still run without browser storage. */ }
+
 let endSaved = false;
 let toastTimer;
 
@@ -60,7 +62,7 @@ const hud = new HudUI(hudRoot, {
   camera,
   uiState,
   onSelectChampScreen: returnToHome,
-  onSaveGame: () => saveCurrentMatch({ download: true }),
+  onSaveGame: () => downloadSave(latestSave),
 });
 
 const endScreen = new EndScreenUI(endScreenRoot, {
@@ -71,12 +73,8 @@ const endScreen = new EndScreenUI(endScreenRoot, {
 const champSelect = new ChampSelectUI(champSelectRoot, {
   onStartMatch: startMatch,
   getSave: () => latestSave,
-  onLogin: profile => persistSave(latestSave ? { ...latestSave, profile } : createSave(profile)),
+  onLogin: profile => persistSave(latestSave?.profile.name===profile.name ? { ...latestSave, profile } : newSummoner(profile)),
   onImportSave: save => persistSave(save),
-  onResume: save => {
-    try { activateWorld(restoreWorld(save.match)); }
-    catch { showToast('Unable to resume this match. Please import a valid save.'); }
-  },
   onExportSave: () => { if (latestSave) downloadSave(latestSave); },
 });
 
@@ -175,24 +173,13 @@ function persistSave(save, quiet = false) {
 function downloadSave(save) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(save, null, 2)], { type: 'application/json' }));
   const link = document.createElement('a');
-  link.href = url; link.download = 'Stormchasers-save.json';
+  link.href = url; link.download = 'Stormchasers-Summoner.json';
   document.body.append(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function saveCurrentMatch({ download = false, quiet = false } = {}) {
-  if (!world || !champSelect.profile) return;
-  const save = createSave(champSelect.profile, world);
-  const stored = persistSave(save, quiet || download);
-  if (download) {
-    downloadSave(save);
-    showToast(stored ? 'Match saved. Save file downloaded.' : 'Save file downloaded. Browser storage is unavailable.');
-  }
-}
-
 function startMatch(config) {
   activateWorld(new GameWorld(config));
-  saveCurrentMatch({ quiet: true });
 }
 
 function activateWorld(nextWorld) {
@@ -202,7 +189,7 @@ function activateWorld(nextWorld) {
   uiState.hoveredAbilitySlot = null;
   camera.locked = true;
   camera.snapTo(world.player);
-  nextAutosaveTime = world.elapsedTime + 20;
+
   endSaved = false;
   champSelect.hide();
   gameScreen.classList.remove('hidden');
@@ -214,7 +201,6 @@ function activateWorld(nextWorld) {
 }
 
 function returnToHome() {
-  saveCurrentMatch();
   if (shop.dialog.open) shop.dialog.close();
   world = null;
   input.resetPointer();
@@ -224,7 +210,6 @@ function returnToHome() {
   champSelect.showHome();
 }
 
-window.addEventListener('beforeunload', () => saveCurrentMatch({ quiet: true }));
 
 let lastTime = performance.now();
 function frame(now) {
@@ -242,12 +227,8 @@ function frame(now) {
     hud.update(world);
     targetPanel.update(world);
 
-    if (world.phase === 'playing' && world.elapsedTime >= nextAutosaveTime) {
-      saveCurrentMatch({ quiet: true });
-      nextAutosaveTime = world.elapsedTime + 20;
-    }
     if (world.phase === 'ended') {
-      if (!endSaved) { saveCurrentMatch({ quiet: true }); endSaved = true; }
+      if (!endSaved) { persistSave(finishMatch(latestSave,world)); endSaved = true; }
       endScreen.show(world);
     }
   }
@@ -278,7 +259,8 @@ Promise.all([
     createChampionPortrait(0), createChampionPortrait(1),
   ]);
   champSelectRoot.removeAttribute('role');
-  champSelect.showLogin(latestSave);
+  if (latestSave) champSelect.showHome(latestSave.profile);
+  else champSelect.showLogin();
   lastTime = performance.now();
   requestAnimationFrame(frame);
 }).catch((error) => {

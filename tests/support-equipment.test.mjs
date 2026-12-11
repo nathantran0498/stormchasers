@@ -39,9 +39,11 @@ test('nearby ally receives the strongest guard aura, Kindle heal and shield, and
   const hp=ally.hp;
   dealDamage(w,owner,enemy,1,'true');
   assert.ok(ally.hp>hp);
+  assert.equal(owner.missionStats.healing,ally.hp-hp);
   assert.equal(ally.effects.find(e=>e.type==='msBonus').pct,.15);
   assert.equal(enemy.effects.find(e=>e.type==='slow').pct,.25);
   assert.equal(dealDamage(w,enemy,ally,30,'true'),0);
+  assert.equal(owner.missionStats.shielding,30);
   const shield=ally.effects.find(e=>e.type==='kindleShield').amount;
   dealDamage(w,owner,enemy,1,'true');
   assert.equal(ally.effects.find(e=>e.type==='kindleShield').amount,shield);

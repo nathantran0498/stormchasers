@@ -1,3 +1,4 @@
+import { trackMission } from './mission-stats.js';
 import { equipment, itemsByKey } from '../data/equipment.js';
 import { MAP_CONFIG } from '../data/map-config.js';
 
@@ -45,6 +46,7 @@ export function buyItem(world, key, p = world?.player) {
     removeInventorySlot(p,part.slot);
   }
   p.gold -= cost;
+  trackMission(p,'spent',cost);
   const empty = p.inventory.indexOf(null);
   const slot = empty < 0 ? p.inventory.length : empty;
   p.inventory[slot] = key;
@@ -72,6 +74,7 @@ function returnItem(world, slot, fullRefund) {
   const p = world.player, item = itemsByKey.get(p.inventory[slot]);
   if (!item || item.price == null) return false;
   const parts = fullRefund ? p.recipeUndo?.[slot] ?? [] : [];
+  if (fullRefund) trackMission(p,'spent',-(item.price-parts.reduce((sum,part)=>sum+itemsByKey.get(part.key).price,0)));
   removeInventorySlot(p, slot);
   p.gold += fullRefund ? item.price : saleValue(item);
   let hp = p.hp - (item.stats.hp ?? 0), mana = p.mana - (item.stats.mp ?? 0);

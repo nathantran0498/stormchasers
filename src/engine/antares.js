@@ -8,7 +8,7 @@ import { dist, normalize } from './math.js';
 export function invokePlate(world,c) {
   if (c.effects.some(e=>e.type==='spellproof') || (c.plateReadyAt ?? 0)>world.elapsedTime) return;
   const p=c.def.abilities.P;
-  applyTimedEffect(c,{type:'spellproof',pct:p.bonus,remaining:p.duration});
+  applyTimedEffect(c,{type:'spellproof',pct:p.bonus,remaining:p.duration}, c);
 }
 
 function impact(world,c,slot,damage) {
@@ -20,8 +20,8 @@ function impact(world,c,slot,damage) {
     dealDamage(world,c,e,damage,'magic',{area:true});
     if (blocked) continue;
     if (slot==='R') applyTimedEffect(e,{type:'airborne',tag:'temple',remaining:ab.airTime,
-      duration:ab.airTime,slowDuration:ab.slowDuration,pct:ab.slowPct});
-    else applyTimedEffect(e,{type:'slow',tag:'tremor',pct:ab.slowPct,remaining:ab.slowDuration});
+      duration:ab.airTime,slowDuration:ab.slowDuration,pct:ab.slowPct}, c);
+    else applyTimedEffect(e,{type:'slow',tag:'tremor',pct:ab.slowPct,remaining:ab.slowDuration}, c);
   }
 }
 
@@ -39,7 +39,7 @@ export function releaseAntares(world,c,slot,rank,point) {
     const end=getMovementDestination(world,c,point.x,point.y);
     c.templeLeap={fromX:c.x,fromY:c.y,x:end.x,y:end.y,start:world.elapsedTime,duration:.28,damage:values.damage};
   } else if (slot==='E') {
-    applyTimedEffect(c,{type:'magicShield',remaining:ab.duration,amount:values.shield});
+    applyTimedEffect(c,{type:'magicShield', shieldAgainst:'magic',remaining:ab.duration,amount:values.shield}, c);
   } else impact(world,c,'R',values.damage);
 }
 
@@ -50,7 +50,7 @@ export function spearContact(world,p,target,c) {
     return;
   }
   c.spearLink={targetId:target.id,damage:p.damage,start:world.elapsedTime};
-  applyTimedEffect(target,{type:'reeled',tag:c.id,remaining:.45});
+  applyTimedEffect(target,{type:'reeled',tag:c.id,remaining:.45}, c);
 }
 
 export function updateTempleMotion(world,dt) {
@@ -77,7 +77,7 @@ export function updateTempleMotion(world,dt) {
       target.effects=target.effects.filter(e=>!(e.type==='reeled' && e.tag===c.id));
       const blocked=hasMagicShield(target);
       dealDamage(world,c,target,link.damage,'magic');
-      if (!blocked) applyTimedEffect(target,{type:'stun',tag:'spearhook',remaining:c.def.abilities.Q.stunDuration});
+      if (!blocked) applyTimedEffect(target,{type:'stun',tag:'spearhook',remaining:c.def.abilities.Q.stunDuration}, c);
       world.pushVfx({type:'templeImpact',slot:'Q',x:target.x,y:target.y,radius:38,duration:.28});
     }
   }

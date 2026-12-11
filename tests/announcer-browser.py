@@ -1,4 +1,5 @@
 """Real kill -> announcer -> ACE, plus all presentation tiers and mobile bounds."""
+import re
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
@@ -18,23 +19,31 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         page.on('response',lambda r:errors.append(str(r.status)+' '+r.url) if r.status>=400 else None)
         page.goto(f'http://127.0.0.1:{server.server_port}/')
         expect(page.locator('#btn-login')).to_be_visible()
-        save=page.evaluate('''async () => {
+        page.locator('#summoner-name').fill('Stormchaser')
+        page.locator('#btn-login').click()
+        page.locator('#mode-1v1').click()
+        page.locator('[data-pick-player=annalita]').click()
+        # Seed a deterministic combat fixture on the first simulation tick.
+        page.evaluate("""async()=>{
           const {GameWorld}=await import('/src/engine/game-world.js');
-          const {createSave}=await import('/src/persistence/save-game.js');
-          const world=new GameWorld({playerChampionId:'annalita',enemyChampionId:'slayther'});
-          world.player.x=1400;world.player.y=1400;world.player.attackTargetId=world.enemyBot.id;
-          world.enemyBot.x=1475;world.enemyBot.y=1400;world.enemyBot.hp=1;
-          world.enemyBot.effects=[{type:'stun',remaining:8}];
-          world.nextWaveTime=9999;
-          return JSON.stringify(createSave({name:'Stormchaser',avatar:'emblem'},world));
-        }''')
-        page.locator('#save-upload').set_input_files({'name':'fight.json','mimeType':'application/json','buffer':save.encode()})
-        page.locator('#btn-resume').click()
+          const {createAnnouncerState}=await import('/src/engine/announcer.js');
+          const step=GameWorld.prototype.step;
+          GameWorld.prototype.step=function(dt){
+            GameWorld.prototype.step=step;
+            this.announcer=createAnnouncerState();
+            this.player.x=1400;this.player.y=1400;this.player.kills=1;
+            this.enemyBot.x=1475;this.enemyBot.y=1400;this.enemyBot.hp=1;
+            this.enemyBot.effects=[{type:'stun',remaining:8}];
+            this.player.attackTargetId=this.enemyBot.id;this.nextWaveTime=9999;
+            return step.call(this,dt);
+          };
+        }""")
+        page.locator('#btn-start-match').click()
         banner=page.locator('#battle-announcer')
         expect(banner.locator('.announcer-text')).to_have_text('has slain',timeout=6000)
         expect(banner.locator('.announcer-portrait')).to_have_count(2)
         expect(banner.locator('[data-team=blue] img')).to_have_attribute('alt','Annalita (blue team)')
-        expect(banner.locator('[data-team=red] img')).to_have_attribute('alt','Slayther (red team)')
+        expect(banner.locator('[data-team=red] img')).to_have_attribute('alt',re.compile(r'.+ \(red team\)'))
         assert banner.locator('[data-team=blue]').evaluate('e=>getComputedStyle(e).borderTopColor')=='rgb(80, 182, 255)'
         assert banner.locator('[data-team=red]').evaluate('e=>getComputedStyle(e).borderTopColor')=='rgb(240, 99, 118)'
         assert banner.locator('.announcer-portrait').first.evaluate('e=>getComputedStyle(e).borderRadius')=='50%'

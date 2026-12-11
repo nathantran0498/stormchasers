@@ -1,3 +1,4 @@
+import { trackMission } from './mission-stats.js';
 /**
  * Status effect management: CC (root, slow, stasis), armor shred,
  * Annalita's Frostbite + immunity, Reeva's Toxin stacks, and self-buffs.
@@ -53,7 +54,7 @@ export function cancelPendingAction(unit) {
 /**
  * Adds or refreshes a timed effect (slow, root, stasis, armorShred, msBonus, etc.).
  */
-export function applyTimedEffect(unit, effect) {
+export function applyTimedEffect(unit, effect, source) {
   if (!unit.effects || !unit.alive) return;
   if (unit.kind === 'structure') return; // Structures are immune to CC/debuffs
 
@@ -72,7 +73,12 @@ export function applyTimedEffect(unit, effect) {
     return;
   }
 
-  unit.effects.push({ ...effect });
+  unit.effects.push(source ? {...effect, sourceId:source.id} : {...effect});
+  if (source && unit.kind === 'champion') {
+    const enemyControl = source.team !== unit.team && CONTROL_TYPES.has(effect.type);
+    const allyBuff = source.team === unit.team && source !== unit && effect.beneficial;
+    if (enemyControl || allyBuff) trackMission(source, 'utility');
+  }
 }
 
 /**
@@ -124,6 +130,19 @@ export function triggerUnstableFrostbite(target, params) {
 
   mark.remaining += params.unstableExtend;
   return true;
+}
+
+export function cleanseControl(world, source, unit) {
+  let removed = Boolean(unit.chainPull || unit.effects.some(e => CONTROL_TYPES.has(e.type)));
+  unit.effects = unit.effects.filter(e => !CONTROL_TYPES.has(e.type));
+  delete unit.chainPull;
+  for (const caster of world.champions) {
+    if (!caster.spearLink || caster.spearLink.targetId !== unit.id) continue;
+    delete caster.spearLink;
+    removed = true;
+  }
+  if (removed && unit.kind === 'champion' && source.team === unit.team) trackMission(source, 'utility');
+  return removed;
 }
 
 /**

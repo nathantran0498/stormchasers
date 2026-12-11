@@ -2,7 +2,7 @@ import { createProjectile } from './entities.js';
 import { getAbilityValues } from './ability-values.js';
 import { computeUnitStats } from './stats.js';
 import { dealDamage } from './combat.js';
-import { applyTimedEffect, CONTROL_TYPES, hasMagicShield, isImmobilized } from './status-effects.js';
+import { applyTimedEffect, cleanseControl, hasMagicShield, isImmobilized } from './status-effects.js';
 import { getMovementDestination } from './collision.js';
 import { dist } from './math.js';
 
@@ -27,11 +27,8 @@ export function releaseBarnard(world,c,slot,rank,point) {
     ritual(world,c,'R',ab.radius,1.12);
     for (const ally of world.champions) {
       if (!ally.alive || ally.team!==c.team || dist(c,ally)>ab.radius) continue;
-      if (ally.chainPull || ally.effects.some(e=>CONTROL_TYPES.has(e.type))) ritual(world,ally,'smoke',32,.84);
-      ally.effects=ally.effects.filter(e=>!CONTROL_TYPES.has(e.type));
-      delete ally.chainPull;
-      for (const enemy of world.champions) if (enemy.spearLink?.targetId===ally.id) delete enemy.spearLink;
-      applyTimedEffect(ally,{type:'ccImmune',tag:c.id,remaining:2.5});
+      if (cleanseControl(world,c,ally)) ritual(world,ally,'smoke',32,.84);
+      applyTimedEffect(ally,{type:'ccImmune',tag:c.id,remaining:2.5}, c);
     }
     return;
   }
@@ -43,10 +40,10 @@ export function releaseBarnard(world,c,slot,rank,point) {
   if (ally) {
     world.pushVfx({type:'wardStream',x:(c.x+ally.x)/2,y:(c.y+ally.y)/2,endX:ally.x,endY:ally.y,duration:.56});
     for (const unit of [ally,c]) {
-      applyTimedEffect(unit,{type:'wardArmor',tag:c.id,value:values.armor,remaining:4});
+      applyTimedEffect(unit,{type:'wardArmor',beneficial:true,tag:c.id,value:values.armor,remaining:4}, c);
       ritual(world,unit,'W',44,.58);
     }
-  } else applyTimedEffect(c,{type:'reciprocate',tag:c.id,fraction:values.fraction,remaining:3});
+  } else applyTimedEffect(c,{type:'reciprocate',tag:c.id,fraction:values.fraction,remaining:3}, c);
 }
 
 export function updateRitualMotion(world) {
@@ -62,7 +59,7 @@ export function updateRitualMotion(world) {
 
 export function amuletHit(world,p,target,owner) {
   dealDamage(world,owner,target,p.damage,'magic');
-  if (target.alive) applyTimedEffect(target,{type:'blight',tag:owner.id,damage:p.markDamage,remaining:3});
+  if (target.alive) applyTimedEffect(target,{type:'blight',tag:owner.id,damage:p.markDamage,remaining:3}, owner);
 }
 
 export function basicHitRitual(world,attacker,target) {
@@ -77,7 +74,7 @@ export function basicHitRitual(world,attacker,target) {
         (!attacker.fortifiedHits ? getAbilityValues(attacker,'P').strike : 0);
       ritual(world,target,e?'E':'P',e?46:30,.46);
       dealDamage(world,attacker,target,bonus,'magic');
-      if (e && !blocked) applyTimedEffect(target,{type:'stun',tag:'reciprocate',remaining:1.5});
+      if (e && !blocked) applyTimedEffect(target,{type:'stun',tag:'reciprocate',remaining:1.5}, attacker);
     }
   }
   for (const mark of target.effects?.filter(e=>e.type==='blight')??[]) {

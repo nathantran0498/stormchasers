@@ -2,6 +2,7 @@
  * Data-driven ability validation, casting, skillshots, ground zones, and leaps.
  */
 
+import { trackMission } from './mission-stats.js';
 import { releaseBarnard, validWardTarget, amuletHit } from './barnard.js';
 import { releaseAntares, spearContact } from './antares.js';
 import { castArin, arinProjectileHit, swapShadow } from './arin.js';
@@ -96,8 +97,8 @@ export function canCastAbility(world, champion, slot, payload = {}) {
 function triggerAmberVeil(world, champion) {
   if (!champion.inventory?.includes('amberward') || world.elapsedTime < (champion.amberReadyAt ?? 0)) return;
   applyTimedEffect(champion, {
-    type:'amberShield', tag:'amberVeil', amount:40 + .1 * computeUnitStats(champion).abilityPower, remaining:2
-  });
+    type:'amberShield', shieldAgainst:'all', tag:'amberVeil', amount:40 + .1 * computeUnitStats(champion).abilityPower, remaining:2
+  }, champion);
   champion.amberReadyAt = world.elapsedTime + 16;
 }
 
@@ -107,7 +108,7 @@ export function castAbility(world, champion, slot, payload = {}) {
   if (champion.championId === 'arin' && slot === 'E' && champion.phantom) {
     cancelPendingAction(champion);
     const result = swapShadow(world,champion);
-    if (result.ok) triggerAmberVeil(world, champion);
+    if (result.ok) { triggerAmberVeil(world, champion); trackMission(champion,'casts'); }
     return result;
   }
   champion.recallEnd = null;
@@ -115,6 +116,7 @@ export function castAbility(world, champion, slot, payload = {}) {
   const rank = champion.ranks[slot];
   const ab = champion.def.abilities[slot];
   cancelPendingAction(champion);
+  trackMission(champion,'casts');
   champion.mana -= getAbilityCost(champion, slot);
   champion.cooldowns[slot] = getAbilityMaxCooldown(champion, slot);
 
@@ -292,7 +294,7 @@ function castAnnalitaR(world, caster, ab, rank, stats, payload) {
       type: 'stasis',
       tag: 'annalita_r_stasis',
       remaining: ab.stasisDuration,
-    });
+    }, caster);
     target.moveTarget = null;
     target.attackTargetId = null;
 
@@ -337,7 +339,7 @@ function castSlaytherW(world, caster, ab, rank) {
     adMultiplier: ab.adMultiplier[rank - 1],
     championHealRatio: ab.championHealRatio,
     nonChampionHealRatio: ab.nonChampionHealRatio,
-  });
+  }, caster);
   // Crisp basic-attack reset
   caster.attackCooldown = 0;
 }
@@ -353,13 +355,13 @@ function castSlaytherE(world, caster, ab, rank) {
         tag: 'slayther_e_shred',
         pct: shredPct,
         remaining: ab.duration,
-      });
+      }, caster);
       applyTimedEffect(enemy, {
         type: 'slow',
         tag: 'slayther_e_slow',
         pct: ab.slowPct,
         remaining: ab.duration,
-      });
+      }, caster);
     }
   }
 }
@@ -441,7 +443,7 @@ function castReevaE(world, caster, ab) {
     pierceLength: ab.pierceLength,
     pierceWidth: ab.pierceWidth,
     secondaryMult: ab.secondaryDamageMultiplier,
-  });
+  }, caster);
 
   world.pushVfx({
     type: 'ring',
@@ -488,11 +490,11 @@ export function onAbilityProjectileHit(world, proj, target, owner) {
     const blocked = hasMagicShield(target);
     dealDamage(world, owner, target, proj.damage, DAMAGE_TYPES.MAGIC);
     if (blocked) {applyFrostbite(target,owner,params);return;}
-    applyTimedEffect(target, { type: 'slow', tag: 'annalita_q_slow', pct: ab.slowPct, remaining: ab.slowDuration });
+    applyTimedEffect(target, { type: 'slow', tag: 'annalita_q_slow', pct: ab.slowPct, remaining: ab.slowDuration }, owner);
     const position = projectPointOntoSegment(target.x, target.y, proj.startX, proj.startY,
       proj.startX + proj.vx * ab.range, proj.startY + proj.vy * ab.range);
     if (position.t >= ab.tipStartRatio) {
-      applyTimedEffect(target, { type: 'root', tag: 'annalita_q_root', remaining: empowered ? ab.empoweredRootDuration : ab.rootDuration });
+      applyTimedEffect(target, { type: 'root', tag: 'annalita_q_root', remaining: empowered ? ab.empoweredRootDuration : ab.rootDuration }, owner);
     }
     applyFrostbite(target, owner, params);
     return;
@@ -548,7 +550,7 @@ export function updateZones(world, dt) {
           tag: 'annalita_w_ms',
           pct: z.allyMsBonusPct,
           remaining: 0.25,
-        });
+        }, owner);
       }
 
       const pParams = owner?.def?.abilities?.P?.params;
@@ -560,7 +562,7 @@ export function updateZones(world, dt) {
             tag: 'annalita_w_slow',
             pct: z.slowPct,
             remaining: 0.25,
-          });
+          }, owner);
           if (owner && pParams) {
             applyFrostbite(enemy, owner, pParams, { fromWZone: true });
           }
@@ -582,7 +584,7 @@ export function updateZones(world, dt) {
             tag: 'reeva_w_slow',
             pct: z.slowPct,
             remaining: 0.25,
-          });
+          }, owner);
           if (applyTickToxin && owner) {
             applyToxinStacks(enemy, owner, 1);
           }
@@ -598,7 +600,7 @@ export function updateZones(world, dt) {
               type: 'root',
               tag: 'reeva_w_root',
               remaining: z.endRootDuration,
-            });
+            }, owner);
             world.pushVfx({
               type: 'floatingText',
               x: enemy.x,

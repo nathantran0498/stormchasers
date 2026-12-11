@@ -1,23 +1,24 @@
+import { summonerPage } from './summoner-page.js';
+import { parseSummoner, summonerLevel } from '../persistence/summoner.js';
 import { directoryMarkup, championMarkup } from './champion-directory.js';
 import { CHAMPION_LIST, getChampionDef } from '../data/champions/index.js';
 import { getChampionAsset } from '../../assets/sprites/champions.js';
 import { getAbilityIcon } from '../../assets/icons/ability-icons.js';
 import { getAbilityOverview } from './ability-overview.js';
 import { escapeHtml as h } from './html.js';
-import { normalizeProfile, parseSave, MAX_SAVE_BYTES } from '../persistence/save-game.js';
+import { normalizeProfile, MAX_SAVE_BYTES } from '../persistence/save-game.js';
 
 const EMBLEM = 'assets/art/stormchasers-emblem.png';
 const ROSTER = [...CHAMPION_LIST].sort((a, b) => a.name.localeCompare(b.name, 'en'));
 const AVATARS = ['emblem', ...ROSTER.map(champion => champion.id)];
 const SLOTS = ['P', 'Q', 'W', 'E', 'R'];
-const time = seconds => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 const avatarSource = id => id === 'emblem' ? EMBLEM : getChampionAsset(id).portrait;
 const logo = (large = false) => `<div class="sc-brand ${large ? 'sc-brand-large' : ''}"><img src="${EMBLEM}" alt="Stormchasers emblem" /><div><span class="sc-wordmark">STORMCHASERS</span><span class="sc-brand-sub">BEYOND THE STORM</span></div></div>`;
 const lock = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 
 export class ChampSelectUI {
-  constructor(rootEl, { onStartMatch, onLogin, onImportSave, onResume, onExportSave, getSave }) {
-    Object.assign(this, { root: rootEl, onStartMatch, onLogin, onImportSave, onResume, onExportSave, getSave });
+  constructor(rootEl, { onStartMatch, onLogin, onImportSave, onExportSave, getSave }) {
+    Object.assign(this, { root: rootEl, onStartMatch, onLogin, onImportSave, onExportSave, getSave });
     this.selectedPlayerId = null;
     this.profile = null;
     this.loginAvatar = 'emblem';
@@ -26,7 +27,7 @@ export class ChampSelectUI {
     this.timer = null;
     this.directoryRole = 'All';
     window.addEventListener('hashchange', () => {
-      if (this.profile && ['home','directory'].includes(this.screen) && !this.root.classList.contains('hidden')) this.showHome();
+      if (this.profile && ['home','summoner','directory'].includes(this.screen) && !this.root.classList.contains('hidden')) this.showHome();
     });
   }
 
@@ -53,7 +54,7 @@ export class ChampSelectUI {
   showHome(profile = this.profile) {
     clearTimeout(this.timer);
     this.profile = profile;
-    this.screen = /^#champions(?:\/|$)/.test(location.hash) ? 'directory' : 'home';
+    this.screen = /^#champions(?:\/|$)/.test(location.hash) ? 'directory' : location.hash==='#summoner' ? 'summoner' : 'home';
     this.show();
   }
 
@@ -64,8 +65,8 @@ export class ChampSelectUI {
   }
 
   header(section) {
-    const nav = ['home','directory'].includes(this.screen)
-      ? `<nav class="cd-nav" aria-label="Main navigation"><a href="#home" ${this.screen==='home'?'aria-current="page"':''}>Home</a><a href="#champions" ${this.screen==='directory'?'aria-current="page"':''}>Champions</a></nav>`
+    const nav = ['home','summoner','directory'].includes(this.screen)
+      ? `<nav class="cd-nav" aria-label="Main navigation"><a href="#home" ${this.screen==='home'?'aria-current="page"':''}>Home</a><a href="#summoner" ${this.screen==='summoner'?'aria-current="page"':''}>Summoner</a><a href="#champions" ${this.screen==='directory'?'aria-current="page"':''}>Champions</a></nav>`
       : `<span class="sc-section-name">${section}</span>`;
     return `<header class="sc-topbar">${logo()}${nav}<div class="sc-account"><img src="${avatarSource(this.profile.avatar)}" alt="" /><span>${h(this.profile.name)}</span><button class="sc-text-button" id="btn-sign-out">Sign out</button></div></header>`;
   }
@@ -73,6 +74,18 @@ export class ChampSelectUI {
   render() {
     if (this.screen === 'login') this.renderLogin();
     if (this.screen === 'home') this.renderHome();
+    if (this.screen === 'summoner') {
+      this.root.innerHTML = `<div class="sc-shell">${this.header('SUMMONER')}${summonerPage(this.getSave(),avatarSource,AVATARS)}</div>`;
+      const editor=this.root.querySelector('#su-edit'), choices=this.root.querySelector('#su-avatars');
+      editor.onclick=()=>{choices.hidden=!choices.hidden;editor.setAttribute('aria-expanded',String(!choices.hidden));};
+      for(const button of choices.querySelectorAll('button')) button.onclick=()=>{
+        this.profile={...this.profile,avatar:button.dataset.avatar};
+        this.onLogin(this.profile);
+        this.render();
+        this.root.querySelector('#su-edit').focus();
+      };
+      this.root.querySelector('#btn-export-profile').onclick=this.onExportSave;
+    }
     if (this.screen === 'directory') {
       const id = location.hash.slice('#champions/'.length);
       const champion = ROSTER.find(c => c.id === id);
@@ -100,7 +113,7 @@ export class ChampSelectUI {
       message.textContent = 'Reading save…';
       try {
         if (file.size > MAX_SAVE_BYTES) throw new Error('Save files must be smaller than 4 MB.');
-        const save = parseSave(await file.text());
+        const save = parseSummoner(await file.text());
         this.onImportSave(save);
         this.showHome(save.profile);
       } catch (error) {
@@ -152,21 +165,17 @@ export class ChampSelectUI {
 
   renderHome() {
     const save = this.getSave();
-    const match = save?.match;
-    const player = match?.champions.find(champion => champion.isPlayer);
-    const resumable = match?.phase === 'playing';
     this.root.innerHTML = `<div class="sc-shell">${this.header('HOME')}
-      <main class="sc-home-main"><section class="sc-welcome"><div><span class="sc-eyebrow">WELCOME BACK</span><h1>${h(this.profile.name)}</h1><p class="sc-muted">Your next battle awaits.</p></div><div class="sc-summoner-seal"><img src="${avatarSource(this.profile.avatar)}" alt="Summoner avatar" /><span>SUMMONER</span></div></section>
+      <main class="sc-home-main"><section class="sc-welcome"><div><h1>Welcome back, ${h(this.profile.name)}</h1><p class="sc-muted">Your next battle awaits.</p></div><div class="sc-summoner-seal"><img src="${avatarSource(this.profile.avatar)}" alt="Summoner avatar" /><span>SUMMONER</span></div></section>
       <section class="sc-modes" aria-labelledby="mode-title"><div class="sc-section-heading"><div><span class="sc-eyebrow">CHOOSE YOUR BATTLEGROUND</span><h2 id="mode-title">Choose your battlefield</h2></div><span class="sc-muted sc-mode-note">Play against AI</span></div>
         <div class="sc-mode-grid">
           <button class="sc-mode-card is-available" id="mode-1v1"><span class="sc-map-art sc-map-ancient"><span class="sc-map-path"></span><span class="sc-map-rune">◇</span><span class="sc-mode-badge">AVAILABLE</span></span><span class="sc-mode-copy"><span class="sc-mode-size">1v1</span><strong>Ancient Ruin</strong><span>One lane. One rival.</span><span class="sc-mode-action">SELECT MODE <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 18 12-12M6 6h12v12"/></svg></span></span></button>
           <button class="sc-mode-card is-locked" id="mode-3v3" disabled aria-label="3v3 Ancient Ruin — Locked"><span class="sc-map-art sc-map-ancient"><span class="sc-map-path"></span><span class="sc-lock">${lock}</span></span><span class="sc-mode-copy"><span class="sc-mode-size">3v3</span><strong>Ancient Ruin</strong><span>Claim the ruins together.</span><span class="sc-mode-action">LOCKED</span></span></button>
           <button class="sc-mode-card is-locked" id="mode-5v5" disabled aria-label="5v5 Fallen Relics — Locked"><span class="sc-map-art sc-map-fallen"><span class="sc-map-path"></span><span class="sc-lock">${lock}</span></span><span class="sc-mode-copy"><span class="sc-mode-size">5v5</span><strong>Fallen Relics</strong><span>Battle for the lost relics.</span><span class="sc-mode-action">LOCKED</span></span></button>
         </div></section>
-      <section class="sc-save-card" aria-labelledby="save-title"><div class="sc-save-icon" aria-hidden="true">◈</div><div class="sc-save-summary"><span class="sc-eyebrow">YOUR JOURNEY</span><h2 id="save-title">${player ? `${h(getChampionDef(player.championId).name)} · Ancient Ruin` : 'Ready for your first battle'}</h2><p class="sc-muted">${player ? `${resumable ? 'Saved match' : match.winner === 'blue' ? 'Victory' : 'Defeat'} · Lv.${player.level} · ${time(match.elapsedTime)} · ${player.kills} / ${player.deaths} · ${player.cs} CS` : 'Choose a mode to begin. Save and download your match from the in-game menu.'}</p>${player ? `<span class="sc-saved-at">Saved ${h(new Date(save.savedAt).toLocaleString('en-US'))}</span>` : ''}</div><div class="sc-save-actions">${resumable ? '<button class="sc-button sc-primary" id="btn-resume">RESUME MATCH</button>' : ''}<button class="sc-button" id="btn-export-profile">Download save</button></div></section>
+      <section class="sc-save-card" aria-labelledby="save-title"><div class="sc-save-icon" aria-hidden="true">◈</div><div class="sc-save-summary"><h2 id="save-title">Summoner level ${summonerLevel(save.xp)}</h2><p class="sc-muted">${save.games} completed matches · ${save.xp} Summoner XP</p></div><div class="sc-save-actions"><button class="sc-button" id="btn-export-profile">Download Summoner save</button></div></section>
       <footer class="sc-home-footer"><span>STORMCHASERS <i></i> Your journey. Your legacy.</span><span>Local profile</span></footer></main></div>`;
     this.root.querySelector('#mode-1v1').addEventListener('click', () => this.showPick());
-    this.root.querySelector('#btn-resume')?.addEventListener('click', () => this.onResume(save));
     this.root.querySelector('#btn-export-profile').addEventListener('click', this.onExportSave);
   }
 

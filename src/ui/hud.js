@@ -47,8 +47,8 @@ export class HudUI {
           <span id="hud-timer">00:00</span>
         </div>
         <button class="hud-mini-btn" id="btn-cam-lock" title="Toggle Camera Lock (Y). Free camera: screen edges, left-/middle-drag, arrow keys or minimap.">Cam: Locked</button>
-        <button class="hud-mini-btn" id="btn-save-game">Save &amp; download</button>
-        <button class="hud-mini-btn" id="btn-quit-match">Home</button>
+        <button class="hud-mini-btn" id="btn-save-game">Download Summoner save</button>
+        <button class="hud-mini-btn" id="btn-quit-match" title="Leave and discard this unfinished match">Home</button>
       </div>
 
       <section class="match-board hidden" aria-label="Match scoreboard">

@@ -13,11 +13,11 @@ Because modern browsers block ES module imports over `file://`, serve the folder
 
 ## Launcher and saves
 
-The English launcher opens with a summoner name and avatar. This is a local profile, stored in the current browser. Import a Stormchasers JSON save on the sign-in screen to bring a profile and saved match to another device. The home page shows the summoner and the most recent saved match, with a Resume Match action for an unfinished game.
+Returning players enter Home with their local Summoner profile. New players choose a name and avatar or import a portable save. The Summoner page tracks career XP, three rotating missions and the five most recent completed matches.
 
 Choose **1v1 — Ancient Ruin** to enter blind pick. **3v3 — Ancient Ruin** and **5v5 — Fallen Relics** are locked and gray. The available roster is sorted alphabetically, with your champion on the left and a hidden opponent on the right. Lock-in selects an AI opponent and reveals both champions on the loading screen. Mirror picks are allowed. Hover, focus or tap the passive and ability icons for qualitative English descriptions based on the original kits, without damage amounts, cooldowns, costs or formulas. In-game tooltips retain calculated combat values.
 
-Use **Save & download** during a match to store a checkpoint and download a portable JSON file. The game also saves every twenty seconds, when returning Home, at match end and when leaving the page. Resume restores champion progression, units, cooldowns, pending attacks/casts, projectiles, zones, and wave state. Projectile hit sets and the entity ID sequence are restored to prevent duplicate hits or IDs. Save files are versioned and validated before replacing the current profile. A save contains only local game data; the launcher does not use an online account server.
+Use **Download Summoner save** to export the profile, missions and match history. Completing a match records its result locally. Leaving an unfinished match discards its stats and mission progress.
 
 ## Controls
 
@@ -26,8 +26,8 @@ Use **Save & download** during a match to store a checkpoint and download a port
 - **Q / W / E / R**: Cast abilities toward cursor / target.
 - **+ Button or Ctrl + Q / W / E / R**: Rank up abilities (Q/W/E up to rank 5; R up to rank 3 unlocked at Lv 6, 11, 16).
 - **S**: Stop moving/attacking.
-- **Save & download**: Save the current match locally and download its JSON file.
-- **Home**: Save progress and return to mode selection.
+- **Download Summoner save**: Export your Summoner profile as JSON.
+- **Home**: Leave the match and return to mode selection.
 - **Y**: Toggle Camera Lock (hold **Space** to snap to champion). With the camera unlocked, move the pointer to a screen edge, hold the left or middle mouse button and drag, use arrow keys, or click the minimap to pan.
 
 ## Architecture
@@ -90,7 +90,7 @@ Champion deaths trigger an English top-center banner over the map. Killer and vi
 
 The no-death streak resets when its owner dies. It announces Killing Spree at three kills, Rampage at four, Unstoppable at five, and Godlike from six onward. A matching Triple/Quadra/PENTA suppresses its corresponding streak message. Other earned streak messages follow the kill/multikill banner. ACE follows the sequence when the last living champion on the victim's team dies; in the current 1v1 mode this can happen on each champion kill. Posthumous kills still qualify for the time-based multikill window.
 
-Each banner lasts 2.4 seconds. Notifications queue in order, retain portrait snapshots and advance with match time. Both streak counters and the current/queued banners persist in saves; older saves initialize the new fields safely. Environmental champion deaths use a victim portrait and “has been slain.”
+Each banner lasts 2.4 seconds. Notifications queue in order, retain portrait snapshots and advance with match time. Environmental champion deaths use a victim portrait and “has been slain.”
 
 Run announcer gameplay tests with `node --test tests/announcer.test.mjs` and browser presentation checks with `python tests/announcer-browser.py`. The browser check covers an actual projectile kill, the following ACE, all multikill/streak tiers, team-colored portrait borders, and mobile containment.
 

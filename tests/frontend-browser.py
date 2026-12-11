@@ -69,7 +69,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         page.locator('#summoner-name').fill('Bão Đông')
         page.locator('[name=avatar][value=reeva]').check()
         page.locator('#btn-login').click()
-        expect(page.locator('.sc-welcome h1')).to_have_text('Bão Đông')
+        expect(page.locator('.sc-welcome h1')).to_have_text('Welcome back, Bão Đông')
         check_images(page,'home at 2x DPI')
         expect(page.locator('#mode-3v3')).to_be_disabled()
         expect(page.locator('#mode-5v5')).to_be_disabled()
@@ -118,44 +118,23 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         download.save_as(downloaded_path)
         saved=json.loads(Path(downloaded_path).read_text())
         assert saved['profile']=={'name':'Bão Đông','avatar':'reeva'}
-        player=next(c for c in saved['match']['champions'] if c['isPlayer'])
-        assert player['championId']=='reeva' and player['ranks']['Q']==1
-        assert saved['match']['elapsedTime']>0
+        assert 'match' not in saved and saved['history']==[] and saved['xp']==0
         page.locator('#btn-quit-match').click()
-        expect(page.locator('#btn-resume')).to_be_visible()
-        expect(page.locator('#save-title')).to_contain_text('Reeva')
+        expect(page.locator('#mode-1v1')).to_be_visible()
         page.reload()
-        expect(page.locator('#summoner-name')).to_have_value('Bão Đông')
-        expect(page.locator('[name=avatar][value=reeva]')).to_be_checked()
-        # Invalid uploads must leave the previous valid save intact.
+        expect(page.locator('.sc-welcome h1')).to_have_text('Welcome back, Bão Đông')
+        page.get_by_role('link',name='Summoner',exact=True).click()
+        expect(page.locator('.su-columns article')).to_have_count(3)
+        expect(page.locator('.su-empty')).to_be_visible()
+        page.locator('#su-edit').click()
+        page.locator('[data-avatar=antares]').click()
+        assert 'antares-portrait' in page.locator('.su-pennant img').get_attribute('src')
+        page.locator('#btn-sign-out').click()
         previous=page.evaluate("localStorage.getItem('stormchasers.save.v1')")
         page.locator('#save-upload').set_input_files({'name':'bad.json','mimeType':'application/json','buffer':b'{broken'})
         expect(page.locator('#save-message')).to_contain_text('Unable to read')
         assert page.evaluate("localStorage.getItem('stormchasers.save.v1')")==previous
-        # A portable save can restore a nonzero timestamp and champion progression.
-        saved['match']['elapsedTime']=126.25
-        saved['match']['nextWaveTime']=180
-        player=next(c for c in saved['match']['champions'] if c['isPlayer'])
-        player['level']=6;player['ranks']['Q']=2;player['hp']=321;player['cs']=17
         payload=json.dumps(saved,ensure_ascii=False).encode()
-        page.locator('#save-upload').set_input_files({'name':'Stormchasers-save.json','mimeType':'application/json','buffer':payload})
-        expect(page.locator('#save-title')).to_contain_text('Reeva')
-        expect(page.locator('.sc-save-summary')).to_contain_text('02:06')
-        expect(page.locator('.sc-save-summary')).to_contain_text('17 CS')
-        page.screenshot(path='/tmp/stormchasers-home-with-save.png')
-        page.locator('#btn-resume').click()
-        expect(page.locator('#world-canvas')).to_be_visible()
-        expect(page.locator('#hud-level')).to_have_text('6')
-        expect(page.locator('#hud-cs')).to_have_text('17')
-        expect(page.locator('#hud-timer')).to_have_text(re.compile(r'02:0[6-9]'))
-        expect(page.locator('#hud-portrait')).to_have_attribute('alt','Reeva')
-        # Ability controls must bind the restored world rather than the old match.
-        page.locator('[data-cast=E]').click()
-        page.locator('#btn-quit-match').click()
-        expect(page.locator('#btn-resume')).to_be_visible()
-        page.locator('#btn-sign-out').click()
-        expect(page.locator('#btn-login')).to_be_visible()
-        # A second device starts with no local profile, then imports the same file.
         mobile_context=browser.new_context(viewport={'width':390,'height':844},device_scale_factor=2)
         mobile=mobile_context.new_page();watch(mobile);mobile.goto(base)
         expect(mobile.locator('#btn-login')).to_be_visible()
@@ -163,7 +142,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         mobile.screenshot(path='/tmp/stormchasers-login-mobile.png')
         assert mobile.locator('#summoner-name').input_value()==''
         mobile.locator('#save-upload').set_input_files({'name':'Stormchasers-save.json','mimeType':'application/json','buffer':payload})
-        expect(mobile.locator('#btn-resume')).to_be_visible()
+        expect(mobile.locator('#mode-1v1')).to_be_visible()
         assert mobile.evaluate('document.documentElement.scrollWidth<=innerWidth')
         mobile.screenshot(path='/tmp/stormchasers-home-mobile.png')
         mobile.locator('#mode-1v1').click()
@@ -176,5 +155,5 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         assert mobile.evaluate('document.documentElement.scrollWidth<=innerWidth')
         mobile.screenshot(path='/tmp/stormchasers-blind-pick-mobile.png')
         assert not errors,errors
-        print({'overviewTooltips':checks,'lockedModes':2,'blindUntilLoading':True,'portableSaveResume':True,'desktopAndMobile':'passed','nativePortraits':native,'imageQuality':'no broken or upscaled bitmap images at 2x DPI'})
+        print({'overviewTooltips':checks,'lockedModes':2,'blindUntilLoading':True,'portableSummonerSave':True,'desktopAndMobile':'passed','nativePortraits':native,'imageQuality':'no broken or upscaled bitmap images at 2x DPI'})
         mobile_context.close();context.close();browser.close()

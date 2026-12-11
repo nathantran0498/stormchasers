@@ -79,12 +79,12 @@ export function arinProjectileHit(world, projectile, target, owner) {
   if (!target.alive || target.kind === 'structure') return;
   if (projectile.abilityKey === 'arin_Q') {
     applyTimedEffect(target,{type:'kunaiMark',tag:owner.id,remaining:3,damage:projectile.markDamage,
-      speed:owner.def.abilities.Q.speedBonus[projectile.rank-1]});
+      speed:owner.def.abilities.Q.speedBonus[projectile.rank-1]}, owner);
   } else {
     if (blocked || target.effects?.some(e=>e.type==='ccImmune')) return;
     const dir = normalize(owner.x-target.x,owner.y-target.y);
     const length = Math.max(0,Math.min(100,dist(owner,target)-owner.radius-target.radius));
     target.chainPull = {x:target.x+dir.x*length,y:target.y+dir.y*length,remaining:.16};
-    applyTimedEffect(target,{type:'slow',tag:'kama',remaining:1,pct:.3});
+    applyTimedEffect(target,{type:'slow',tag:'kama',remaining:1,pct:.3}, owner);
   }
 }
