@@ -1,3 +1,5 @@
+import {drawFrontierRound} from './frontier-effects.js';
+import { lesleyMuzzle } from './lesley-rifle.js';
 import { siegeMuzzle, staffTip, staffFlash, arcaneBolt, arcaneBurst, swordTrail } from './minion-effects.js';
 import { drawChemicalRound, drawGasCloud } from './chemical-effects.js';
 import { drawAxeAbility, drawAxeSweep, drawAxeContact } from './axe-effects.js';
@@ -34,6 +36,7 @@ export function drawCombatProjectile(ctx, world, projectile) {
   const caster = (projectile.minionType ?? owner?.minionType) === 'caster';
   const siege = (projectile.minionType ?? owner?.minionType) === 'siege';
   const ice = owner?.championId === 'annalita';
+  const rifle = owner?.championId==='lesley';
   const chemical = owner?.championId === 'reeva';
   const dx = target ? target.x - projectile.x : projectile.vx ?? Math.cos(owner?.facing ?? 0);
   const dy = target ? target.y - projectile.y : projectile.vy ?? Math.sin(owner?.facing ?? 0);
@@ -41,10 +44,10 @@ export function drawCombatProjectile(ctx, world, projectile) {
   const startX = projectile.startX ?? owner?.x ?? projectile.x;
   const startY = projectile.startY ?? owner?.y ?? projectile.y;
   const distance = target ? Math.hypot(target.x - startX, target.y - startY) : 1;
-  const flightDistance = (caster || siege) && target ? distance - target.radius - (projectile.radius ?? 0) : distance;
-  const progress = target ? Math.min(1, Math.hypot(projectile.x - startX, projectile.y - startY) / Math.max(1, flightDistance)) : 0;
+  const flightDistance = (caster || siege || rifle) && target ? distance - target.radius - (projectile.radius ?? 0) : distance;
+  const progress = target ? Math.min(1, Math.hypot(projectile.x - startX, projectile.y - startY) / Math.max(1, flightDistance)) : rifle ? Math.min(1,projectile.traveled/projectile.maxRange) : 0;
   const launchHeight = owner?.structureKind === 'turret' ? TURRET_DRAW_HEIGHT * .625 : owner?.kind === 'structure' ? 125 : owner?.kind === 'minion' ? 27 * MINION_SIZE_RANGE_SCALE : getChampionDrawHeight(owner?.championId) * 0.36;
-  const socket = ice ? frostSocket(getChampionDrawHeight('annalita'),
+  const socket = rifle ? lesleyMuzzle(projectile.abilityKey,projectile.launchFacing) : ice ? frostSocket(getChampionDrawHeight('annalita'),
     Math.cos(projectile.launchFacing ?? owner.facing) < 0 ? -1 : 1)
     : chemical ? rifleMuzzle(projectile.launchFacing ?? owner.facing) : caster ? staffTip(projectile.launchFacing ?? owner?.facing ?? 0) : siege
       ? siegeMuzzle(projectile.launchFacing ?? 0) : null;
@@ -55,12 +58,16 @@ export function drawCombatProjectile(ctx, world, projectile) {
   ctx.translate(projectile.x + (socket?.x ?? 0) * (1 - progress),
     projectile.y + (socket?.y ?? -launchHeight) * (1 - progress) - targetHeight * progress);
   const remaining = 1 - progress;
-  const angle = (chemical || caster) && target
+  const angle = (chemical || caster || rifle) && target
     ? Math.atan2(dy * GROUND_Y_SCALE - (socket.y + targetHeight) * remaining, dx - socket.x * remaining)
     : Math.atan2(dy * GROUND_Y_SCALE, dx);
   ctx.rotate(angle);
   const radius = projectile.radius ?? 7;
   const traveled = Math.hypot(projectile.x - startX, projectile.y - startY);
+  if(rifle){
+    drawFrontierRound(ctx,projectile,world.elapsedTime,traveled);
+    ctx.restore();return;
+  }
   if (siege) {
     ctx.fillStyle = '#342e29';
     ctx.strokeStyle = '#f8c878';
@@ -161,7 +168,7 @@ export function drawImpact(ctx, effect, progress) {
   ctx.fillStyle = flash;
   ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
   ctx.restore();
-  const color = ice ? '#b6f2ff' : chemical ? '#efc274' : '#ffd3a0';
+  const color = effect.style === 'lesley' ? '#cc925b' : ice ? '#b6f2ff' : chemical ? '#efc274' : '#ffd3a0';
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
   ctx.shadowColor = color;
@@ -381,7 +388,7 @@ export function drawMuzzleFlash(ctx, effect, progress) {
   const height = getChampionDrawHeight(effect.championId);
   const socket = effect.championId === 'annalita'
     ? frostSocket(height, Math.cos(effect.angle) < 0 ? -1 : 1)
-    : effect.championId === 'reeva' ? rifleMuzzle(effect.angle) : { x: 0, y: -height * .36 };
+    : effect.championId === 'lesley' ? lesleyMuzzle(effect.abilityKey,effect.angle) : effect.championId === 'reeva' ? rifleMuzzle(effect.angle) : { x: 0, y: -height * .36 };
   ctx.translate(effect.x + socket.x, effect.y + socket.y);
   clipEffectDisk(ctx, 0, 0, 28);
   if (effect.championId === 'reeva') {

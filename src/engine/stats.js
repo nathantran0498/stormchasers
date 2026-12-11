@@ -65,7 +65,7 @@ export function computeUnitStats(unit) {
 
     const asBonusRatio = (s.asGrowthPctPerLevel / 100) * growthFactor;
     const attackSpeed = clamp(
-      s.attackSpeed * (1 + asBonusRatio + bonus.as / 100 + getMaxEffectValue(unit,'frenzy','pct')),
+      s.attackSpeed * (1 + asBonusRatio + bonus.as / 100 + getMaxEffectValue(unit,'frenzy','pct') + getMaxEffectValue(unit,'tempoSpeed','pct')),
       COMBAT.MIN_ATTACK_SPEED,
       COMBAT.MAX_ATTACK_SPEED
     );

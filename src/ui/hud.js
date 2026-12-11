@@ -344,11 +344,22 @@ export class HudUI {
       spEl.classList.add('hidden');
     }
 
+    if(player.championId==='lesley'){
+      const remaining=Math.max(0,(player.bolsterReadyAt ?? 0)-world.elapsedTime);
+      const tag=this.root.querySelector('.ab-passive-tag');
+      tag.textContent=remaining===0?'LOADED':Math.ceil(remaining)+'s';
+      tag.classList.toggle('round-loaded',remaining===0);
+    }
+
     // Ability slots
     for (const slot of ['Q', 'W', 'E', 'R']) {
       const rank = player.ranks[slot];
-      const cd = slot === 'E' && player.phantom ? 0 : player.cooldowns[slot];
-      const cost = getAbilityCost(player, slot);
+      const dashAgain = slot==='R' && world.elapsedTime < player.dashUntil;
+      const ceaseFire = slot==='E' && player.barrage;
+      const cd = dashAgain ? Math.max(0,player.dashAfter-world.elapsedTime) :
+        ceaseFire ? Math.max(0,player.barrage.start+1.5-world.elapsedTime) :
+        slot === 'E' && player.phantom ? 0 : player.cooldowns[slot];
+      const cost = dashAgain || ceaseFire ? 0 : getAbilityCost(player, slot);
 
       const rankUpBtn = this.root.querySelector(`[data-rankup="${slot}"]`);
       if (rankUpBtn) {
@@ -359,12 +370,14 @@ export class HudUI {
       const cdEl = this.root.querySelector(`[data-cd="${slot}"]`);
       const costEl = this.root.querySelector(`[data-cost="${slot}"]`);
 
+      castBtn.classList.toggle('tempo-recast-ready',Boolean(dashAgain && cd<=0));
+      castBtn.classList.toggle('tempo-active',slot==='R' && player.championId==='lesley' && player.effects.some(e=>e.type==='tempoSpeed'));
       castBtn.classList.toggle('is-unlearned', rank === 0);
       castBtn.classList.toggle('is-oom', rank > 0 && player.mana < cost);
       castBtn.classList.toggle('is-aiming', this.uiState.pendingCastSlot === slot);
 
       if (rank > 0) {
-        costEl.textContent = slot === 'E' && player.phantom ? 'SWAP' : `${cost}`;
+        costEl.textContent = dashAgain ? (cd>0?'WAIT':'RECAST') : ceaseFire ? 'STOP' : slot === 'E' && player.phantom ? 'SWAP' : `${cost}`;
         costEl.classList.remove('hidden');
       } else {
         costEl.classList.add('hidden');

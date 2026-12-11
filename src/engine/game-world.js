@@ -1,3 +1,4 @@
+import { shotRange } from './lesley.js';
 import { updateFencing } from './ciara.js';
 import { canOpenShop } from './equipment.js';
 import { updateEquipmentRecovery } from './combat.js';
@@ -357,7 +358,7 @@ export class GameWorld {
             c.attackTargetId = null;
           } else {
             const d = dist(c, target);
-            if (d <= stats.attackRange) {
+            if (d <= shotRange(this,c,target,stats)) {
               tryBasicAttack(this, c, target);
             } else if (!isImmobilized(c)) {
               moveUnitToward(c, target.x, target.y, stats.moveSpeed, dt, null, this);

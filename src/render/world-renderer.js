@@ -1,3 +1,4 @@
+import {drawTempoBuff,drawTempoPlate,drawSurveyMarker,drawFrontierEvent,drawSeekingTrail} from './frontier-effects.js';
 import { drawFrenzyPetals, drawFlourishEmblem, drawCrescendoSlow, drawBallroom, drawFencingEvent, drawFencingStance } from './fencing-effects.js';
 import { drawSweepGround, drawSolarSeal, drawRadiantStatus, drawRadiantEvent, drawRadiantMark } from './radiant-effects.js';
 import { drawCleanseGround, drawWardStream, drawAmulet, drawBlightMark, drawRitualStatus, drawExorcism } from './exorcist-effects.js';
@@ -110,6 +111,7 @@ export class WorldRenderer {
         drawRadiantMark(ctx,u,u.kind==='champion' ? getChampionDrawHeight(u.championId) : 52);
       const slowed = u.alive && u.effects?.find(e => e.type === 'slow' && e.crescendo);
       if (slowed) drawCrescendoSlow(ctx,u,slowed,world.elapsedTime);
+      drawSurveyMarker(ctx,u,world);
       drawShadowStatus(ctx,world,u,u.kind === 'champion' ? getChampionDrawHeight(u.championId) : 55);
       ctx.restore();
     }
@@ -371,6 +373,7 @@ export class WorldRenderer {
       ctx.translate(c.x,c.y); ctx.scale(1,1-.08*Math.sin(Math.PI*progress)); ctx.translate(-c.x,-c.y);
       ctx.filter='brightness('+(1+.42*progress)+')';
     }
+    if(c.championId==='lesley') drawTempoBuff(ctx,c,world.elapsedTime);
     this.championSprite.draw(ctx, world, c);
     ctx.restore();
     if (c.alive && c.championId==='verosa') drawRadiantStatus(ctx,c,world.elapsedTime,this.championSprite.states.get(c)?.direction ?? 1);
@@ -476,6 +479,8 @@ export class WorldRenderer {
       drawBlightMark(ctx, x + w - 4 - petalWidth, y + 25, world.elapsedTime);
     }
 
+    if(c.championId==='lesley' && c.ranks.R>0)drawTempoPlate(ctx,world,c,x+w,y+1);
+
     // Slayther R Execute Threshold Marker on enemy champion
     if (
       world.player &&
@@ -547,6 +552,7 @@ export class WorldRenderer {
       ctx.restore();
     }
     for (const projectile of world.projectiles) {
+      if(projectile.abilityKey==='lesley_Q')drawSeekingTrail(ctx,projectile);
       if (projectile.abilityKey==='barnard_Q') drawAmulet(ctx,projectile);
       else if (projectile.abilityKey==='antares_Q') drawSpearhook(ctx,projectile);
       else if (projectile.abilityKey?.startsWith('arin_')) drawShadowProjectile(ctx,world,projectile,this.championSprite.states.get(world.findUnitById(projectile.ownerId)));
@@ -562,7 +568,8 @@ export class WorldRenderer {
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      if (v.type === 'fencing') drawFencingEvent(ctx,v,t);
+      if (v.type==='frontier') drawFrontierEvent(ctx,v,t);
+      else if (v.type === 'fencing') drawFencingEvent(ctx,v,t);
       else if (v.type==='radiant') drawRadiantEvent(ctx,world,v,t);
       else if (v.type==='wardStream') drawWardStream(ctx,v,t);
       else if (v.type === 'exorcism') drawExorcism(ctx,v,t);

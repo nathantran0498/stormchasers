@@ -39,6 +39,15 @@ export class MinimapRenderer {
       ctx.fillRect(m.x * scale - 1.5, m.y * scale - 1.5, 3, 3);
     }
 
+    for (const unit of [...world.minions,...world.champions]) {
+      if (!unit.alive || unit.effects?.some(e=>e.type==='invisible') ||
+          !unit.effects?.some(e=>e.type==='revealed' && e.tag===world.player.team)) continue;
+      ctx.beginPath();
+      const size=unit.kind==='champion'?13:7;
+      ctx.rect(unit.x*scale-size/2,unit.y*scale-size/2,size,size);
+      ctx.strokeStyle='#e5bd7a'; ctx.lineWidth=1.5; ctx.stroke();
+    }
+
     // Champions
     for (const c of world.champions) {
       if (!c.alive) continue;

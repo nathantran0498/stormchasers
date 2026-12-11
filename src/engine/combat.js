@@ -1,4 +1,5 @@
 import { trackMission } from './mission-stats.js';
+import { shotRange, consumeBolster, steerSeekingRound } from './lesley.js';
 import { ciaraBasicHit, fencingHit } from './ciara.js';
 import { parriesFrom } from './status-effects.js';
 import { basicHitRitual } from './barnard.js';
@@ -414,6 +415,7 @@ export function handleUnitDeath(world, victim, killer) {
   if (!victim.alive) return;
   cancelPendingAction(victim);
   victim.alive = false;
+  if (victim.championId==='lesley') Object.assign(victim,{barrage:null,markedTarget:null,tempoShot:false,dashUntil:0});
   victim.visualEvent = { type: 'death', time: world.elapsedTime, duration: victim.kind === 'minion' ? MINION_DEATH_DURATION : victim.kind === 'structure' ? TURRET_DESTRUCTION_DURATION : 2.4 };
   victim.hp = 0;
   victim.attackTargetId = null;
@@ -462,6 +464,7 @@ export function handleUnitDeath(world, victim, killer) {
     );
 
     if (killer && killer.kind === 'champion' && killer.team !== victim.team) {
+      if (killer.championId==='lesley') killer.bolsterReadyAt=0;
       killer.kills += 1;
       const xp =
         LEVELING.CHAMPION_KILL_BASE_XP + victim.level * LEVELING.CHAMPION_KILL_PER_LEVEL_XP;
@@ -543,11 +546,11 @@ function alertDefendingMinions(world, attacker, target) {
 /** Initiates a basic attack if cooldown is ready and target is in range. */
 export function tryBasicAttack(world, attacker, target) {
   if (world.phase !== 'playing' || !attacker.alive || !canTargetUnit(world, attacker, target)) return false;
-  if (isActionLocked(attacker)) return false;
+  if (isActionLocked(attacker) || attacker.barrage) return false;
   if (attacker.attackCooldown > 0) return false;
 
   const stats = computeUnitStats(attacker);
-  const edgeRange = stats.attackRange + (attacker.kind === 'champion' ? 0 : target.radius * 0.45);
+  const edgeRange = shotRange(world,attacker,target,stats) + (attacker.kind === 'champion' ? 0 : target.radius * 0.45);
   if (dist(attacker, target) > edgeRange) return false;
 
   alertDefendingMinions(world, attacker, target);
@@ -587,9 +590,14 @@ export function updateBasicAttackWindups(world) {
     const target = world.findUnitById(action.targetId);
     if (!canTargetUnit(world, attacker, target)) continue;
     const stats = computeUnitStats(attacker);
-    if (dist(attacker, target) > stats.attackRange + (attacker.kind === 'champion' ? 0 : target.radius * 0.45)) continue;
+    if (dist(attacker, target) > shotRange(world,attacker,target,stats) + (attacker.kind === 'champion' ? 0 : target.radius * 0.45)) continue;
     attacker.facing = angleBetween(attacker, target);
     attacker.visualEvent = { type: 'attack', phase: 'release', time: world.elapsedTime, duration: 0.25 };
+    if (attacker.championId==='lesley') {
+      attacker.visualEvent.shotFacing=attacker.facing;
+      const tempo=attacker.effects.find(e=>e.type==='tempoSpeed');
+      attacker.visualEvent.duration=Math.min(.38/(1+(tempo?.pct ?? 0)),Math.max(.09,attacker.attackCooldown));
+    }
     if (attacker.championId === 'ciara') {
       Object.assign(attacker.visualEvent, {variant:action.variant, beat:action.beat,
         duration:Math.min(.34, Math.max(.10, attacker.attackCooldown))});
@@ -640,7 +648,8 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
         y: attacker.y,
         speed: projSpeed,
         radius: attacker.kind === 'structure' ? 12 : 7,
-        damage, critical,
+        markedShot:attacker.championId==='lesley' && attacker.markedTarget===target.id,
+        bolsterLevel:consumeBolster(world,attacker,target), damage, critical,
         damageType: DAMAGE_TYPES.PHYSICAL,
         color:
           attacker.kind === 'structure'
@@ -699,6 +708,8 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
 export function resolveBasicAttackProjectileHit(world, proj, target) {
   const attacker = world.findUnitById(proj.ownerId);
   const style = attacker?.championId ?? proj.minionType ?? attacker?.minionType ?? 'physical';
+  if(proj.bolsterLevel)world.pushVfx({type:'frontier',style:'impact',marked:proj.markedShot,x:target.x,y:target.y,
+    height:target.kind==='champion'?target.def.stats.radius*2:22,duration:.32});
   const contact = style === 'caster' || style === 'siege' ? proj : target;
   world.pushVfx({
     type: 'impact', style, team: proj.team, targetKind: target.kind, targetChampion: target.championId,
@@ -740,7 +751,9 @@ export function resolveBasicAttackProjectileHit(world, proj, target) {
     return;
   }
 
-  dealDamage(world, attacker, target, proj.damage * (proj.critical ? 1.8 : 1), proj.damageType, {basic:true, critical:proj.critical});
+  const level = proj.bolsterLevel;
+  const bolster = !level ? 0 : target.hp < .2 * computeUnitStats(target).maxHp ? 45+20*(level-1) : 30+15*(level-1);
+  dealDamage(world, attacker, target, proj.damage * (proj.critical ? 1.8 : 1) + bolster, proj.damageType, {basic:true, critical:proj.critical});
 
   if (attacker && attacker.kind === 'champion' && attacker.championId === 'reeva') {
     applyToxinStacks(target, attacker, 1);
@@ -795,6 +808,7 @@ export function updateProjectiles(world, dt, onSkillshotHitFn) {
     }
 
     if (p.kind === 'skillshot' || p.kind === 'frostWave') {
+      if (p.abilityKey==='lesley_Q') steerSeekingRound(world,p,projectileDt);
       const step = Math.min(p.speed * projectileDt, p.maxRange - p.traveled);
       const previous = { x: p.x, y: p.y };
       p.x += p.vx * step;

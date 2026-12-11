@@ -563,3 +563,12 @@
 
 .hud-slots .slot-count:not(:empty) { position: absolute; right: 1px; bottom: 0; padding: 0 2px; color: white; background: #101518dc; font: bold 10px "Be Vietnam Pro", sans-serif; }
 .hud-slots button[draggable="true"] { cursor: grab; }
+
+.ab-btn.tempo-active { box-shadow: inset 0 -3px #d99b5c; }
+.ab-btn.tempo-recast-ready {
+  outline: 2px solid #ffcf84;
+  box-shadow: 0 0 11px #efa357b8, inset 0 -3px #ffdf9f;
+}
+.ab-btn.tempo-recast-ready [data-cost] { color: #ffdfaa; background: #38291d; }
+
+.ab-passive-tag.round-loaded { color: #ffe1a5; text-shadow: 0 0 4px #ac6236; }

@@ -125,7 +125,7 @@
 .bp-team-dot { width: 5px; height: 5px; border-radius: 50%; background: #78bed9; box-shadow: 0 0 8px #78bed9aa; }
 .bp-enemy .bp-team-label { color: #c99090; border-color: #493638; }
 .bp-enemy .bp-team-dot { background: #b66e78; box-shadow: 0 0 8px #b66e7877; }
-.bp-stage { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; min-height: 210px; }
+.bp-stage { max-height: 438px; flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; min-height: 210px; }
 .bp-stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg,#0b1824,transparent 50%); }
 .bp-selected-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 35%; }
 .bp-wait-emblem { width: 145px; height: 145px; object-fit: contain; opacity: .35; filter: grayscale(.4); }

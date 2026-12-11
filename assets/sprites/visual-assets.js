@@ -14,6 +14,8 @@ export const CIARA_ORNAMENTS = loadImage('../art/ciara-ornaments.webp');
 export const CIARA_BALLROOM = loadImage('../art/ciara-ballroom.webp');
 export const CIARA_THRUSTS = loadImage('../art/ciara-thrusts.webp');
 export const CIARA_CASTS = loadImage('../art/ciara-casts.webp');
+export const LESLEY_BARRAGE = loadImage('../art/lesley-barrage.webp');
+export const LESLEY_ACTIONS = loadImage('../art/lesley-actions.webp');
 export const CIARA_ACTIONS = loadImage('../art/ciara-actions.webp');
 export const VEROSA_ACTIONS = loadImage('../art/verosa-actions.webp');
 export const RITUAL_FX = loadImage('../art/barnard-ritual-fx.webp');
@@ -46,7 +48,7 @@ export const CHEMICAL_POOL_SHEET = loadImage('../art/chemical-pool.png');
 export const UNIT_SHEET = loadImage('../art/units-atlas.png');
 
 export const visualAssetsReady = Promise.all([
-  GLORY_GLASS.ready, CIARA_ACTIONS.ready, CIARA_THRUSTS.ready, CIARA_ORNAMENTS.ready, CIARA_BALLROOM.ready, CIARA_CASTS.ready, VEROSA_ACTIONS.ready, RITUAL_FX.ready, BARNARD_ACTIONS.ready, TEMPLE_FX.ready, ANTARES_ACTIONS.ready, ARIN_ACTIONS.ready, TERRAIN.ready, RAVINE.ready, ANNALITA_PORTRAIT.ready, ANNALITA_SHEET.ready, ANNALITA_ACTIONS.ready, SLAYTHER_ACTIONS.ready, UNIT_SHEET.ready, SLAYTHER_SHEET.ready, REEVA_SHEET.ready, REEVA_ACTIONS.ready, CHEMICAL_ART.ready, PORTRAIT_SHEET.ready, SIEGE_ACTIONS.blue.ready, SIEGE_ACTIONS.red.ready, MELEE_MINION_SHEET.ready, CASTER_MINION_SHEET.ready, TURRET_DESTRUCTION_SHEET.ready, FROST_ART.ready, AXE_ART.ready, VFX_SHEET.ready, CHEMICAL_POOL_SHEET.ready,
+  GLORY_GLASS.ready, LESLEY_ACTIONS.ready, LESLEY_BARRAGE.ready, CIARA_ACTIONS.ready, CIARA_THRUSTS.ready, CIARA_ORNAMENTS.ready, CIARA_BALLROOM.ready, CIARA_CASTS.ready, VEROSA_ACTIONS.ready, RITUAL_FX.ready, BARNARD_ACTIONS.ready, TEMPLE_FX.ready, ANTARES_ACTIONS.ready, ARIN_ACTIONS.ready, TERRAIN.ready, RAVINE.ready, ANNALITA_PORTRAIT.ready, ANNALITA_SHEET.ready, ANNALITA_ACTIONS.ready, SLAYTHER_ACTIONS.ready, UNIT_SHEET.ready, SLAYTHER_SHEET.ready, REEVA_SHEET.ready, REEVA_ACTIONS.ready, CHEMICAL_ART.ready, PORTRAIT_SHEET.ready, SIEGE_ACTIONS.blue.ready, SIEGE_ACTIONS.red.ready, MELEE_MINION_SHEET.ready, CASTER_MINION_SHEET.ready, TURRET_DESTRUCTION_SHEET.ready, FROST_ART.ready, AXE_ART.ready, VFX_SHEET.ready, CHEMICAL_POOL_SHEET.ready,
 ]);
 
 export function drawSheetCell(ctx, image, column, row, columns, rows, width, height, anchorY = 0.92) {

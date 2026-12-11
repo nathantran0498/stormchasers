@@ -95,6 +95,7 @@ export function updateTurretsAI(world, dt) {
 }
 
 const builds = {
+  lesley:['bow','crossbow','cutlass','dagger','greatsword'],
   ciara:['oak','cutlass','greatsword','crossbow'],
   verosa:['shield','watchplate','oathwall','cloak'],
   barnard:['shield','watchplate','oathwall','dewdrop','dawncenser'],
@@ -260,6 +261,14 @@ function autoSpendSkillPoints(bot) {
 }
 
 function tryBotAbilities(world, bot, enemyChamp, stats, distToEnemy) {
+  if (bot.championId==='lesley') {
+    if (bot.barrage) return;
+    if (distToEnemy < 180 && castAbility(world,bot,'R',{x:2*bot.x-enemyChamp.x,y:2*bot.y-enemyChamp.y}).ok) return;
+    if (distToEnemy <= bot.def.abilities.Q.range && castAbility(world,bot,'Q',enemyChamp).ok) return;
+    if (distToEnemy <= bot.def.abilities.E.range && castAbility(world,bot,'E',enemyChamp).ok) return;
+    if (distToEnemy <= 550) castAbility(world,bot,'W');
+    return;
+  }
   if (bot.championId==='ciara') {
     const point={x:enemyChamp.x,y:enemyChamp.y};
     if(enemyChamp.pendingAction && distToEnemy<300 && castAbility(world,bot,'W',point).ok)return;

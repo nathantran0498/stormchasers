@@ -2,6 +2,7 @@
  * Data-driven ability validation, casting, skillshots, ground zones, and leaps.
  */
 
+import { castLesley, updateBarrage } from './lesley.js';
 import { releaseCiara } from './ciara.js';
 import { releaseVerosa } from './verosa.js';
 import { trackMission } from './mission-stats.js';
@@ -68,6 +69,11 @@ export function canCastAbility(world, champion, slot, payload = {}) {
   if (world.phase !== 'playing' || !champion || !champion.alive || (isActionLocked(champion) && champion.pendingAction?.kind !== 'attack' && !(champion.championId==='barnard' && slot==='R'))) return { ok: false, reason: 'locked' };
   const rank = champion.ranks[slot];
   if (rank <= 0) return { ok: false, reason: 'unlearned' };
+  if (champion.championId==='lesley') {
+    if (champion.barrage) return {ok:slot==='E' && world.elapsedTime-champion.barrage.start>=1.5, reason:'channel'};
+    if (slot==='R' && isImmobilized(champion)) return {ok:false,reason:'rooted'};
+    if (slot==='R' && world.elapsedTime < champion.dashUntil) return {ok:world.elapsedTime>=champion.dashAfter,reason:'recast'};
+  }
   if (champion.championId === 'arin' && slot === 'E' && champion.phantom)
     return isImmobilized(champion) ? {ok:false, reason:'rooted'} : {ok:true};
   if (champion.cooldowns[slot] > 0) return { ok: false, reason: 'cooldown' };
@@ -116,6 +122,11 @@ function triggerCastEquipment(world, champion) {
 export function castAbility(world, champion, slot, payload = {}) {
   const check = canCastAbility(world, champion, slot, payload);
   if (!check.ok) return check;
+  if (champion.championId==='lesley' && slot==='E' && champion.barrage) {
+    champion.barrage=null;
+    return {ok:true};
+  }
+  const freeDash=champion.championId==='lesley' && slot==='R' && world.elapsedTime<champion.dashUntil;
   if (champion.championId === 'arin' && slot === 'E' && champion.phantom) {
     cancelPendingAction(champion);
     const result = swapShadow(world,champion);
@@ -128,8 +139,10 @@ export function castAbility(world, champion, slot, payload = {}) {
   const ab = champion.def.abilities[slot];
   cancelPendingAction(champion);
   trackMission(champion,'casts');
-  champion.mana -= getAbilityCost(champion, slot);
-  champion.cooldowns[slot] = getAbilityMaxCooldown(champion, slot);
+  if (!freeDash) {
+    champion.mana -= getAbilityCost(champion, slot);
+    champion.cooldowns[slot] = getAbilityMaxCooldown(champion, slot);
+  }
 
   // Face cast point or target when directional/targeted
   if (payload.targetId) {
@@ -141,7 +154,7 @@ export function castAbility(world, champion, slot, payload = {}) {
     }
   }
 
-  if ((champion.championId==='barnard' && slot==='R') || (champion.championId==='ciara' && slot==='W')) {
+  if ((champion.championId==='lesley' && ab.castTime===0) || (champion.championId==='barnard' && slot==='R') || (champion.championId==='ciara' && slot==='W')) {
     champion.visualEvent={type:'cast',slot,phase:'release',time:world.elapsedTime,duration:.45};
     triggerCastEquipment(world,champion);
     releaseAbility(world,champion,slot,rank,payload);
@@ -165,6 +178,7 @@ export function castAbility(world, champion, slot, payload = {}) {
 export function updateAbilityCasts(world) {
   for (const champion of world.champions) {
     if (world.phase !== 'playing') return;
+    updateBarrage(world,champion);
     const action = champion.pendingAction;
     if (action?.kind !== 'ability' || world.elapsedTime + 1e-9 < action.releaseAt) continue;
     cancelPendingAction(champion);
@@ -188,6 +202,7 @@ function releaseAbility(world, champion, slot, rank, payload) {
   const ab = champion.def.abilities[slot];
   const stats = computeUnitStats(champion);
   const key = `${champion.championId}_${slot}`;
+  if (champion.championId === 'lesley') return castLesley(world,champion,slot,rank,payload);
   if (champion.championId === 'ciara') return releaseCiara(world,champion,slot,rank,payload);
   if (champion.championId === 'verosa') return releaseVerosa(world,champion,slot,rank,payload);
   if (champion.championId === 'barnard') return releaseBarnard(world,champion,slot,rank,payload);
@@ -495,6 +510,14 @@ function castReevaR(world, caster, ab, rank, stats) {
 
 export function onAbilityProjectileHit(world, proj, target, owner) {
   if (!owner) return;
+  if (proj.abilityKey?.startsWith('lesley_')) {
+    dealDamage(world,owner,target,proj.damage,DAMAGE_TYPES.PHYSICAL);
+    if (proj.abilityKey==='lesley_Q' && target.alive) {
+      owner.markedTarget=target.id;
+      owner.attackCooldown=0;
+    }
+    return;
+  }
   if (proj.abilityKey === 'barnard_Q') return amuletHit(world,proj,target,owner);
   if (proj.abilityKey === 'antares_Q') return spearContact(world,proj,target,owner);
   if (proj.abilityKey?.startsWith('arin_')) return arinProjectileHit(world,proj,target,owner);
