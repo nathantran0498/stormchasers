@@ -1,0 +1,34 @@
+import { CHAMPION_LIST } from '../data/champions/index.js';
+import { getChampionAsset } from '../../assets/sprites/champions.js';
+import { getAbilityIcon } from '../../assets/icons/ability-icons.js';
+import { getAbilityOverview } from './ability-overview.js';
+
+const roles = ['All', 'Tank', 'Fighter', 'Mage', 'Assassin', 'Marksman', 'Support'];
+const bios = {
+  annalita: 'Born amid a tundra blizzard and descending from the Frostguard lineage through her father, Annalita exhibits the innate ability to control and direct ice shards, as well as to summon icebergs to serve her strategic needs. When provoked, her fury manifests in the form of an untimely and perilous snowstorm.',
+  arin: 'Recognized as one of the most lethal assassins, Arin operates with calculated patience, navigating the shadows and executing her targets without a trace. Since accepting her first assignment, she has never failed a mission. Armed with a pair of enchanted kama, she instills overwhelming terror in her victims during their final moments.',
+  slayther: 'A fierce and ruthless General of the Vindicta Party, Slayther embodies a formidable threat on any battlefield. His mere presence serves as a definitive manifestation of power and dominance, as he relentlessly crushes and annihilates opposing forces—particularly those whose hubris blinds them to the peril of retreat.',
+  reeva: 'An ambitious young prodigy, Reeva brings chaos to the battlefield through the use of improvised chemicals and potent elixirs. Her concoctions corrode her opponents from within, gradually deteriorating both their physical vitality and cognitive faculties.',
+};
+const roster = [...CHAMPION_LIST].sort((a,b)=>a.name.localeCompare(b.name,'en'));
+
+export function directoryMarkup(role) {
+  const visible = roster.filter(c=>role==='All' || c.role===role);
+  return `<main class="cd-main"><h1>Champions</h1><div class="cd-filters" role="group" aria-label="Filter champions by role">
+    ${roles.map(r=>`<button data-role="${r}" aria-pressed="${r===role}">${r}</button>`).join('')}</div>
+    <div class="cd-grid">${visible.map(c=>`<a class="cd-card" href="#champions/${c.id}">
+      <img src="${getChampionAsset(c.id).portrait}" alt=""><span class="cd-caption"><small>${c.role}</small><strong>${c.name}</strong><span>${c.title}</span></span></a>`).join('')}</div>
+    ${visible.length?'':`<p role="status">No ${role.toLowerCase()} champions are available yet.</p>`}</main>`;
+}
+
+export function championMarkup(c) {
+  const art = getChampionAsset(c.id);
+  return `<main class="cd-main"><a href="#champions" class="cd-back">← All champions</a>
+    <section class="cd-profile"><img class="cd-art" src="${art.splash ?? art.portrait}" alt="${c.name}">
+    <div><small>${c.role}</small><h1>${c.name}</h1><h2>${c.title}</h2><p>${bios[c.id]}</p></div></section>
+    <section class="cd-kit"><h2>Abilities</h2>${['P','Q','W','E','R'].map(slot=>{
+      const overview=getAbilityOverview(c.id,slot);
+      return `<article><img src="${getAbilityIcon(c.id,slot)}" alt=""><div><small>${slot==='P'?'Passive':slot} · ${overview.targeting}</small>
+      <h3>${c.abilities[slot].name}</h3><p>${overview.description}</p></div></article>`;
+    }).join('')}</section></main>`;
+}

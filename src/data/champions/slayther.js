@@ -11,7 +11,7 @@ export const SLAYTHER = {
   id: 'slayther',
   name: 'Slayther',
   title: 'The Warmonger',
-  role: 'Juggernaut',
+  role: 'Fighter',
   difficulty: 'Low',
   attackType: 'melee',
   resourceType: 'Mana',

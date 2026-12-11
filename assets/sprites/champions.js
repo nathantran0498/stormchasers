@@ -9,8 +9,10 @@ function portraitSvg(gradA, gradB, ring, emblem) {
 }
 
 export const CHAMPION_ASSETS = {
-  arin: {portrait: new URL('../art/arin-portrait.webp', import.meta.url).href, bodyColor:'#72459c', coreColor:'#ddc3ff', weaponLabel:'Chained Kama'},
+  arin: {
+    splash: new URL('../art/splashes/Arin.png', import.meta.url).href,portrait: new URL('../art/arin-portrait.webp', import.meta.url).href, bodyColor:'#72459c', coreColor:'#ddc3ff', weaponLabel:'Chained Kama'},
   annalita: {
+    splash: new URL('../art/splashes/Annalita.png', import.meta.url).href,
     portrait: portraitSvg(
       '#133b5c',
       '#081829',
@@ -22,6 +24,7 @@ export const CHAMPION_ASSETS = {
     weaponLabel: 'Frost Staff',
   },
   slayther: {
+    splash: new URL('../art/splashes/Slayther.png', import.meta.url).href,
     portrait: portraitSvg(
       '#5c1b14',
       '#1f0907',
@@ -33,6 +36,7 @@ export const CHAMPION_ASSETS = {
     weaponLabel: 'Forged Greataxe',
   },
   reeva: {
+    splash: new URL('../art/splashes/Reeva.png', import.meta.url).href,
     portrait: portraitSvg(
       '#174d22',
       '#091f0d',

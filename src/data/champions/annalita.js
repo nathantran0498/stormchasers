@@ -11,7 +11,7 @@ export const ANNALITA = {
   id: 'annalita',
   name: 'Annalita',
   title: 'The Frost Matriarch',
-  role: 'Frost Mage',
+  role: 'Mage',
   difficulty: 'Medium',
   attackType: 'ranged',
   resourceType: 'Mana',

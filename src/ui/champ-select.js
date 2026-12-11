@@ -1,3 +1,4 @@
+import { directoryMarkup, championMarkup } from './champion-directory.js';
 import { CHAMPION_LIST, getChampionDef } from '../data/champions/index.js';
 import { getChampionAsset } from '../../assets/sprites/champions.js';
 import { getAbilityIcon } from '../../assets/icons/ability-icons.js';
@@ -23,6 +24,10 @@ export class ChampSelectUI {
     this.loginName = '';
     this.screen = 'login';
     this.timer = null;
+    this.directoryRole = 'All';
+    window.addEventListener('hashchange', () => {
+      if (this.profile && ['home','directory'].includes(this.screen) && !this.root.classList.contains('hidden')) this.showHome();
+    });
   }
 
   show() {
@@ -48,7 +53,7 @@ export class ChampSelectUI {
   showHome(profile = this.profile) {
     clearTimeout(this.timer);
     this.profile = profile;
-    this.screen = 'home';
+    this.screen = /^#champions(?:\/|$)/.test(location.hash) ? 'directory' : 'home';
     this.show();
   }
 
@@ -59,12 +64,25 @@ export class ChampSelectUI {
   }
 
   header(section) {
-    return `<header class="sc-topbar">${logo()}<span class="sc-section-name">${section}</span><div class="sc-account"><img src="${avatarSource(this.profile.avatar)}" alt="" /><span>${h(this.profile.name)}</span><button class="sc-text-button" id="btn-sign-out">Sign out</button></div></header>`;
+    const nav = ['home','directory'].includes(this.screen)
+      ? `<nav class="cd-nav" aria-label="Main navigation"><a href="#home" ${this.screen==='home'?'aria-current="page"':''}>Home</a><a href="#champions" ${this.screen==='directory'?'aria-current="page"':''}>Champions</a></nav>`
+      : `<span class="sc-section-name">${section}</span>`;
+    return `<header class="sc-topbar">${logo()}${nav}<div class="sc-account"><img src="${avatarSource(this.profile.avatar)}" alt="" /><span>${h(this.profile.name)}</span><button class="sc-text-button" id="btn-sign-out">Sign out</button></div></header>`;
   }
 
   render() {
     if (this.screen === 'login') this.renderLogin();
     if (this.screen === 'home') this.renderHome();
+    if (this.screen === 'directory') {
+      const id = location.hash.slice('#champions/'.length);
+      const champion = ROSTER.find(c => c.id === id);
+      this.root.innerHTML = `<div class="sc-shell">${this.header('CHAMPIONS')}${champion ? championMarkup(champion) : directoryMarkup(this.directoryRole)}</div>`;
+      for (const button of this.root.querySelectorAll('[data-role]')) button.onclick = () => {
+        this.directoryRole = button.dataset.role;
+        this.render();
+        this.root.querySelector('[aria-pressed="true"]')?.focus();
+      };
+    }
     if (this.screen === 'pick') this.renderPick();
     if (this.screen !== 'login') this.root.querySelector('#btn-sign-out')?.addEventListener('click', () => this.showLogin());
   }

@@ -201,3 +201,31 @@
 .sc-boot img { width: 135px; height: 135px; object-fit: contain; }
 .sc-boot h1 { font-size: 25px; letter-spacing: 5px; color: #e5e0d1; margin: 18px 0 10px; }
 .sc-boot p { color: #8ca6b3; font-size: 12px; }
+
+.cd-nav,.cd-filters {display:flex;gap:18px;align-items:center}
+.cd-nav a,.cd-back {color:var(--sc-soft);text-decoration:none}
+.cd-nav a {padding:12px 2px;border-bottom:2px solid transparent}
+.cd-nav a[aria-current],.cd-nav a:hover,.cd-back:hover {color:var(--sc-gold);border-color:currentColor}
+.cd-main {padding:36px 0 56px}
+.cd-main h1 {margin:0;font-size:clamp(32px,5vw,64px);letter-spacing:-.045em}
+.cd-filters {gap:8px;flex-wrap:wrap;margin:20px 0 30px}
+.cd-filters button {font:inherit;font-size:13px;color:#c1cbd0;background:#121f28;border:1px solid var(--sc-line);padding:8px 14px;cursor:pointer}
+.cd-filters button[aria-pressed=true] {color:#ffe7ac;border-color:var(--sc-gold);background:#302e25}
+.cd-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.cd-card {display:block;position:relative;overflow:hidden;color:white;border:1px solid var(--sc-line)}
+.cd-card:hover,.cd-card:focus-visible {border-color:var(--sc-gold)}
+.cd-card img {display:block;width:100%;aspect-ratio:4/5;object-fit:cover}
+.cd-caption {position:absolute;inset:auto 0 0;padding:45px 16px 16px;background:linear-gradient(transparent,#060a0ee8 65%);display:grid;gap:3px}
+.cd-caption strong {font-size:clamp(20px,2.3vw,32px)}
+.cd-caption span {font-size:13px}
+.cd-main small {color:var(--sc-gold);font-size:11px;text-transform:uppercase;letter-spacing:.1em}
+.cd-profile {display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(20px,4vw,60px);align-items:center;margin:24px 0 36px}
+.cd-art {display:block;width:100%;max-height:55vh;object-fit:contain}
+.cd-profile h2 {font-size:clamp(20px,2vw,30px);color:var(--sc-gold);margin:.25em 0}
+.cd-main p {color:#c3d0d8;line-height:1.65}
+.cd-kit {max-width:920px;margin:auto}
+.cd-kit article {display:flex;gap:18px;padding:20px 0;border-top:1px solid var(--sc-line)}
+.cd-kit article img {width:64px;height:64px;border:1px solid #89734c}
+.cd-kit h3,.cd-kit p {margin:4px 0}
+@media(max-width:800px){.cd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cd-profile{grid-template-columns:1fr}}
+@media(max-width:600px){.sc-topbar:has(.cd-nav){flex-wrap:wrap;gap:6px}.cd-nav{order:3;width:100%}.cd-main{padding-top:24px}.cd-grid{gap:8px}.cd-caption{padding:35px 8px 10px}}
