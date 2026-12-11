@@ -200,7 +200,7 @@ function validateSnapshot(snapshot) {
     requireValue(state.current === null || state.current && typeof state.current === 'object');
     const eventIds = new Set();
     for (const event of [...state.queue, ...(state.current ? [state.current] : [])]) {
-      requireValue(event && ['match', 'firstBlood', 'shutdown', 'kill', 'death', 'multikill', 'streak', 'ace'].includes(event.kind));
+      requireValue(event && ['match', 'turret', 'firstBlood', 'shutdown', 'kill', 'death', 'multikill', 'streak', 'ace'].includes(event.kind));
       requireValue(Number.isSafeInteger(event.id) && event.id > 0 && event.id < state.nextId && !eventIds.has(event.id));
       eventIds.add(event.id);
       requireValue(typeof event.text === 'string' && event.text.length <= 200 && (event.kind === 'match' ? event.team === 'neutral' : ['blue', 'red'].includes(event.team)));

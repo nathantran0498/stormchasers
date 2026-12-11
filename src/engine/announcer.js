@@ -22,6 +22,13 @@ export function announceMatch(world, text) {
   enqueue(world.announcer, {kind: 'match', text, tier: 0, team: 'neutral', killer: null, victim: null});
 }
 
+export function announceTurretDestruction(world, champion) {
+  enqueue(world.announcer, {
+    kind: 'turret', text: 'has destroyed a turret!', tier: 0,
+    killer: portrait(champion), victim: null, team: champion.team,
+  });
+}
+
 export function recordChampionDeath(world, victim, killer) {
   const state = world.announcer ??= createAnnouncerState();
   const shutdown = victim.killStreak === 3 || victim.killStreak === 4 || victim.killStreak >= 6;

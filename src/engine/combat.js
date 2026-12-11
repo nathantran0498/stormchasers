@@ -24,7 +24,7 @@ import {
 } from '../data/constants.js';
 import { angleBetween, dist, normalize, projectPointOntoSegment, segmentCircleEntry } from './math.js';
 import { createProjectile } from './entities.js';
-import { recordChampionDeath } from './announcer.js';
+import { announceTurretDestruction, recordChampionDeath } from './announcer.js';
 import {
   calculateMitigatedDamage,
   computeUnitStats,
@@ -536,6 +536,9 @@ export function handleUnitDeath(world, victim, killer) {
   }
 
   if (victim.kind === 'structure') {
+    if (victim.structureKind === 'turret' && killer?.kind === 'champion' && killer.team !== victim.team) {
+      announceTurretDestruction(world, killer);
+    }
     if (killer?.team!==victim.team) trackMission(killer,'structures');
     if (victim.structureKind === 'nexus') {
       world.winner = victim.team === TEAMS.RED ? TEAMS.BLUE : TEAMS.RED;

@@ -263,3 +263,17 @@ test('shutdown displays both portraits and recall only emits transit effects on 
   assert.equal(w.vfx.find(e=>e.type==='recallDeparture').x,x);
   assert.equal(w.vfx.find(e=>e.type==='recallArrival').x,p.spawnX);
 });
+
+test('a champion turret last hit announces the correct portrait exactly once', () => {
+  for (const team of ['blue', 'red']) {
+    const world = setup();
+    const champion = world.champions.find(c => c.team === team);
+    const turret = world.structures.find(s => s.team !== team && s.structureKind === 'turret' && !s.requiresId);
+    dealDamage(world, champion, turret, 1e7, 'true');
+    handleUnitDeath(world, turret, champion);
+    const messages = events(world);
+    assert.equal(messages.length, 1);
+    assert.equal(messages[0].text, 'has destroyed a turret!');
+    assert.deepEqual(messages[0].killer, { championId: champion.championId, team });
+  }
+});
