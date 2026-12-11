@@ -10,23 +10,36 @@ export function hasStatus(unit, type) {
   return unit.effects?.some((e) => e.type === type) || false;
 }
 
+export function startPlateCooldown(world,unit) {
+  const tier=Math.min(3,Math.floor((unit.level-1)/5));
+  unit.plateReadyAt=world.elapsedTime+unit.def.abilities.P.cooldown[tier];
+}
+
+export function hasMagicShield(unit) {
+  return unit.effects?.some(e=>e.type==='magicShield' && e.amount>0 && e.remaining>0) ?? false;
+}
+
+function forcedMotion(unit) {
+  return Boolean(unit.templeLeap || unit.spearLink || hasStatus(unit,'reeled') || hasStatus(unit,'airborne'));
+}
+
 export function isUntargetable(unit) {
   return hasStatus(unit, 'stasis');
 }
 
 export function isImmobilized(unit) {
-  return hasStatus(unit, 'stasis') || hasStatus(unit, 'root') || hasStatus(unit, 'stun');
+  return forcedMotion(unit) || hasStatus(unit, 'stasis') || hasStatus(unit, 'root') || hasStatus(unit, 'stun');
 }
 
 export function isActionLocked(unit) {
-  return hasStatus(unit, 'stasis') || hasStatus(unit, 'stun') || Boolean(unit.activeLeap) || Boolean(unit.pendingAction);
+  return forcedMotion(unit) || hasStatus(unit, 'stasis') || hasStatus(unit, 'stun') || Boolean(unit.activeLeap) || Boolean(unit.pendingAction);
 }
 
 // A mobile cast still occupies the action slot until release.
 export function actionBlocksMovement(unit) {
   const action = unit.pendingAction;
   if (action?.kind === 'ability' && unit.def.abilities[action.slot].canMoveDuringCast) {
-    return hasStatus(unit, 'stasis') || hasStatus(unit, 'stun') || Boolean(unit.activeLeap);
+    return forcedMotion(unit) || hasStatus(unit, 'stasis') || hasStatus(unit, 'stun') || Boolean(unit.activeLeap);
   }
   return isActionLocked(unit);
 }
@@ -43,7 +56,7 @@ export function applyTimedEffect(unit, effect) {
   if (!unit.effects || !unit.alive) return;
   if (unit.kind === 'structure') return; // Structures are immune to CC/debuffs
 
-  if (effect.type === 'stun' || effect.type === 'stasis') cancelPendingAction(unit);
+  if (['stun','stasis','airborne','reeled'].includes(effect.type)) cancelPendingAction(unit);
 
   const existing = unit.effects.find(
     (e) => e.type === effect.type && e.tag === effect.tag
@@ -188,7 +201,12 @@ export function updateUnitEffects(world, unit, dt, applyDamageFn) {
       }
     }
 
-    if (eff.remaining > 0) {
+    if (eff.type==='spellproof' && eff.remaining<=1e-9) startPlateCooldown(world,unit);
+    if (eff.type==='airborne' && eff.remaining<=1e-9) {
+      nextEffects.push({type:'slow',tag:'stormLanding',pct:eff.pct,remaining:eff.slowDuration});
+      continue;
+    }
+    if (eff.remaining > 1e-9) {
       nextEffects.push(eff);
     }
   }

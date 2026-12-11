@@ -94,6 +94,7 @@ export function updateTurretsAI(world, dt) {
 }
 
 const builds = {
+  antares:['shield','brace','cloak','charm','cutlass','tome'],
   arin: ['amore','tome','orb','staff','brace'],
   annalita: ['amore', 'tome', 'orb', 'staff', 'charm'],
   slayther: ['oak', 'brace', 'cutlass', 'greatsword', 'crossbow'],
@@ -198,7 +199,7 @@ export function updateBotChampionsAI(world, dt) {
     const killable = safeMinions.filter(m => dist(m,bot) <= stats.attackRange &&
       m.hp <= calculateMitigatedDamage(stats.attackDamage,'physical',computeUnitStats(m),stats));
     let target = overextended ? null : closestTo(bot, killable);
-    const tradeRange = stats.attackRange + 120;
+    const tradeRange = bot.championId === 'antares' ? bot.def.abilities.Q.range : stats.attackRange + 120;
     if (favorable && enemyDistance <= tradeRange && (dive || !target)) {
       if (dive && dive !== 'attack') {
         castAbility(world, bot, dive, { targetId: rival.id, x: rival.x, y: rival.y });
@@ -251,6 +252,15 @@ function autoSpendSkillPoints(bot) {
 }
 
 function tryBotAbilities(world, bot, enemyChamp, stats, distToEnemy) {
+  if (bot.championId === 'antares') {
+    const kit = bot.def.abilities;
+    if (distToEnemy<kit.R.radius && bot.hp < stats.maxHp*.75 && castAbility(world,bot,'E').ok) return;
+    if (distToEnemy<=kit.R.radius && castAbility(world,bot,'R').ok) return;
+    const point={x:enemyChamp.x,y:enemyChamp.y};
+    if (distToEnemy<=kit.Q.range && castAbility(world,bot,'Q',point).ok) return;
+    if (distToEnemy<=kit.W.range) castAbility(world,bot,'W',point);
+    return;
+  }
   if (bot.championId === 'annalita') {
     if (distToEnemy <= bot.def.abilities.R.range && canCastAbility(world, bot, 'R', { targetId: enemyChamp.id }).ok) {
       const enemyStats = computeUnitStats(enemyChamp);

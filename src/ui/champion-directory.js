@@ -5,6 +5,7 @@ import { getAbilityOverview } from './ability-overview.js';
 
 const roles = ['All', 'Tank', 'Fighter', 'Mage', 'Assassin', 'Marksman', 'Support'];
 const bios = {
+  antares: 'An archaic, mythological creature that doubts even the most erudite explorers and archeologists. No artifacts that were ever unveiled mentioned the slightest of their existence alongside the evolution of humanity. No one was ever found alive upon alleged encounter with Antares.',
   annalita: 'Born amid a tundra blizzard and descending from the Frostguard lineage through her father, Annalita exhibits the innate ability to control and direct ice shards, as well as to summon icebergs to serve her strategic needs. When provoked, her fury manifests in the form of an untimely and perilous snowstorm.',
   arin: 'Recognized as one of the most lethal assassins, Arin operates with calculated patience, navigating the shadows and executing her targets without a trace. Since accepting her first assignment, she has never failed a mission. Armed with a pair of enchanted kama, she instills overwhelming terror in her victims during their final moments.',
   slayther: 'A fierce and ruthless General of the Vindicta Party, Slayther embodies a formidable threat on any battlefield. His mere presence serves as a definitive manifestation of power and dominance, as he relentlessly crushes and annihilates opposing forces—particularly those whose hubris blinds them to the peril of retreat.',
@@ -25,7 +26,7 @@ export function championMarkup(c) {
   const art = getChampionAsset(c.id);
   return `<main class="cd-main"><a href="#champions" class="cd-back">← All champions</a>
     <section class="cd-profile"><img class="cd-art" src="${art.splash ?? art.portrait}" alt="${c.name}">
-    <div><small>${c.role}</small><h1>${c.name}</h1><h2>${c.title}</h2><p>${bios[c.id]}</p></div></section>
+    <div><small>${c.role}</small><h1>${c.name}</h1><h2>${c.title}</h2><p>${bios[c.id]}</p>${c.id==='antares' ? '<blockquote>“He was not a knight who has survived the ages. He was something the ages themselves have failed to bury!” <cite>— Anonymous survived explorer</cite></blockquote>' : ''}</div></section>
     <section class="cd-kit"><h2>Abilities</h2>${['P','Q','W','E','R'].map(slot=>{
       const overview=getAbilityOverview(c.id,slot);
       return `<article><img src="${getAbilityIcon(c.id,slot)}" alt=""><div><small>${slot==='P'?'Passive':slot} · ${overview.targeting}</small>

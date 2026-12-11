@@ -60,7 +60,8 @@ export function computeUnitStats(unit) {
     const attackDamage = s.attackDamage + bonus.ad + s.adPerLevel * growthFactor;
     const abilityPower = s.abilityPower + bonus.ap;
     const baseArmor = s.armor + bonus.ar + s.armorPerLevel * growthFactor;
-    const magicResist = s.magicResist + bonus.mr + s.mrPerLevel * growthFactor;
+    const magicResist = (s.magicResist + bonus.mr + s.mrPerLevel * growthFactor)
+      * (1 + getMaxEffectValue(unit,'spellproof','pct'));
 
     const asBonusRatio = (s.asGrowthPctPerLevel / 100) * growthFactor;
     const attackSpeed = clamp(

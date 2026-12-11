@@ -2,6 +2,7 @@
  * Data-driven ability validation, casting, skillshots, ground zones, and leaps.
  */
 
+import { releaseAntares, spearContact } from './antares.js';
 import { castArin, arinProjectileHit, swapShadow } from './arin.js';
 import { DAMAGE_TYPES, getMaxRankAtLevel, TARGET_TYPES } from '../data/constants.js';
 import {
@@ -16,6 +17,7 @@ import { createProjectile, createZone } from './entities.js';
 import { getAbilityValues } from './ability-values.js';
 import { computeUnitStats } from './stats.js';
 import {
+  hasMagicShield,
   applyFrostbite,
   applyTimedEffect,
   cancelPendingAction,
@@ -68,6 +70,7 @@ export function canCastAbility(world, champion, slot, payload = {}) {
   if (champion.mana < cost) return { ok: false, reason: 'mana' };
 
   const ab = champion.def.abilities[slot];
+  if (champion.championId === 'antares' && slot==='W' && isImmobilized(champion)) return {ok:false,reason:'rooted'};
   if (ab.targetType === TARGET_TYPES.UNIT_ENEMY || ab.targetType === TARGET_TYPES.UNIT_ENEMY_CHAMPION) {
     const target = world.findUnitById(payload.targetId);
     if (!target || !canTargetUnit(world, champion, target)) {
@@ -145,6 +148,7 @@ function releaseAbility(world, champion, slot, rank, payload) {
   const ab = champion.def.abilities[slot];
   const stats = computeUnitStats(champion);
   const key = `${champion.championId}_${slot}`;
+  if (champion.championId === 'antares') return releaseAntares(world,champion,slot,rank,payload);
   if (champion.championId === 'arin') return castArin(world,champion,slot,rank,payload);
   switch (key) {
     case 'annalita_Q':
@@ -257,9 +261,10 @@ function castAnnalitaR(world, caster, ab, rank, stats, payload) {
   const empowered = triggerUnstableFrostbite(target, pParams);
   const rawDmg = getAbilityValues(caster, ab.slot, rank, stats).damage;
 
+  const blocked = hasMagicShield(target);
   dealDamage(world, caster, target, rawDmg, DAMAGE_TYPES.MAGIC);
-  if (target.alive) {
-    applyFrostbite(target, caster, pParams);
+  if (target.alive) applyFrostbite(target,caster,pParams);
+  if (target.alive && !blocked) {
     applyTimedEffect(target, {
       type: 'stasis',
       tag: 'annalita_r_stasis',
@@ -448,6 +453,7 @@ function castReevaR(world, caster, ab, rank, stats) {
 
 export function onAbilityProjectileHit(world, proj, target, owner) {
   if (!owner) return;
+  if (proj.abilityKey === 'antares_Q') return spearContact(world,proj,target,owner);
   if (proj.abilityKey?.startsWith('arin_')) return arinProjectileHit(world,proj,target,owner);
   world.pushVfx({ type: 'impact', style: owner.championId, x: target.x, y: target.y, radius: 38, duration: 0.35 });
 
@@ -455,7 +461,9 @@ export function onAbilityProjectileHit(world, proj, target, owner) {
     const ab = owner.def.abilities.Q;
     const params = owner.def.abilities.P.params;
     const empowered = triggerUnstableFrostbite(target, params);
+    const blocked = hasMagicShield(target);
     dealDamage(world, owner, target, proj.damage, DAMAGE_TYPES.MAGIC);
+    if (blocked) {applyFrostbite(target,owner,params);return;}
     applyTimedEffect(target, { type: 'slow', tag: 'annalita_q_slow', pct: ab.slowPct, remaining: ab.slowDuration });
     const position = projectPointOntoSegment(target.x, target.y, proj.startX, proj.startY,
       proj.startX + proj.vx * ab.range, proj.startY + proj.vy * ab.range);
@@ -522,7 +530,7 @@ export function updateZones(world, dt) {
       const pParams = owner?.def?.abilities?.P?.params;
       for (const enemy of world.getEnemiesOf(z.team)) {
         if (!canTargetUnit(world, { team: z.team }, enemy)) continue;
-        if (dist(enemy, z) <= z.radius + enemy.radius) {
+        if (dist(enemy, z) <= z.radius + enemy.radius && !hasMagicShield(enemy)) {
           applyTimedEffect(enemy, {
             type: 'slow',
             tag: 'annalita_w_slow',

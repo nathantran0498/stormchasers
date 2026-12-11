@@ -87,6 +87,13 @@ function validateSnapshot(snapshot) {
       }
     }
     if (champion.recallEnd != null) requireValue(finite(champion.recallEnd) && champion.recallEnd <= snapshot.elapsedTime + 8.000001);
+    if (champion.templeLeap) {
+      const leap=champion.templeLeap;
+      requireValue(champion.championId==='antares' && ['fromX','fromY','x','y','start','damage'].every(k=>finite(leap[k])) && finite(leap.duration,.001));
+    }
+    if (champion.spearLink) requireValue(champion.championId==='antares' && typeof champion.spearLink.targetId==='string' &&
+      finite(champion.spearLink.start) && finite(champion.spearLink.damage));
+    if (champion.plateReadyAt!=null) requireValue(finite(champion.plateReadyAt));
     if (champion.phantom) {
       requireValue(champion.championId === 'arin' && ['fromX','fromY','toX','toY','x','y','start'].every(key => finite(champion.phantom[key])));
     }

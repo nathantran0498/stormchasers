@@ -2,7 +2,7 @@ import { createProjectile } from './entities.js';
 import { canTargetUnit, dealDamage } from './combat.js';
 import { computeUnitStats } from './stats.js';
 import { getAbilityValues } from './ability-values.js';
-import { applyTimedEffect, isImmobilized } from './status-effects.js';
+import { applyTimedEffect, hasMagicShield, isImmobilized } from './status-effects.js';
 import { getMovementDestination } from './collision.js';
 import { dist, normalize, projectPointOntoSegment } from './math.js';
 
@@ -74,12 +74,14 @@ export function castArin(world, unit, slot, rank, payload) {
 }
 
 export function arinProjectileHit(world, projectile, target, owner) {
+  const blocked = hasMagicShield(target);
   dealDamage(world,owner,target,projectile.damage,'magic');
   if (!target.alive || target.kind === 'structure') return;
   if (projectile.abilityKey === 'arin_Q') {
     applyTimedEffect(target,{type:'kunaiMark',tag:owner.id,remaining:3,damage:projectile.markDamage,
       speed:owner.def.abilities.Q.speedBonus[projectile.rank-1]});
   } else {
+    if (blocked) return;
     const dir = normalize(owner.x-target.x,owner.y-target.y);
     const length = Math.max(0,Math.min(100,dist(owner,target)-owner.radius-target.radius));
     target.chainPull = {x:target.x+dir.x*length,y:target.y+dir.y*length,remaining:.16};

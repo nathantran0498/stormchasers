@@ -23,7 +23,7 @@ import {
   computeUnitStats,
   getReevaPenetratingAdMultiplier,
 } from './stats.js';
-import { applyTimedEffect, applyToxinStacks, cancelPendingAction, isActionLocked, isUntargetable } from './status-effects.js';
+import { startPlateCooldown, applyTimedEffect, applyToxinStacks, cancelPendingAction, isActionLocked, isUntargetable } from './status-effects.js';
 
 export function isStructureProtected(world, structure) {
   if (!structure.requiresId) return false;
@@ -136,6 +136,16 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
     finalDamage *= 0.33;
   }
 
+  if (damageType === DAMAGE_TYPES.MAGIC) {
+    const shield=target.effects?.find(e=>e.type==='magicShield' && e.amount>0);
+    if (shield) {
+      const absorbed=Math.min(finalDamage,shield.amount);
+      finalDamage-=absorbed;
+      shield.amount-=absorbed;
+      if (shield.amount<=0) target.effects=target.effects.filter(e=>e!==shield);
+    }
+    if (target.effects?.some(e=>e.type==='spellproof')) target.runeFlashAt=world.elapsedTime;
+  }
   if (finalDamage <= 0) return 0;
 
   let kunaiMark;
@@ -239,6 +249,10 @@ export function handleUnitDeath(world, victim, killer) {
   victim.attackTargetId = null;
   victim.moveTarget = null;
   victim.activeLeap = null;
+  const plate=victim.effects.find(e=>e.type==='spellproof');
+  if (plate) startPlateCooldown(world,victim);
+  delete victim.spearLink;
+  delete victim.templeLeap;
   victim.effects = [];
 
   if (victim.kind !== 'minion') {

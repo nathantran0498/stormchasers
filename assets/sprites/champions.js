@@ -9,6 +9,8 @@ function portraitSvg(gradA, gradB, ring, emblem) {
 }
 
 export const CHAMPION_ASSETS = {
+  antares: {splash:new URL('../art/splashes/Antares.png',import.meta.url).href,
+    portrait:new URL('../art/antares-portrait.webp',import.meta.url).href,bodyColor:'#496b62',coreColor:'#abf4de',weaponLabel:'Spearhook'},
   arin: {
     splash: new URL('../art/splashes/Arin.png', import.meta.url).href,portrait: new URL('../art/arin-portrait.webp', import.meta.url).href, bodyColor:'#72459c', coreColor:'#ddc3ff', weaponLabel:'Chained Kama'},
   annalita: {

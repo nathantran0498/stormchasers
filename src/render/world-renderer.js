@@ -1,3 +1,4 @@
+import { drawSpearhook, drawTempleGround, drawTempleImpact, drawTempleArmor } from './temple-effects.js';
 import { drawShadowProjectile, drawShadowStatus, drawShadowSlash, drawPhantom } from './shadow-effects.js';
 import { drawRecallAura, drawRecallCircle, drawRecallTransit } from './recall-effects.js';
 import { drawChemicalPierce, drawToxinOrbit } from './chemical-effects.js';
@@ -50,6 +51,9 @@ export class WorldRenderer {
 
     this.drawMapTerrain(ctx, camera, world);
     this.drawZones(ctx, world);
+    for (const effect of world.vfx) {
+      if (effect.type === 'templeImpact') drawTempleGround(ctx,effect);
+    }
     this.drawTurretRanges(ctx, world);
     this.drawAbilityPreview(ctx, world, uiState);
     for (const champ of world.champions) {
@@ -72,6 +76,9 @@ export class WorldRenderer {
       }
       ctx.save();
       keepArtworkUpright(ctx, u.x, u.y);
+      const air=u.effects?.find(e=>e.type==='airborne');
+      if (air) ctx.translate(0,-48*Math.sin(Math.PI*air.remaining/air.duration));
+      if (u.templeLeap) ctx.translate(0,-70*Math.sin(Math.PI*(world.elapsedTime-u.templeLeap.start)/u.templeLeap.duration));
       if (u.kind === 'pillar_of_ice') drawSolidPillar(ctx, u);
       else if (u.kind === 'structure') this.drawStructure(ctx, world, u);
       else if (u.kind === 'minion') this.drawMinion(ctx, world, u);
@@ -306,6 +313,7 @@ export class WorldRenderer {
     const height = getChampionDrawHeight(c.championId);
     if (toxin) drawToxinOrbit(ctx, c, toxin, height, world.elapsedTime, false);
     this.championSprite.draw(ctx, world, c);
+    if(c.championId==='antares') drawTempleArmor(ctx,world,c,this.championSprite);
     if (toxin) drawToxinOrbit(ctx, c, toxin, height, world.elapsedTime, true);
     drawChampionBuffs(ctx, world, c);
     drawWindup(ctx, world, c);
@@ -448,8 +456,29 @@ export class WorldRenderer {
   }
 
   drawProjectiles(ctx, world) {
+    for (const caster of world.champions) {
+      const target=caster.spearLink && world.findUnitById(caster.spearLink.targetId);
+      if (!target) continue;
+      const ax=caster.x, ay=caster.y-72/GROUND_Y_SCALE;
+      const bx=target.x, by=target.y-42/GROUND_Y_SCALE;
+      const tension=Math.min(1,(world.elapsedTime-caster.spearLink.start)*8);
+      const slack=(1-tension)*16;
+      ctx.save();
+      const strand=ctx.createLinearGradient(ax,ay,bx+.01,by);
+      strand.addColorStop(0,'#648975');strand.addColorStop(.38,'#d2efdb');strand.addColorStop(.58,'#42877c');strand.addColorStop(1,'#a1d6ce');
+      ctx.strokeStyle=strand;ctx.shadowColor='#6ad8b6';ctx.shadowBlur=3;
+      for (let i=0;i<3;i++) {
+        ctx.lineWidth=i===0?2.5:.85;ctx.globalAlpha=i===0?.80:.35;
+        ctx.beginPath();ctx.moveTo(ax,ay);
+        ctx.bezierCurveTo(ax+(bx-ax)*.32,ay+(by-ay)*.32+slack+i*3,
+          ax+(bx-ax)*.72,ay+(by-ay)*.72+slack-i*3,bx,by);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     for (const projectile of world.projectiles) {
-      if (projectile.abilityKey?.startsWith('arin_')) drawShadowProjectile(ctx,world,projectile,this.championSprite.states.get(world.findUnitById(projectile.ownerId)));
+      if (projectile.abilityKey==='antares_Q') drawSpearhook(ctx,projectile);
+      else if (projectile.abilityKey?.startsWith('arin_')) drawShadowProjectile(ctx,world,projectile,this.championSprite.states.get(world.findUnitById(projectile.ownerId)));
       else drawCombatProjectile(ctx, world, projectile);
     }
   }
@@ -461,7 +490,8 @@ export class WorldRenderer {
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      if (v.type === 'shadowSlash') drawShadowSlash(ctx,v,t);
+      if (v.type === 'templeImpact') drawTempleImpact(ctx,v,t);
+      else if (v.type === 'shadowSlash') drawShadowSlash(ctx,v,t);
       else if (v.type === 'recallDeparture' || v.type === 'recallArrival') {
         drawRecallTransit(ctx, v, t);
       } else if (v.type === 'ability') {

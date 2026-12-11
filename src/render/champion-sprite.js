@@ -1,7 +1,7 @@
 import { chargedRifleFrames } from './reeva-rifle.js';
 import { drawSlaytherClip } from './slayther-clips.js';
 import { drawAnnalitaClip } from './annalita-clips.js';
-import { ARIN_ACTIONS, ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
+import { ANTARES_ACTIONS, ARIN_ACTIONS, ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
 import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
 import { resolveSpriteFacing } from './sprite-direction.js';
 import { hasStatus } from '../engine/status-effects.js';
@@ -78,8 +78,12 @@ export class ChampionSprite {
       lift = 0;
     }
     let frameBounds, neutralHeight;
-    if (unit.championId === 'arin') {
-      const position = looping ? phase / COLUMNS * 6 : Math.min(5, phase * 5 / 9);
+    if (unit.championId === 'arin' || unit.championId === 'antares') {
+      const sheet = unit.championId === 'arin' ? ARIN_ACTIONS : ANTARES_ACTIONS;
+      let position = looping ? phase / COLUMNS * 6 : Math.min(5, phase * 5 / 9);
+      if (unit.championId==='antares' && row===CAST_ROWS.Q && active) {
+        position=event.phase==='windup' ? Math.min(3,3*age/event.windup) : 3+2*Math.min(1,age/event.duration);
+      }
       state.arinFrame = position;
       const frame = Math.floor(position);
       const next = looping ? (frame + 1) % 6 : Math.min(5,frame + 1);
@@ -90,11 +94,11 @@ export class ChampionSprite {
       for (const [index, alpha] of [[frame,1-position+frame],[next,position-frame]]) {
         ctx.globalAlpha = alpha;
         ctx.globalCompositeOperation = 'lighter';
-        ctx.drawImage(ARIN_ACTIONS.image,index*200,row*180,200,180,left,top,200,180);
+        ctx.drawImage(sheet.image,index*200,row*180,200,180,left,top,200,180);
       }
       ctx.restore();
       frameBounds = {left,top,width:200,height:180};
-      neutralHeight = 140;
+      neutralHeight = unit.championId === 'arin' ? 138 : 124;
       lift = 0;
     } else if (unit.championId === 'annalita') {
       frameBounds = drawAnnalitaClip(this.blendContext, state, row, world.elapsedTime, event, stride / COLUMNS);

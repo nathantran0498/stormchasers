@@ -20,7 +20,7 @@ export function drawShadowProjectile(ctx,world,p,pose) {
   const chain = p.abilityKey === 'arin_W';
   const owner = world.findUnitById(p.ownerId);
   const side = Math.cos(p.launchFacing ?? Math.atan2(p.vy,p.vx)) < 0 ? -1 : 1;
-  const scale = getChampionDrawHeight('arin') / 140;
+  const scale = getChampionDrawHeight('arin') / 138;
   const [reach,height] = chain ? kamaHand(25/9) : [36,97];
   const progress = Math.min(1,p.traveled / p.maxRange);
   const launchX = side * reach * scale;

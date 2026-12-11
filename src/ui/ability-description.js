@@ -15,6 +15,11 @@ export function describeAbility(champion, slot) {
   const damage = formatDamage;
   const percent = formatPercent;
   const descriptions = {
+    antares_P: () => `Casting a spell grants 30.0% bonus Magic Resist for 6s. After it expires, cooldown is ${ability.cooldown[passiveTier(champion.level)]}s.`,
+    antares_Q: () => `Pulls Antares and the first enemy together, dealing ${damage(values.damage)} magic damage and stunning the enemy for 1s on collision.`,
+    antares_W: () => `Leaps and slams for ${damage(values.damage)} magic damage, slowing enemies by 30.0% for 1.5s.`,
+    antares_E: () => `Gains a shield that absorbs ${damage(values.shield)} magic damage for 3s and blocks accompanying crowd control.`,
+    antares_R: () => `Deals ${damage(values.damage)} magic damage and knocks enemies airborne. On landing they are slowed by 30.0% for 1.5s.`,
     arin_P: () => `Her next attack or spell hit heals for ${15 + 5 * (champion.level - 1)} plus ${percent((3 + passiveTier(champion.level))/100)} of her missing health. Cooldown: ${ability.cooldown[passiveTier(champion.level)]}s.`,
     arin_Q: () => `Deals ${damage(values.damage)} magic damage and marks the first enemy for 3s. Her next hit detonates the mark for ${damage(values.empoweredDamage)} additional magic damage and grants ${percent(ability.speedBonus[rankIndex])} movement speed for 2s.`,
     arin_W: () => 'Deals 205 magic damage, pulls the first enemy toward Arin and slows them for 1s.',
