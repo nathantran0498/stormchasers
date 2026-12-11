@@ -9,7 +9,12 @@ import { createSave, parseSave, restoreWorld } from '../src/persistence/save-gam
 
 const profile = { name: 'Announcer Test', avatar: 'emblem' };
 const events = world => [world.announcer.current, ...world.announcer.queue].filter(Boolean);
-const setup = () => new GameWorld({ playerChampionId: 'annalita', enemyChampionId: 'slayther' });
+const setup = () => {
+  const world = new GameWorld({ playerChampionId: 'annalita', enemyChampionId: 'slayther' });
+  assert.equal(world.announcer.current.text, 'Welcome summoners to Ancient Ruin!');
+  updateAnnouncer(world.announcer, ANNOUNCEMENT_DURATION);
+  return world;
+};
 function kill(world, at, victim = world.enemyBot, killer = world.player) {
   world.elapsedTime = at;
   victim.alive = true; victim.hp = 1;
@@ -22,10 +27,10 @@ test('a champion kill announces both portrait identities, followed by ACE in 1v1
   const [slain, ace] = events(world);
   assert.equal(world.player.kills, 1);
   assert.equal(world.player.killStreak, 1);
-  assert.equal(slain.kind, 'kill');
-  assert.equal(slain.text, 'has slain');
+  assert.equal(slain.kind, 'firstBlood');
+  assert.equal(slain.text, 'has scored First Blood');
   assert.deepEqual(slain.killer, { championId:'annalita', team:'blue' });
-  assert.deepEqual(slain.victim, { championId:'slayther', team:'red' });
+  assert.equal(slain.victim, null);
   assert.equal(ace.text, 'ACE!');
   assert.equal(ace.team, 'blue');
   handleUnitDeath(world, world.enemyBot, world.player);
@@ -35,7 +40,7 @@ test('a champion kill announces both portrait identities, followed by ACE in 1v1
 test('multikills accept an exact 10-second gap and restart after a larger gap', () => {
   for (const [gap, expected] of [[10,'has scored a Double Kill!'],[10.0001,'has slain']]) {
     const world = setup();kill(world,0);kill(world,gap);
-    assert.equal(events(world).filter(e=>e.kind==='kill'||e.kind==='multikill')[1].text,expected);
+    assert.equal(events(world).filter(e=>['kill','firstBlood','multikill'].includes(e.kind))[1].text,expected);
     assert.equal(world.player.multiKillCount,gap===10?2:1);
   }
   const world=setup();kill(world,0);kill(world,9);kill(world,18);
@@ -50,7 +55,7 @@ test('Double, Triple, Quadra and PENTA replace normal kill text and suppress cor
     'has scored a Double Kill!','has scored a Triple Kill!','has scored a Quadra Kill!','has scored a PENTAKILL!',
   ]);
   assert.equal(events(world).filter(e=>e.kind==='streak').length,0);
-  assert.equal(events(world).filter(e=>e.kind==='kill').length,1);
+  assert.equal(events(world).filter(e=>e.kind==='firstBlood').length,1);
 });
 
 test('uninterrupted kills reach spree, rampage, unstoppable and godlike even outside the multikill window', () => {
@@ -115,7 +120,7 @@ test('minions/buildings do not award champion streaks, while a champion killed b
   handleUnitDeath(world,world.enemyBot,tower);
   assert.equal(world.player.killStreak,0);
   const [death,ace]=events(world);
-  assert.equal(death.text,'has been slain.');
+  assert.equal(death.text,'has been executed!');
   assert.equal(death.killer,null);
   assert.equal(death.victim.championId,'slayther');
   assert.equal(ace.text,'ACE!');
@@ -132,7 +137,7 @@ test('a mutual wipe keeps both teams and portrait snapshots even when killers ar
 test('the queue switches at exact duration, carries leftover time and clears after its final message', () => {
   const world=setup();kill(world,0);
   updateAnnouncer(world.announcer,ANNOUNCEMENT_DURATION-0.01);
-  assert.equal(world.announcer.current.text,'has slain');
+  assert.equal(world.announcer.current.text,'has scored First Blood');
   updateAnnouncer(world.announcer,0.01);
   assert.equal(world.announcer.current.text,'ACE!');
   assert.ok(Math.abs(world.announcer.current.elapsed)<1e-9);
@@ -192,4 +197,62 @@ test('malformed imported announcer queues and counters are rejected', () => {
     const world=setup();kill(world,0);const save=createSave(profile,world);mutate(save);
     assert.throws(()=>parseSave(JSON.stringify(save)));
   }
+});
+
+test('opening, first wave and passive income follow the simulation clock across a saved half-tick', () => {
+  let w = setup();
+  const advance = steps => { for (let i = 0; i < steps; i++) w.step(.05); };
+  advance(200);
+  assert.equal(w.announcer.current.text, 'Minions will spawn in 30 seconds!');
+  advance(599);
+  assert.equal(w.minions.length, 0);
+  advance(1);
+  assert.equal(w.waveCount, 1);
+  assert.equal(w.announcer.current.text, 'Minions have spawn!');
+  advance(5);
+  w = restoreWorld(createSave(profile,w).match);
+  advance(4);
+  assert.ok(w.champions.every(c => c.gold === 500));
+  advance(1);
+  assert.ok(w.champions.every(c => c.gold === 501.5));
+  advance(10);
+  assert.ok(w.champions.every(c => c.gold === 503));
+});
+
+test('turret finish credits the highest ten-second damage total and gives the other contributor an assist', () => {
+  const w = setup(), first = w.player, victim = w.enemyBot;
+  const second = createChampion(getChampionDef('reeva'), 'blue');
+  w.champions.push(second);
+  const turret = w.structures.find(s => s.team === 'blue' && s.structureKind === 'turret');
+  w.elapsedTime = 0;
+  dealDamage(w,second,victim,100,'true');
+  w.elapsedTime = 1;
+  dealDamage(w,first,victim,20,'true');
+  w.elapsedTime = 9;
+  dealDamage(w,first,victim,25,'true');
+  w.elapsedTime = 10;
+  dealDamage(w,second,victim,35,'true');
+  w.elapsedTime = 11;
+  dealDamage(w,turret,victim,99999,'true');
+  assert.equal(first.kills,1);
+  assert.equal(second.assists,1);
+  assert.equal(w.announcer.current.kind,'firstBlood');
+});
+
+test('shutdown displays both portraits and recall only emits transit effects on completion', () => {
+  const w = setup(), p = w.player;
+  w.enemyBot.killStreak = 4;
+  p.kills = 2;
+  kill(w,1);
+  const event = w.announcer.current;
+  assert.equal(event.kind,'shutdown');
+  assert.equal(event.killer.team,'blue'); assert.equal(event.victim.team,'red');
+  p.x += 100; const x = p.x;
+  assert.ok(w.startRecall());
+  w.step(.05); w.stopPlayerActions();
+  assert.ok(!w.vfx.some(e=>e.type.startsWith('recall')));
+  assert.ok(w.startRecall());
+  for(let i=0;i<160;i++)w.step(.05);
+  assert.equal(w.vfx.find(e=>e.type==='recallDeparture').x,x);
+  assert.equal(w.vfx.find(e=>e.type==='recallArrival').x,p.spawnX);
 });

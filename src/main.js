@@ -234,7 +234,7 @@ function frame(now) {
   if (world) {
     world.step(dt);
     if (shop.dialog.open && !canOpenShop(world)) shop.dialog.close();
-    if (shop.dialog.open && shop.lastGold !== Math.floor(world.player.gold)) shop.render();
+    if (shop.dialog.open && shop.lastGold !== Math.floor(world.player.gold)) shop.updateGold();
     camera.update(dt, world.player, input.getPanInput(), input.spaceHeld);
     input.updatePointer();
     worldRenderer.render(world, camera, uiState);

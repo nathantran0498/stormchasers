@@ -7,7 +7,7 @@ import { getEntitySequence, setEntitySequence } from '../engine/entities.js';
 import { getXpForNextLevel, RESPAWN, TURRET_ATTACK_RANGE } from '../data/constants.js';
 import { MAP_CONFIG, MAP_REVISION } from '../data/map-config.js';
 import { migrateMapSnapshot } from './map-migration.js';
-import { MINION_TYPES } from '../data/minions-data.js';
+import { MINION_TYPES, MINION_WAVE_CONFIG } from '../data/minions-data.js';
 import { createAnnouncerState } from '../engine/announcer.js';
 
 export const SAVE_VERSION = 1;
@@ -68,6 +68,17 @@ function validateSnapshot(snapshot) {
     requireValue(finite(champion.hp) && finite(champion.mana) && finite(champion.xp) && finite(champion.respawnTimer, -1));
     if (champion.fountainElapsed !== undefined) {
       requireValue(finite(champion.fountainElapsed) && champion.fountainElapsed < RESPAWN.FOUNTAIN_TICK_SECONDS);
+    }
+    if (champion.undoSlots !== undefined) {
+      requireValue(Array.isArray(champion.undoSlots) && champion.undoSlots.length <= INVENTORY_LIMIT &&
+        new Set(champion.undoSlots).size === champion.undoSlots.length &&
+        champion.undoSlots.every(slot => Number.isInteger(slot) && slot >= 0 && slot < INVENTORY_LIMIT &&
+          itemsByKey.get(champion.inventory?.[slot])?.price != null));
+    }
+    if (champion.championDamage != null) {
+      requireValue(Array.isArray(champion.championDamage) && champion.championDamage.every(hit =>
+        hit && finite(hit.amount) && finite(hit.time) && hit.time <= snapshot.elapsedTime &&
+        snapshot.champions.some(c => c?.id === hit.id && c.team !== champion.team)));
     }
     if (champion.assistHits != null) {
       requireValue(typeof champion.assistHits === 'object' && !Array.isArray(champion.assistHits));
@@ -136,10 +147,10 @@ function validateSnapshot(snapshot) {
     requireValue(state.current === null || state.current && typeof state.current === 'object');
     const eventIds = new Set();
     for (const event of [...state.queue, ...(state.current ? [state.current] : [])]) {
-      requireValue(event && ['kill', 'death', 'multikill', 'streak', 'ace'].includes(event.kind));
+      requireValue(event && ['match', 'firstBlood', 'shutdown', 'kill', 'death', 'multikill', 'streak', 'ace'].includes(event.kind));
       requireValue(Number.isSafeInteger(event.id) && event.id > 0 && event.id < state.nextId && !eventIds.has(event.id));
       eventIds.add(event.id);
-      requireValue(typeof event.text === 'string' && event.text.length <= 200 && ['blue', 'red'].includes(event.team));
+      requireValue(typeof event.text === 'string' && event.text.length <= 200 && (event.kind === 'match' ? event.team === 'neutral' : ['blue', 'red'].includes(event.team)));
       requireValue(Number.isInteger(event.tier) && event.tier >= 0 && event.tier <= 6);
       requireValue(finite(event.duration, 0.001, 10) && finite(event.elapsed) && event.elapsed <= event.duration);
       for (const champion of [event.killer, event.victim]) requireValue(champion === null || champion && CHAMPION_IDS.includes(champion.championId) && ['blue', 'red'].includes(champion.team));
@@ -183,6 +194,7 @@ export function restoreWorld(snapshot) {
   if (world.nextWaveTime === 4 + world.waveCount * 26) {
     world.nextWaveTime = (Math.floor(world.elapsedTime / 30) + 1) * 30;
   }
+  if (!world.waveCount) world.nextWaveTime = MINION_WAVE_CONFIG.initialDelay;
   world.announcer = data.announcer ?? createAnnouncerState();
   for (const champion of world.champions) {
     champion.gold ??= 500;

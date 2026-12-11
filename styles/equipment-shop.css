@@ -50,3 +50,13 @@
 .eq-art-expansion { background-image:url('../assets/art/armory-expansion.webp'); background-size:600% 300%; }
 
 .eq-art-assassin { background-image:url('../assets/art/assassin-tiers.webp'); background-size:300% 200%; }
+
+.eq-owned { display:flex; align-items:center; gap:6px; padding:7px 14px; border-top:1px solid #746342; }
+.eq-owned strong { font-size:12px; margin-right:5px; color:#dec68e; }
+.eq-owned button,.eq-header [data-undo] { background:#203037; border:1px solid #877858; border-radius:3px; padding:4px 8px; }
+.eq-owned [data-owned] { padding:2px; }
+.eq-owned .eq-art { width:30px; }
+.eq-owned [aria-pressed=true] { outline:2px solid #d7b776; }
+.eq-owned [data-sell] { margin-left:auto; }
+.eq-header [data-undo]:disabled { opacity:.45; cursor:default; }
+.eq-layout { height:min(620px,calc(88dvh - 125px)); }

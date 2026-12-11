@@ -19,12 +19,44 @@ export function buyItem(world, key) {
   if (!item || item.price == null || p.gold < item.price || inventoryFull(p.inventory)) return false;
   p.gold -= item.price;
   const empty = p.inventory.indexOf(null);
-  if (empty < 0) p.inventory.push(key);
-  else p.inventory[empty] = key;
+  const slot = empty < 0 ? p.inventory.length : empty;
+  p.inventory[slot] = key;
+  (p.undoSlots ??= []).push(slot);
   p.hp += item.stats.hp ?? 0;
   p.mana += item.stats.mp ?? 0;
   if (key === 'shield' && p.shieldHealAt == null) p.shieldHealAt = world.elapsedTime + 8;
   return true;
+}
+
+export function removeInventorySlot(player, slot) {
+  player.inventory[slot] = null;
+  while (player.inventory.length && player.inventory.at(-1) === null) player.inventory.pop();
+  if (player.undoSlots) player.undoSlots = player.undoSlots.filter(index => index !== slot);
+}
+
+export function saleValue(item) {
+  return item.price * 7 / 10;
+}
+
+function returnItem(world, slot, fullRefund) {
+  if (!canOpenShop(world) || !Number.isInteger(slot)) return false;
+  const p = world.player, item = itemsByKey.get(p.inventory[slot]);
+  if (!item || item.price == null) return false;
+  removeInventorySlot(p, slot);
+  p.gold += fullRefund ? item.price : saleValue(item);
+  p.hp = Math.max(1, p.hp - (item.stats.hp ?? 0));
+  p.mana = Math.max(0, p.mana - (item.stats.mp ?? 0));
+  if (item.key === 'shield' && !p.inventory.includes('shield')) delete p.shieldHealAt;
+  if (item.key === 'amore' && !p.inventory.includes('amore')) p.manaRegenUntil = 0;
+  return true;
+}
+
+export function undoPurchase(world) {
+  return returnItem(world, world?.player.undoSlots?.at(-1), true);
+}
+
+export function sellItem(world, slot) {
+  return returnItem(world, slot, false);
 }
 
 export function minionGold(type, time) {

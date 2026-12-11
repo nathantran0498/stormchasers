@@ -1,4 +1,4 @@
-import { minionGold } from './equipment.js';
+import { minionGold, removeInventorySlot } from './equipment.js';
 /**
  * Combat system: basic attacks, damage application, healing, XP/leveling,
  * turret aggro switching, projectiles, and death/respawn.
@@ -159,6 +159,8 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
     target.kind === 'champion' &&
     attacker.team !== target.team
   ) {
+    target.championDamage = (target.championDamage ?? []).filter(hit => world.elapsedTime - hit.time <= 10);
+    target.championDamage.push({id: attacker.id, time: world.elapsedTime, amount: damageDealt});
     target.assistHits ??= {};
     target.assistHits[attacker.id] = world.elapsedTime;
     alertDefendingMinions(world, attacker, target);
@@ -228,6 +230,19 @@ export function handleUnitDeath(world, victim, killer) {
   }
 
   if (victim.kind === 'champion') {
+    if (killer?.team !== victim.team && (killer?.kind === 'minion' || killer?.structureKind === 'turret')) {
+      const totals = new Map();
+      let winner = null;
+      // On equal totals the most recent damaging hit wins.
+      for (const hit of victim.championDamage ?? []) {
+        if (world.elapsedTime - hit.time > 10 + 1e-9) continue;
+        const total = (totals.get(hit.id) ?? 0) + hit.amount;
+        totals.set(hit.id, total);
+        if (total >= (totals.get(winner) ?? 0)) winner = hit.id;
+      }
+      if (winner) killer = world.champions.find(c => c.id === winner && c.team !== victim.team) ?? killer;
+    }
+    victim.championDamage = [];
     for (const ally of world.champions) {
       const hitAt = victim.assistHits?.[ally.id];
       if (ally.team !== victim.team && ally.id !== killer?.id && hitAt != null && world.elapsedTime - hitAt <= 10) {
@@ -597,8 +612,7 @@ export function usePotion(world, index = world?.player.inventory.indexOf('potion
   if (world?.phase !== 'playing' || !world.player.alive) return false;
   const p = world.player;
   if (p.inventory[index] !== 'potion' || p.potionUntil > world.elapsedTime) return false;
-  p.inventory[index] = null;
-  while (p.inventory.length && p.inventory.at(-1) === null) p.inventory.pop();
+  removeInventorySlot(p, index);
   healUnit(world, p, 150);
   p.potionUntil = world.elapsedTime + 10;
   return true;

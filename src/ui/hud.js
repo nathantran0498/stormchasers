@@ -4,9 +4,9 @@
  */
 
 import { getChampionAsset } from '../../assets/sprites/champions.js';
-import { equipment } from '../data/equipment.js';
+import { equipment, statLabels } from '../data/equipment.js';
 import { INVENTORY_LIMIT } from '../engine/equipment.js';
-import { equipmentArt } from './equipment-shop.js';
+import { equipmentArt, statAmount } from './equipment-shop.js';
 import { escapeHtml } from './html.js';
 import { BattleAnnouncerUI } from './battle-announcer.js';
 import { getAbilityIcon } from '../../assets/icons/ability-icons.js';
@@ -43,6 +43,7 @@ export class HudUI {
           <span title="Kills / Deaths / Assists · Hold Tab for scoreboard">KDA <b id="hud-kda">0/0/0</b></span>
           <span>CS <b id="hud-cs">0</b></span>
           <span class="divider">|</span>
+          <span id="hud-wave-countdown" hidden></span>
           <span id="hud-timer">00:00</span>
         </div>
         <button class="hud-mini-btn" id="btn-cam-lock" title="Toggle Camera Lock (Y). Free camera: screen edges, left-/middle-drag, arrow keys or minimap.">Cam: Locked</button>
@@ -103,7 +104,7 @@ export class HudUI {
         </div>
         <div class="hud-equipment">
           <div class="hud-slots" aria-label="Equipment slots">
-            ${Array.from({length: INVENTORY_LIMIT}, (_, i) => `<button type="button" data-item-slot="${i}"><span class="slot-art"></span><kbd>${i+1}</kbd></button>`).join('')}
+            ${Array.from({length: INVENTORY_LIMIT}, (_, i) => `<div class="hud-item-cell"><button type="button" data-item-slot="${i}"><span class="slot-art"></span><kbd>${i+1}</kbd></button><div class="hud-item-tip" role="tooltip" id="item-tip-${i}"></div></div>`).join('')}
           </div>
           <div class="hud-wallet"><strong id="hud-gold"></strong><button id="hud-recall" title="Recall to your fountain after 8 seconds. Taking damage interrupts Recall.">Recall · B</button></div>
         </div>
@@ -262,10 +263,22 @@ export class HudUI {
         const id = equipment.findIndex(item => item.key === key);
         button.dataset.item = key;
         button.querySelector('.slot-art').innerHTML = id >= 0 ? equipmentArt(id) : '';
-        button.title = id >= 0 ? equipment[id].name : 'Empty slot';
-        button.setAttribute('aria-label', 'Slot '+(Number(button.dataset.itemSlot)+1)+' · '+button.title);
+        const item = equipment[id];
+        const tip = button.nextElementSibling;
+        button.setAttribute('aria-label', 'Slot '+(Number(button.dataset.itemSlot)+1)+' · '+(item?.name ?? 'Empty slot'));
+        if (item) {
+          tip.innerHTML = '<strong>'+escapeHtml(item.name)+'</strong><small>'+item.price+' G</small>' +
+            Object.entries(item.stats).map(([stat,value]) => '<div>'+statAmount(stat,value)+' '+statLabels[stat]+'</div>').join('') +
+            (item.passiveName ? '<b>'+escapeHtml(item.passiveName)+'</b>' : '') +
+            (item.text ? '<p>'+escapeHtml(item.text)+'</p>' : '');
+          button.setAttribute('aria-describedby',tip.id);
+        } else {
+          tip.replaceChildren();
+          button.removeAttribute('aria-describedby');
+        }
       }
-      button.disabled = key !== 'potion' || !player.alive || player.potionUntil > world.elapsedTime;
+      button.disabled = !key;
+      button.setAttribute('aria-disabled', key !== 'potion' || !player.alive || player.potionUntil > world.elapsedTime);
     }
     const recall = this.root.querySelector('#hud-recall');
     recall.disabled = !player.alive || player.recallEnd != null;
@@ -280,6 +293,10 @@ export class HudUI {
     this.root.querySelector('#hud-kda').textContent = `${player.kills}/${player.deaths}/${player.assists ?? 0}`;
     this.updateScoreboard(world);
     this.root.querySelector('#hud-cs').textContent = `${player.cs}`;
+    const countdown = this.root.querySelector('#hud-wave-countdown');
+    const remaining = Math.ceil(world.nextWaveTime - world.elapsedTime - 1e-9);
+    countdown.hidden = world.waveCount > 0 || remaining > 30 || remaining <= 0;
+    if (!countdown.hidden) countdown.textContent = 'Minions in ' + remaining + 's';
     const mins = Math.floor(world.elapsedTime / 60);
     const secs = Math.floor(world.elapsedTime % 60);
     this.root.querySelector('#hud-timer').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;

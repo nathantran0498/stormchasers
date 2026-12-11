@@ -6,7 +6,7 @@
 import { MINION_SIZE_RANGE_SCALE } from './constants.js';
 
 export const MINION_WAVE_CONFIG = {
-  initialDelay: 30,
+  initialDelay: 40,
   spawnInterval: 30,
   spawnStaggerSeconds: 0.45,
   siegeEvery: 3,

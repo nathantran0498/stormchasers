@@ -1,3 +1,4 @@
+import { drawRecallAura, drawRecallCircle, drawRecallTransit } from './recall-effects.js';
 import { drawChemicalPierce, drawToxinOrbit } from './chemical-effects.js';
 /**
  * Canvas 2D world renderer: diagonal single lane, structures, units,
@@ -50,6 +51,9 @@ export class WorldRenderer {
     this.drawZones(ctx, world);
     this.drawTurretRanges(ctx, world);
     this.drawAbilityPreview(ctx, world, uiState);
+    for (const champ of world.champions) {
+      if (champ.alive && champ.recallEnd != null) drawRecallCircle(ctx, champ, world.elapsedTime);
+    }
 
     // Draw structures, minions, champions sorted by Y for crisp overlap
     const units = [
@@ -282,6 +286,8 @@ export class WorldRenderer {
 
     ctx.save();
 
+    if (c.alive && c.recallEnd != null) drawRecallAura(ctx, c, world.elapsedTime, getChampionDrawHeight(c.championId));
+
     // Base team ring
     ctx.strokeStyle = c.team === TEAMS.BLUE ? '#4db8ff' : '#ff596a';
     ctx.lineWidth = 3.5;
@@ -451,7 +457,9 @@ export class WorldRenderer {
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      if (v.type === 'ability') {
+      if (v.type === 'recallDeparture' || v.type === 'recallArrival') {
+        drawRecallTransit(ctx, v, t);
+      } else if (v.type === 'ability') {
         drawAbilityEffect(ctx, v, t);
       } else if (v.type === 'impact') {
         drawImpact(ctx, v, t);

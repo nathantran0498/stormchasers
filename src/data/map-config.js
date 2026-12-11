@@ -36,6 +36,7 @@ const blueSun = { x: sunInset, y: WORLD_SIZE - sunInset };
 const redSun = { x: WORLD_SIZE - sunInset, y: sunInset };
 
 export const MAP_CONFIG = {
+  name: 'Ancient Ruin',
   worldSize: WORLD_SIZE,
   laneHalfWidth: LANE_HALF_WIDTH,
   laneStart: BLUE_LANE_START,

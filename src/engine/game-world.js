@@ -1,3 +1,4 @@
+import { canOpenShop } from './equipment.js';
 import { updateEquipmentRecovery } from './combat.js';
 /**
  * Core simulation world container and fixed-timestep update loop.
@@ -5,7 +6,7 @@ import { updateEquipmentRecovery } from './combat.js';
  */
 
 import { resolveBodyCollisions } from './collision.js';
-import { createAnnouncerState, updateAnnouncer } from './announcer.js';
+import { announceMatch, createAnnouncerState, updateAnnouncer } from './announcer.js';
 import { LEVELING, RESPAWN, TEAMS } from '../data/constants.js';
 import { MAP_CONFIG } from '../data/map-config.js';
 import { MINION_WAVE_CONFIG } from '../data/minions-data.js';
@@ -52,6 +53,7 @@ export class GameWorld {
     this.vfx = [];
     this.feed = [];
     this.announcer = createAnnouncerState();
+    announceMatch(this, `Welcome summoners to ${MAP_CONFIG.name}!`);
     this.selectedTargetId = null;
 
     // Spawn structures (2 turrets + 1 nexus per team)
@@ -175,7 +177,15 @@ export class GameWorld {
     }
 
     const clampedDt = Math.min(dt, 0.05);
+    const previousTime = this.elapsedTime;
     this.elapsedTime += clampedDt;
+    const warningTime = this.nextWaveTime - 30;
+    if (!this.waveCount && previousTime + 1e-9 < warningTime && this.elapsedTime + 1e-9 >= warningTime) {
+      announceMatch(this, 'Minions will spawn in 30 seconds!');
+    }
+    if (this.waveCount && Math.floor((this.elapsedTime + 1e-9) * 2) > Math.floor((previousTime + 1e-9) * 2)) {
+      for (const champ of this.champions) champ.gold += 1.5;
+    }
 
     // Expire control effects before resolving queued actions. Newly released
     // projectiles and zones are processed later in this tick.
@@ -201,10 +211,13 @@ export class GameWorld {
     updateProjectiles(this, clampedDt, onAbilityProjectileHit);
 
     const p = this.player;
+    if (p.undoSlots?.length && !canOpenShop(this)) p.undoSlots = [];
     if (this.phase === 'playing' && p.alive && p.recallEnd != null && this.elapsedTime + 1e-9 >= p.recallEnd) {
+      this.pushVfx({type: 'recallDeparture', x: p.x, y: p.y, team: p.team, duration: .65});
       p.recallEnd = null;
       p.x = p.spawnX;
       p.y = p.spawnY;
+      this.pushVfx({type: 'recallArrival', x: p.x, y: p.y, team: p.team, duration: .85});
       p.fountainElapsed = 0;
     }
 
@@ -214,7 +227,7 @@ export class GameWorld {
   }
 
   updateWaveSpawner(dt) {
-    if (this.elapsedTime >= this.nextWaveTime) {
+    if (this.elapsedTime + 1e-9 >= this.nextWaveTime) {
       this.waveCount += 1;
       this.nextWaveTime += MINION_WAVE_CONFIG.spawnInterval;
       const elapsedMin = this.elapsedTime / 60;
@@ -242,7 +255,8 @@ export class GameWorld {
         });
       }
       if (this.waveCount === 1) {
-        this.addFeedMessage('Minions have spawned!', 'normal');
+        announceMatch(this, 'Minions have spawn!');
+        this.addFeedMessage('Minions have spawn!', 'normal');
       }
     }
 

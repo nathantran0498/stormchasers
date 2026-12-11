@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameWorld } from '../src/engine/game-world.js';
 import { createMinion } from '../src/engine/entities.js';
-import { buyItem, minionGold } from '../src/engine/equipment.js';
+import { buyItem, minionGold, sellItem, undoPurchase } from '../src/engine/equipment.js';
 import { calculateMitigatedDamage, computeUnitStats } from '../src/engine/stats.js';
 import { dealDamage, handleUnitDeath, tryBasicAttack, updateBasicAttackWindups, updateEquipmentRecovery, usePotion } from '../src/engine/combat.js';
 import { createSave, restoreWorld } from '../src/persistence/save-game.js';
@@ -107,12 +107,12 @@ test('recall is interrupted by damage and completes after eight uninterrupted se
   assert.equal(p.recallEnd,null);
 });
 
-test('minion waves start at 30s and every third wave adds one siege unit per side', () => {
+test('minion waves start at 40s and every third wave adds one siege unit per side', () => {
   const w = match();
-  w.elapsedTime = 29.99; w.updateWaveSpawner(0);
+  w.elapsedTime = 39.99; w.updateWaveSpawner(0);
   assert.equal(w.minions.length,0);
   for (let wave=1; wave<=6; wave++) {
-    w.elapsedTime = wave*30;
+    w.elapsedTime = 10+wave*30;
     w.updateWaveSpawner(.05);
     w.updateWaveSpawner(2);
     for (const team of ['blue','red']) {
@@ -138,10 +138,37 @@ test('minion rewards pay the last hitter at any distance or a nearby observer ex
   }
 });
 
-test('champion damage within ten seconds earns an assist on an allied minion kill', () => {
+test('champion damage within ten seconds earns the kill on an allied minion finish', () => {
   const w=match(), p=w.player, t=w.enemyBot;
   dealDamage(w,p,t,1,'true');
   w.elapsedTime=10;
   dealDamage(w,createMinion('siege','blue'),t,10000,'true');
-  assert.deepEqual([p.kills,p.assists,t.deaths],[0,1,1]);
+  assert.deepEqual([p.kills,p.assists,t.deaths],[1,0,1]);
+});
+
+test('undo refunds the latest remaining purchase in this visit, including after save and resume', () => {
+  let w = match();
+  const originalHp = w.player.hp;
+  assert.ok(buyItem(w, 'oak'));
+  assert.ok(buyItem(w, 'potion'));
+  assert.ok(usePotion(w, 1));
+  w = restoreWorld(createSave({name:'Scout',avatar:'reeva'},w).match);
+  assert.ok(undoPurchase(w));
+  assert.equal(w.player.gold,450);
+  assert.equal(w.player.hp,originalHp);
+  assert.equal(w.player.inventory.length,0);
+  assert.equal(undoPurchase(w),false);
+});
+
+test('leaving the fountain clears refunds and a return visit permits sale for exactly 70%', () => {
+  const w = match(), p = w.player;
+  assert.ok(buyItem(w,'brittle'));
+  p.x += 500;
+  w.step(.05);
+  assert.equal(sellItem(w,0),false);
+  p.x = p.spawnX; p.y = p.spawnY;
+  assert.equal(undoPurchase(w),false);
+  assert.ok(sellItem(w,0));
+  near(p.gold,387.5);
+  assert.equal(sellItem(w,0),false);
 });

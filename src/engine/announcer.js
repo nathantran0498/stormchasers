@@ -18,8 +18,13 @@ function enqueue(state, event) {
   else state.queue.push(announcement);
 }
 
+export function announceMatch(world, text) {
+  enqueue(world.announcer, {kind: 'match', text, tier: 0, team: 'neutral', killer: null, victim: null});
+}
+
 export function recordChampionDeath(world, victim, killer) {
   const state = world.announcer ??= createAnnouncerState();
+  const shutdown = victim.killStreak === 3 || victim.killStreak === 4 || victim.killStreak >= 6;
   victim.killStreak = 0;
   const championKill = killer?.kind === 'champion' && killer.team !== victim.team;
   if (championKill) {
@@ -30,7 +35,14 @@ export function recordChampionDeath(world, victim, killer) {
     killer.lastChampionKillAt = world.elapsedTime;
     killer.killStreak = (killer.killStreak ?? 0) + 1;
     const multikill = MULTIKILL_NAMES[killer.multiKillCount];
-    enqueue(state, {
+    const firstBlood = world.champions.reduce((sum, champ) => sum + champ.kills, 0) === 1;
+    if (firstBlood) {
+      enqueue(state, {kind: 'firstBlood', text: 'has scored First Blood', tier: 1, killer: portrait(killer), victim: null, team: killer.team});
+    }
+    if (shutdown) {
+      enqueue(state, {kind: 'shutdown', text: 'has shut down', tier: 0, killer: portrait(killer), victim: portrait(victim), team: killer.team});
+    }
+    if (multikill || (!firstBlood && !shutdown)) enqueue(state, {
       kind: multikill ? 'multikill' : 'kill',
       text: multikill ? `has scored a ${multikill}` : 'has slain',
       tier: multikill ? killer.multiKillCount : 0,
@@ -41,7 +53,7 @@ export function recordChampionDeath(world, victim, killer) {
       enqueue(state, { kind: 'streak', text: STREAK_TEXT[streak], tier: streak, killer: portrait(killer), victim: null, team: killer.team });
     }
   } else {
-    enqueue(state, { kind: 'death', text: 'has been slain.', tier: 0, killer: null, victim: portrait(victim), team: victim.team });
+    enqueue(state, { kind: 'death', text: 'has been executed!', tier: 0, killer: null, victim: portrait(victim), team: victim.team });
   }
 
   // Capture the wipe at the moment of death, not after a delayed UI message.

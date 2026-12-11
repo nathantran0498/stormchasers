@@ -1,5 +1,5 @@
 import { equipment, tierOf, statLabels } from '../data/equipment.js';
-import { buyItem, inventoryFull } from '../engine/equipment.js';
+import { buyItem, inventoryFull, undoPurchase, sellItem, saleValue } from '../engine/equipment.js';
 
 const filters = [
   ['Potions', ['potion'], 'M9 1h6v3h-1v4l5 7a5 5 0 0 1-4 7H9a5 5 0 0 1-4-7l5-7V4H9z'],
@@ -26,6 +26,10 @@ export function equipmentArt(id) {
   }
   return '<span aria-hidden="true" class="eq-art" style="background-position:'+ (id % 5 * 25) +'% '+ (Math.floor(id / 5) * 25) +'%"></span>';
 }
+export function statAmount(stat, value) {
+  return '+' + value + (['as','crit','armorPenPct','magicPenPct'].includes(stat) ? '%' : '');
+}
+
 function tile(id) {
   return '<button type="button" class="eq-item" data-item="'+id+'">'+equipmentArt(id)+'<span>'+equipment[id].name+'</span></button>';
 }
@@ -34,28 +38,39 @@ export class EquipmentShop {
     this.dialog = dialog;
     this.filter = 1;
     this.selected = 1;
-    dialog.innerHTML = '<header class="eq-header"><img src="assets/art/stormchasers-emblem.png" alt=""><h1 id="eq-title">Equipment shop</h1><strong class="eq-gold"></strong><button class="eq-close" aria-label="Close equipment shop">×</button></header><div class="eq-layout"><nav aria-label="Filter by stat"></nav><section class="eq-catalog" aria-label="Equipment tiers"></section><aside class="eq-details" aria-label="Item details"></aside></div>';
+    dialog.innerHTML = '<header class="eq-header"><img src="assets/art/stormchasers-emblem.png" alt=""><h1 id="eq-title">Equipment shop</h1><strong class="eq-gold"></strong><button data-undo>Undo</button><button class="eq-close" aria-label="Close equipment shop">×</button></header><div class="eq-layout"><nav aria-label="Filter by stat"></nav><section class="eq-catalog" aria-label="Equipment tiers"></section><aside class="eq-details" aria-label="Item details"></aside></div><footer class="eq-owned" aria-label="Owned equipment"></footer>';
     dialog.querySelector('nav').innerHTML = filters.map(([name,,path], index) =>
       '<button data-filter="'+index+'" aria-label="'+name+'" title="'+name+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="'+path+'"/></svg></button>').join('');
     dialog.addEventListener('click', e => {
       const button = e.target.closest('button');
       if (!button) return;
       if (button.classList.contains('eq-close')) return dialog.close();
-      if (button.hasAttribute('data-buy')) {
+      if (button.hasAttribute('data-owned')) {
+        this.ownedSlot = Number(button.dataset.owned);
+        this.selected = equipment.findIndex(item => item.key === this.world.player.inventory[this.ownedSlot]);
+        this.filter = 1;
+      } else if (button.hasAttribute('data-sell')) {
+        sellItem(this.world, this.ownedSlot);
+        this.ownedSlot = null;
+      } else if (button.hasAttribute('data-undo')) {
+        undoPurchase(this.world);
+        this.ownedSlot = null;
+      } else if (button.hasAttribute('data-buy')) {
         buyItem(this.world, equipment[this.selected].key);
-        this.render();
-        return;
-      }
-      if (button.hasAttribute('data-filter')) {
+        this.ownedSlot = null;
+      } else if (button.hasAttribute('data-filter')) {
+        this.ownedSlot = null;
         this.filter = Number(button.dataset.filter);
         if (!this.matches(this.selected)) this.selected = equipment.findIndex((_, id) => this.matches(id));
-        this.render();
       } else if (button.hasAttribute('data-item')) {
+        this.ownedSlot = null;
         this.selected = Number(button.dataset.item);
         if (!this.matches(this.selected)) this.filter = 1;
         this.render();
         dialog.querySelector('.eq-catalog [aria-pressed="true"]')?.focus({preventScroll:true});
+        return;
       }
+      this.render();
     });
   }
 
@@ -68,14 +83,37 @@ export class EquipmentShop {
 
   open(world) {
     this.world = world;
+    this.ownedSlot = null;
     this.render();
     this.dialog.showModal();
   }
 
+  updateGold() {
+    const player = this.world.player;
+    this.lastGold = Math.floor(player.gold);
+    this.dialog.querySelector('.eq-gold').textContent = this.lastGold + ' G';
+    const buy = this.dialog.querySelector('[data-buy]');
+    if (buy) buy.disabled = player.gold < equipment[this.selected].price || inventoryFull(player.inventory);
+    const sell = this.dialog.querySelector('[data-sell]');
+    if (sell) {
+      const item = equipment.find(item => item.key === player.inventory[this.ownedSlot]);
+      sell.textContent = 'Sell · ' + (Math.floor(player.gold + saleValue(item)) - this.lastGold) + ' G';
+    }
+  }
+
   render() {
     const root = this.dialog, item = equipment[this.selected];
-    this.lastGold = Math.floor(this.world.player.gold);
-    root.querySelector('.eq-gold').textContent = this.lastGold + ' G';
+    const player = this.world.player;
+    const last = player.inventory[player.undoSlots?.at(-1)];
+    const undo = root.querySelector('[data-undo]');
+    undo.disabled = !last;
+    undo.title = last ? 'Undo purchase of '+equipment.find(it => it.key === last).name : 'No purchase to undo';
+    const owned = equipment.find(it => it.key === player.inventory[this.ownedSlot]);
+    root.querySelector('.eq-owned').innerHTML = '<strong>Inventory</strong>'+player.inventory.map((key, slot) => {
+      if (!key) return '';
+      const id = equipment.findIndex(it => it.key === key);
+      return `<button data-owned="${slot}" aria-label="Slot ${slot+1}: ${equipment[id].name}" aria-pressed="${this.ownedSlot === slot}" title="${equipment[id].name}">${equipmentArt(id)}</button>`;
+    }).join('') + (owned ? '<button data-sell>Sell</button>' : '');
     root.querySelectorAll('[data-filter]').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.filter) === this.filter));
     const catalog = root.querySelector('.eq-catalog');
     catalog.innerHTML = '<h2>'+ (this.filter === 1 ? 'All equipment' : filters[this.filter][0]) +'</h2>';
@@ -87,6 +125,7 @@ export class EquipmentShop {
     if (!item) {
       catalog.insertAdjacentHTML('beforeend','<p>No equipment in this category yet.</p>');
       root.querySelector('.eq-details').replaceChildren();
+      this.updateGold();
       return;
     }
     const parts = item.parts ?? [];
@@ -94,10 +133,10 @@ export class EquipmentShop {
     const upgrades = equipment.flatMap((it,id) => it.parts?.includes(this.selected) ? [id] : []);
     const recipe = (heading, ids) => ids.length ? '<h3>'+heading+'</h3><div class="eq-recipe">'+ids.map(tile).join('')+'</div>' : '';
     root.querySelector('.eq-details').innerHTML = equipmentArt(this.selected)+'<div class="eq-tier">'+(tierOf(item)>0 ? 'Tier '+roman[tierOf(item)] : tiers[tierOf(item)] || 'Consumable')+'</div><h2>'+item.name+'</h2><dl>'+
-      Object.entries(item.stats).map(([stat,value]) => '<div><dt>'+statLabels[stat]+'</dt><dd>+'+value+(['as','crit','armorPenPct','magicPenPct'].includes(stat) ? '%' : '')+'</dd></div>').join('')+
+      Object.entries(item.stats).map(([stat,value]) => '<div><dt>'+statLabels[stat]+'</dt><dd>'+statAmount(stat,value)+'</dd></div>').join('')+
       '</dl>'+(item.passiveName ? '<h3>Passive · '+item.passiveName+'</h3>' : '')+(item.text ? '<p>'+item.text+'</p>' : '')+
-      (item.price == null ? '<p>Design preview · '+item.proposedPrice+' G</p>' : '<button data-buy '+(this.lastGold < item.price || inventoryFull(this.world.player.inventory) ? 'disabled' : '')+'>'+ (inventoryFull(this.world.player.inventory) ? 'Inventory full' : 'Buy · '+item.price+' G') +'</button>')+
-      (this.world.player.inventory.length ? '<h3>Inventory</h3><small>'+[...new Set(this.world.player.inventory.filter(Boolean))].map(key => equipment.find(it => it.key === key).name+' ×'+this.world.player.inventory.filter(k => k === key).length).join(' · ')+'</small>' : '')+
+      (item.price == null ? '<p>Design preview · '+item.proposedPrice+' G</p>' : '<button data-buy>'+ (inventoryFull(this.world.player.inventory) ? 'Inventory full' : 'Buy · '+item.price+' G') +'</button>')+
       recipe('Builds from · '+combineCost+' G to combine',parts)+recipe('Builds into',upgrades);
+    this.updateGold();
   }
 }

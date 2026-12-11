@@ -547,3 +547,11 @@
 .board-team table { table-layout: fixed; }
 .board-team thead th:first-child { width: 37%; }
 .board-team thead th:last-child { width: 34%; }
+
+.hud-equipment { position: relative; }
+.hud-item-cell > button { width: 100%; display: block; }
+.hud-item-tip { display: none; position: absolute; bottom: calc(100% + 9px); right: 0; z-index: 5; pointer-events: none; box-sizing: border-box; width: min(225px,75vw); padding: 10px 12px; background: #101d25f5; border: 1px solid #9c865b; border-radius: 5px; box-shadow: 0 4px 12px #0008; font-size: 12px; line-height: 1.45; color: #bbdcd8; }
+.hud-item-cell:is(:hover,:focus-within) .hud-item-tip:not(:empty) { display: block; }
+.hud-item-tip strong { color: #ffe2a5; }
+.hud-item-tip small { display: block; color: #d2b774; margin-bottom: 4px; }
+.hud-item-tip p { color: #e0ded7; margin: 5px 0 0; }
