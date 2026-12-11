@@ -1,5 +1,5 @@
 import { INVENTORY_LIMIT } from '../engine/equipment.js';
-import { itemsByKey } from '../data/equipment.js';
+import { equipment, itemsByKey } from '../data/equipment.js';
 import { computeUnitStats } from '../engine/stats.js';
 import { GameWorld } from '../engine/game-world.js';
 import { CHAMPION_LIST, getChampionDef } from '../data/champions/index.js';
@@ -44,6 +44,24 @@ function validateTree(value, depth = 0, budget = { remaining: 180000 }) {
   }
 }
 
+function validateRecipeUndo(key, parts) {
+  let recipe = itemsByKey.get(key)?.parts?.map(id => equipment[id].key);
+  // Receipts in existing saves can refer to the previous support recipes.
+  const previous = {dawnbeacon:['dawncenser','orb','brace'], stormchoir:['galebell','tome','brace']}[key];
+  if (previous && Array.isArray(parts) && parts.some(part => !recipe.includes(part?.key))) recipe = previous;
+  requireValue(recipe && Array.isArray(parts) && parts.length > 0 && parts.length <= recipe.length);
+  const slots = new Set();
+  for (const part of parts) {
+    requireValue(part && Number.isInteger(part.slot) && part.slot >= 0 && part.slot < INVENTORY_LIMIT &&
+      !slots.has(part.slot) && Number.isInteger(part.undoIndex) && part.undoIndex >= -1 && part.undoIndex < INVENTORY_LIMIT);
+    slots.add(part.slot);
+    const index = recipe.indexOf(part.key);
+    requireValue(index >= 0);
+    recipe.splice(index,1);
+    if (part.components !== undefined) validateRecipeUndo(part.key,part.components);
+  }
+}
+
 function validateSnapshot(snapshot) {
   requireValue(snapshot && typeof snapshot === 'object');
   requireValue(snapshot.mapRevision == null || [1, MAP_REVISION].includes(snapshot.mapRevision));
@@ -74,6 +92,13 @@ function validateSnapshot(snapshot) {
         new Set(champion.undoSlots).size === champion.undoSlots.length &&
         champion.undoSlots.every(slot => Number.isInteger(slot) && slot >= 0 && slot < INVENTORY_LIMIT &&
           itemsByKey.get(champion.inventory?.[slot])?.price != null));
+    }
+    if (champion.recipeUndo !== undefined) {
+      requireValue(champion.recipeUndo && typeof champion.recipeUndo === 'object' && !Array.isArray(champion.recipeUndo));
+      for (const [slot,parts] of Object.entries(champion.recipeUndo)) {
+        requireValue(champion.undoSlots?.includes(Number(slot)));
+        validateRecipeUndo(champion.inventory[slot],parts);
+      }
     }
     if (champion.championDamage != null) {
       requireValue(Array.isArray(champion.championDamage) && champion.championDamage.every(hit =>

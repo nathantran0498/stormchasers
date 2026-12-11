@@ -1,5 +1,5 @@
 import { equipment, tierOf, statLabels } from '../data/equipment.js';
-import { buyItem, inventoryFull, undoPurchase, sellItem, saleValue } from '../engine/equipment.js';
+import { buyItem, purchaseQuote, undoPurchase, sellItem, saleValue } from '../engine/equipment.js';
 
 const filters = [
   ['Potions', ['potion'], 'M9 1h6v3h-1v4l5 7a5 5 0 0 1-4 7H9a5 5 0 0 1-4-7l5-7V4H9z'],
@@ -13,12 +13,14 @@ const filters = [
   ['Crit. chance', ['crit'], 'M13 1l1 7 7-3-4 7 6 2-8 2-3 7-2-7-8 2 5-6-5-4 8 1z'],
   ['Penetration', ['armorPen','magicPen','armorPenPct','magicPenPct'], 'M3 3h11l-5 8 3 1-5 6-4-5z M17 3h4v10l-9 9-3-2 7-10-3-1z'],
   ['Health & regeneration', ['hp','hpRegen'], 'M8 2h8v6h6v8h-6v6H8v-6H2V8h6z'],
-  ['Mana & regeneration', ['mp','mpRegen'], 'M12 1C10 6 3 12 3 16a9 8 0 0 0 18 0c0-4-7-11-9-15z'],
+  ['Mana & regeneration', ['mp','mpRegen','manaRegenPct'], 'M12 1C10 6 3 12 3 16a9 8 0 0 0 18 0c0-4-7-11-9-15z'],
 ];
 const roman = ['', 'I', 'II', 'III'];
 const tiers = ['Starter items', 'Components', 'Upgrades', 'Completed'];
 export function equipmentArt(id) {
-  const { atlas, cell } = equipment[id];
+  const { atlas, cell, icon } = equipment[id];
+  if (icon)
+    return `<span aria-hidden="true" class="eq-art" style="background-image:url(${icon});background-size:cover"></span>`;
   if (atlas) {
     const columns = atlas === 'expansion' ? 6 : 3;
     const rows = atlas === 'expansion' ? 3 : 2;
@@ -27,7 +29,7 @@ export function equipmentArt(id) {
   return '<span aria-hidden="true" class="eq-art" style="background-position:'+ (id % 5 * 25) +'% '+ (Math.floor(id / 5) * 25) +'%"></span>';
 }
 export function statAmount(stat, value) {
-  return '+' + value + (['as','crit','armorPenPct','magicPenPct'].includes(stat) ? '%' : '');
+  return '+' + value + (['as','crit','armorPenPct','magicPenPct','manaRegenPct'].includes(stat) ? '%' : '');
 }
 
 function tile(id) {
@@ -93,7 +95,10 @@ export class EquipmentShop {
     this.lastGold = Math.floor(player.gold);
     this.dialog.querySelector('.eq-gold').textContent = this.lastGold + ' G';
     const buy = this.dialog.querySelector('[data-buy]');
-    if (buy) buy.disabled = player.gold < equipment[this.selected].price || inventoryFull(player.inventory);
+    if (buy) {
+      const quote = purchaseQuote(equipment[this.selected],player.inventory);
+      buy.disabled = player.gold < quote.cost || !quote.fits;
+    }
     const sell = this.dialog.querySelector('[data-sell]');
     if (sell) {
       const item = equipment.find(item => item.key === player.inventory[this.ownedSlot]);
@@ -128,14 +133,15 @@ export class EquipmentShop {
       this.updateGold();
       return;
     }
+    const quote = item.price != null && purchaseQuote(item,player.inventory);
     const parts = item.parts ?? [];
-    const combineCost = item.proposedPrice - parts.reduce((sum, id) => sum + (equipment[id].price ?? equipment[id].proposedPrice), 0);
+    const combineCost = (item.price ?? item.proposedPrice) - parts.reduce((sum, id) => sum + (equipment[id].price ?? equipment[id].proposedPrice), 0);
     const upgrades = equipment.flatMap((it,id) => it.parts?.includes(this.selected) ? [id] : []);
     const recipe = (heading, ids) => ids.length ? '<h3>'+heading+'</h3><div class="eq-recipe">'+ids.map(tile).join('')+'</div>' : '';
     root.querySelector('.eq-details').innerHTML = equipmentArt(this.selected)+'<div class="eq-tier">'+(tierOf(item)>0 ? 'Tier '+roman[tierOf(item)] : tiers[tierOf(item)] || 'Consumable')+'</div><h2>'+item.name+'</h2><dl>'+
       Object.entries(item.stats).map(([stat,value]) => '<div><dt>'+statLabels[stat]+'</dt><dd>'+statAmount(stat,value)+'</dd></div>').join('')+
       '</dl>'+(item.passiveName ? '<h3>Passive · '+item.passiveName+'</h3>' : '')+(item.text ? '<p>'+item.text+'</p>' : '')+
-      (item.price == null ? '<p>Design preview · '+item.proposedPrice+' G</p>' : '<button data-buy>'+ (inventoryFull(this.world.player.inventory) ? 'Inventory full' : 'Buy · '+item.price+' G') +'</button>')+
+      (item.price == null ? '<p>Design preview · '+item.proposedPrice+' G</p>' : '<button data-buy>'+ (!quote.fits ? 'Inventory full' : 'Buy · '+quote.cost+' G') +'</button>')+
       recipe('Builds from · '+combineCost+' G to combine',parts)+recipe('Builds into',upgrades);
     this.updateGold();
   }

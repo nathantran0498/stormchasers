@@ -90,12 +90,22 @@ export function canCastAbility(world, champion, slot, payload = {}) {
   return { ok: true };
 }
 
+function triggerAmberVeil(world, champion) {
+  if (!champion.inventory?.includes('amberward') || world.elapsedTime < (champion.amberReadyAt ?? 0)) return;
+  applyTimedEffect(champion, {
+    type:'amberShield', tag:'amberVeil', amount:40 + .1 * computeUnitStats(champion).abilityPower, remaining:2
+  });
+  champion.amberReadyAt = world.elapsedTime + 16;
+}
+
 export function castAbility(world, champion, slot, payload = {}) {
   const check = canCastAbility(world, champion, slot, payload);
   if (!check.ok) return check;
   if (champion.championId === 'arin' && slot === 'E' && champion.phantom) {
     cancelPendingAction(champion);
-    return swapShadow(world,champion);
+    const result = swapShadow(world,champion);
+    if (result.ok) triggerAmberVeil(world, champion);
+    return result;
   }
   champion.recallEnd = null;
 
@@ -140,6 +150,7 @@ export function updateAbilityCasts(world) {
     }
     if (champion.championId === 'slayther' && action.slot === 'R' && isImmobilized(champion)) continue;
     champion.visualEvent = { type: 'cast', slot: action.slot, phase: 'release', time: world.elapsedTime, duration: 0.3 };
+    triggerAmberVeil(world, champion);
     releaseAbility(world, champion, action.slot, action.rank, action.payload);
   }
 }

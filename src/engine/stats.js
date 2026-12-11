@@ -56,7 +56,7 @@ export function computeUnitStats(unit) {
     const maxHp = Math.round(s.maxHp + bonus.hp + s.hpPerLevel * growthFactor);
     const maxMana = Math.round(s.maxMana + bonus.mp + s.manaPerLevel * growthFactor);
     const hpRegen = s.hpRegen + s.hpRegenPerLevel * growthFactor;
-    const manaRegen = s.manaRegen + s.manaRegenPerLevel * growthFactor;
+    const manaRegen = (s.manaRegen + s.manaRegenPerLevel * growthFactor) * (1 + bonus.manaRegenPct / 100);
     const attackDamage = s.attackDamage + bonus.ad + s.adPerLevel * growthFactor;
     const abilityPower = s.abilityPower + bonus.ap;
     const baseArmor = s.armor + bonus.ar + s.armorPerLevel * growthFactor;

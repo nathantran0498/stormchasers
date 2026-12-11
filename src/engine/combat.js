@@ -118,6 +118,49 @@ export function grantXp(world, champion, amount) {
  * Applies damage to a target unit, handles mitigation, turret champion-aggro,
  * and death rewards.
  */
+function guardReduction(world, target) {
+  let reduction = 0;
+  for (const ally of world.champions) {
+    if (!ally.alive || ally.team !== target.team) continue;
+    if (ally.inventory?.includes('oathwall') && dist(ally,target) <= 375) return .09;
+    if (ally.inventory?.includes('watchplate') && dist(ally,target) <= 325) reduction = .05;
+  }
+  return reduction;
+}
+
+function triggerSupportItems(world, owner, enemy, ap) {
+  const items = owner.inventory;
+  const beacon = items.includes('dawnbeacon');
+  const carillon = items.includes('stormchoir');
+  if ((beacon || items.includes('dawncenser')) && world.elapsedTime >= (owner.kindleReadyAt ?? 0)) {
+    const allies = world.champions.filter(c => c.alive && c.team === owner.team && dist(owner,c) <= 350);
+    const fraction = c => c.hp / computeUnitStats(c).maxHp;
+    const recipient = allies.reduce((best,c) => fraction(c) < fraction(best) ? c : best, owner);
+    if (beacon || fraction(recipient) < 1) {
+      healUnit(world, recipient, beacon ? 65 + .15*ap : 35 + .10*ap);
+      if (beacon) {
+        const amount = 55 + .10*ap;
+        const shield = recipient.effects.find(e => e.type === 'kindleShield');
+        if (shield) {
+          shield.amount = Math.max(shield.amount, amount);
+          shield.remaining = 2;
+        } else applyTimedEffect(recipient, {type:'kindleShield', tag:'kindle', remaining:2, amount});
+      }
+      owner.kindleReadyAt = world.elapsedTime + 8;
+    }
+  }
+  if ((carillon || items.includes('galebell')) && world.elapsedTime >= (owner.crosswindReadyAt ?? 0)) {
+    applyTimedEffect(enemy,{type:'slow', tag:'crosswind', remaining:1.5, pct:carillon ? .25 : .15});
+    if (carillon) {
+      for (const ally of world.champions) {
+        if (ally.alive && ally.team === owner.team && dist(owner,ally) <= 350)
+          applyTimedEffect(ally,{type:'msBonus', tag:'crosswind', remaining:2, pct:.15});
+      }
+    }
+    owner.crosswindReadyAt = world.elapsedTime + 8;
+  }
+}
+
 export function dealDamage(world, attacker, target, rawAmount, damageType, options = {}) {
   if (!target || !target.alive) return 0;
   if (isUntargetable(target)) return 0;
@@ -136,6 +179,9 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
     finalDamage *= 0.33;
   }
 
+  if (attacker?.kind === 'champion' && target.kind === 'champion' && attacker.team !== target.team &&
+      !options.isExecute && damageType !== DAMAGE_TYPES.TRUE) finalDamage *= 1 - guardReduction(world,target);
+
   if (damageType === DAMAGE_TYPES.MAGIC) {
     const shield=target.effects?.find(e=>e.type==='magicShield' && e.amount>0);
     if (shield) {
@@ -146,7 +192,22 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
     }
     if (target.effects?.some(e=>e.type==='spellproof')) target.runeFlashAt=world.elapsedTime;
   }
+  if (!options.isExecute && target.effects) {
+    for (const shield of target.effects) {
+      if (finalDamage <= 0) break;
+      if (shield.type !== 'kindleShield' && shield.type !== 'amberShield') continue;
+      const absorbed = Math.min(finalDamage, shield.amount);
+      finalDamage -= absorbed;
+      shield.amount -= absorbed;
+      if (shield.amount <= 0) target.effects = target.effects.filter(e => e !== shield);
+    }
+  }
   if (finalDamage <= 0) return 0;
+  if (damageType === DAMAGE_TYPES.MAGIC && attacker?.kind === 'champion' && attacker.team !== target.team &&
+      target.inventory?.includes('hourglass') && world.elapsedTime >= (target.borrowedTimeReadyAt ?? 0)) {
+    applyTimedEffect(target, {type:'msBonus', tag:'borrowedTime', pct:.10, remaining:2});
+    target.borrowedTimeReadyAt = world.elapsedTime + 10;
+  }
 
   let kunaiMark;
   if (attacker?.championId === 'arin' && attacker.alive && !options.markProc) {
@@ -177,6 +238,7 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
       healUnit(world, attacker, damageDealt * ratio * (options.basic && !options.area ? 1 : .33));
     }
     if (target.kind === 'champion') {
+      if (attacker.team !== target.team) triggerSupportItems(world, attacker, target, attackerStats.abilityPower);
       if (attacker.inventory.includes('amore')) attacker.manaRegenUntil = world.elapsedTime + 5;
       if (options.basic && attacker.inventory.includes('bow')) healUnit(world, attacker, 3);
     }

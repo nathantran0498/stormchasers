@@ -216,7 +216,10 @@ export class GameWorld {
     updateProjectiles(this, clampedDt, onAbilityProjectileHit);
 
     for (const p of this.champions) {
-      if (p.undoSlots?.length && !canOpenShop(this, p)) p.undoSlots = [];
+      if (p.undoSlots?.length && !canOpenShop(this, p)) {
+        p.undoSlots = [];
+        delete p.recipeUndo;
+      }
       if (this.phase === 'playing' && p.alive && p.recallEnd != null && this.elapsedTime + 1e-9 >= p.recallEnd) {
         this.pushVfx({type: 'recallDeparture', x: p.x, y: p.y, team: p.team, duration: .65});
         p.recallEnd = null;
