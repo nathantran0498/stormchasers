@@ -8,8 +8,8 @@ export const AZZANN = {
   biography:'Az’zann is a spectral assassin born from the void between life and oblivion. Gliding across the battlefield with unnatural grace, he tears through reality, erodes the will of those around him, and seizes the bodies of the living as vessels for his malice. Even death offers no true escape, for unless his void stone is destroyed, Az’zann will always return.',
   stats:{...ARIN.stats,attackRange:CHAMPION_ATTACK_RANGES.slayther+7,moveSpeed:290,maxMana:0,manaPerLevel:0,manaRegen:0,manaRegenPerLevel:0},
   abilities:{
-    P:{slot:'P',id:'voidwalker',name:'Voidwalker',cooldown:[150],hatchTime:6,fraction:.67,
-      description:'On death, a destructible void stone forms at his body. If it survives, he revives there with a portion of his maximum health.'},
+    P:{slot:'P',id:'voidwalker',name:'Voidwalker',cooldown:[150],hatchTime:6,fraction:.67, takedownHeal:[.04,.06,.08,.10],
+      description:'Champion kills and assists restore a portion of his missing health. On death, a destructible void stone forms at his body. If it survives, he revives there with a portion of his maximum health.'},
     Q:{slot:'Q',id:'abyssal_shift',name:'Abyssal Shift',targetType:TARGET_TYPES.POINT,maxRank:5,range:275,radius:215,castTime:.4,
       cooldown:[8,7.5,7,6.5,6],cost:[0,0,0,0,0],damageType:'magic',baseDamage:[65,100,135,170,205],apRatio:.75,
       description:'Blinks to the chosen location, dealing magic damage to enemies around his arrival.'},

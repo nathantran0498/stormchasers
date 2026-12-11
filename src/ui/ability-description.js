@@ -15,7 +15,7 @@ export function describeAbility(champion, slot) {
   const damage = formatDamage;
   const percent = formatPercent;
   const descriptions = {
-    azzann_P: () => 'Leaves a void stone with 67.0% maximum health on death. If it survives 6s, revive at the stone with 67.0% maximum health. Cooldown 150s.',
+    azzann_P: () => `Champion kills and assists restore ${percent(ability.takedownHeal[passiveTier(champion.level)])} of missing health. Leaves a void stone with 67.0% maximum health on death. If it survives 6s, revive at the stone with 67.0% maximum health. Revival cooldown 150s.`,
     azzann_Q: () => `Blinks up to 275 units, dealing ${damage(values.damage)} magic damage within 215 units of arrival.`,
     azzann_W: () => `Every second, lose 1.0% maximum health and deal ${damage(values.damage)} plus ${percent(ability.healthRatio[rankIndex]+computeUnitStats(champion).abilityPower*.00005)} of each nearby enemy’s maximum health as magic damage. Turns off below 15.0% health.`,
     azzann_E: () => `Deals ${damage(values.damage)} magic damage in a frontal cone and slows enemies hit by 30.0% for 1.5s.`,

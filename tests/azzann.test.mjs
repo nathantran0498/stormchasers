@@ -1,3 +1,4 @@
+import { getChampionDef } from '../src/data/champions/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameWorld } from '../src/engine/game-world.js';
@@ -70,4 +71,23 @@ test('void impact visuals follow the actual target and release, including cancel
  assert.equal(effects('cone')[0].radius,c.def.abilities.E.range);
  dealDamage(w,h,c,9999,'true');dealDamage(w,h,w.voidStones[0],9999,'true');
  w.elapsedTime+=6;updateVoid(w);assert.equal(effects('hatch').length,0);
+});
+
+test('Voidwalker heals missing health on kills and assists independently of revival', () => {
+  for (const [level, percent] of [[1,4],[5,4],[6,6],[11,8],[16,10],[18,10]]) {
+    for (const assist of [false,true]) {
+      const {w,c,h} = duel();
+      c.level = level;
+      c.voidReadyAt = 120;
+      c.hp = computeUnitStats(c).maxHp - 200;
+      const before = c.hp;
+      const ally = createChampion(getChampionDef('reeva'),c.team,false);
+      w.champions.push(ally);
+      dealDamage(w,c,h,1,'true');
+      assert.equal(c.hp,before);
+      dealDamage(w,assist ? ally : c,h,99999,'true');
+      assert.equal(c.hp,before + 200 * percent / 100);
+      assert.equal(c.voidReadyAt,120);
+    }
+  }
 });

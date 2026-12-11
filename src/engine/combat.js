@@ -409,6 +409,11 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
 }
 
 function awardChampionTakedown(world, champion, victim, gold, xp) {
+  if (champion.championId === 'azzann' && champion.alive && champion.hp > 0) {
+    const missing = computeUnitStats(champion).maxHp - champion.hp;
+    const fraction = champion.def.abilities.P.takedownHeal[passiveTier(champion.level)];
+    healUnit(world, champion, missing * fraction);
+  }
   champion.gold += gold;
   const earnsXp = champion.level < LEVELING.MAX_LEVEL;
   if (earnsXp) grantXp(world, champion, xp);

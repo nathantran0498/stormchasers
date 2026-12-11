@@ -31,7 +31,14 @@ export class MinimapRenderer {
 
     // Structures
     for (const s of world.structures) {
-      if (!s.alive || !seen(s)) continue;
+      if (!s.alive) continue;
+      if (s.team !== world.player.team && s.structureKind === 'turret') {
+        ctx.beginPath();
+        ctx.arc(s.x * scale, s.y * scale, s.attackRange * scale, 0, 2 * Math.PI);
+        ctx.strokeStyle = 'rgba(255, 145, 145, .5)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
       ctx.fillStyle = s.team === TEAMS.BLUE ? '#49b6ff' : '#ff5768';
       const r = s.structureKind === 'nexus' ? 6 : 4;
       ctx.fillRect(s.x * scale - r / 2, s.y * scale - r / 2, r, r);

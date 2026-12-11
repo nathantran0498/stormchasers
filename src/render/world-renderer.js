@@ -21,7 +21,6 @@ import { MAP_VISUAL_ASSETS } from '../../assets/sprites/map-props.js';
 import { computeUnitStats } from '../engine/stats.js';
 import { isImmobilized, isUntargetable } from '../engine/status-effects.js';
 import { isStructureProtected } from '../engine/combat.js';
-import { dist } from '../engine/math.js';
 import { UNIT_SHEET, drawSheetCell } from '../../assets/sprites/visual-assets.js';
 import { drawCombatProjectile, drawImpact, drawAbilityEffect, drawChampionBuffs, drawWindup, drawMeleeSwing, drawMuzzleFlash } from './combat-effects.js';
 import { MinionSprite } from './minion-sprite.js';
@@ -240,17 +239,17 @@ export class WorldRenderer {
     const player = world.player;
     for (const s of world.structures) {
       if (!s.alive || s.structureKind !== 'turret') continue;
-      if (s.team === TEAMS.BLUE) continue;
-      const d = player && player.alive ? dist(player, s) : Infinity;
-      if (d > s.attackRange + 260) continue;
-
+      if (s.team === player.team) continue;
       const targetingPlayer = player && s.attackTargetId === player.id;
       ctx.save();
-      ctx.setLineDash([10, 10]);
+      ctx.setLineDash([14, 8]);
+      ctx.lineCap = 'round';
       ctx.strokeStyle = targetingPlayer
         ? 'rgba(255, 72, 88, 0.72)'
-        : 'rgba(255, 150, 150, 0.28)';
-      ctx.lineWidth = targetingPlayer ? 2.5 : 1.5;
+        : 'rgba(255, 135, 130, 0.76)';
+      ctx.lineWidth = (targetingPlayer ? 2.4 : 1.5) / ctx.getTransform().a;
+      ctx.shadowColor = '#420d17';
+      ctx.shadowBlur = 3;
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.attackRange, 0, Math.PI * 2);
       ctx.stroke();
