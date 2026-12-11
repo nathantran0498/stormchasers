@@ -1,7 +1,8 @@
+import { CIARA_BLADE } from '../../assets/sprites/ciara-blade.js';
 import { chargedRifleFrames } from './reeva-rifle.js';
 import { drawSlaytherClip } from './slayther-clips.js';
 import { drawAnnalitaClip } from './annalita-clips.js';
-import { VEROSA_ACTIONS, BARNARD_ACTIONS, ANTARES_ACTIONS, ARIN_ACTIONS, ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
+import { CIARA_THRUSTS, CIARA_CASTS, CIARA_ACTIONS, VEROSA_ACTIONS, BARNARD_ACTIONS, ANTARES_ACTIONS, ARIN_ACTIONS, ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
 import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
 import { resolveSpriteFacing } from './sprite-direction.js';
 import { hasStatus } from '../engine/status-effects.js';
@@ -15,6 +16,7 @@ const SIX_FRAME_CLIPS = {
   arin: {sheet:ARIN_ACTIONS, height:138},
   antares: {sheet:ANTARES_ACTIONS, height:124},
   barnard: {sheet:BARNARD_ACTIONS, height:164},
+  ciara: {sheet:CIARA_ACTIONS, height:144},
   verosa: {sheet:VEROSA_ACTIONS, height:144}
 };
 
@@ -62,6 +64,7 @@ export class ChampionSprite {
     } else if (active) {
       looping = false;
       row = event.type === 'cast' ? CAST_ROWS[event.slot] : 2;
+
       if (event.type === 'hit') {
         row = ACTION_ROWS.hit;
         phase = Math.min(9, age / event.duration * 9);
@@ -78,6 +81,11 @@ export class ChampionSprite {
       lift += Math.sin(Math.PI * unit.activeLeap.elapsed / unit.activeLeap.duration) * 70;
     }
 
+    const parry = unit.championId === 'ciara' && unit.alive && unit.effects.find(e=>e.type==='retorquere');
+    if (parry && (!active || event.type === 'hit')) {
+      row = CAST_ROWS.W;
+      looping = false;
+    }
     if (row === ACTION_ROWS.idle) {
       if (state.row !== ACTION_ROWS.idle) state.idleSince = world.elapsedTime;
       phase = (world.elapsedTime - state.idleSince) / IDLE_BREATH_PERIOD * COLUMNS % COLUMNS;
@@ -86,14 +94,43 @@ export class ChampionSprite {
     let frameBounds, neutralHeight;
     const clip = SIX_FRAME_CLIPS[unit.championId];
     if (clip) {
-      const sheet = clip.sheet;
+      let sheet = clip.sheet;
+      let sheetRow = row;
       let position = looping ? phase / COLUMNS * 6 : Math.min(5, phase * 5 / 9);
       if (unit.championId==='antares' && row===CAST_ROWS.Q && active) {
         position=event.phase==='windup' ? Math.min(3,3*age/event.windup) : 3+2*Math.min(1,age/event.duration);
       }
+      if (unit.championId === 'ciara' && row >= ACTION_ROWS.attack && row <= CAST_ROWS.R) {
+        if (row === ACTION_ROWS.attack) {
+          sheet = CIARA_THRUSTS;
+          sheetRow = event.variant ?? 0;
+          const progress = Math.min(1,age/(event.phase==='windup' ? event.windup : event.duration));
+          position = event.phase==='windup' ? 3*progress : 3+2*progress;
+        } else {
+          sheet = CIARA_CASTS;
+          sheetRow = row - CAST_ROWS.Q;
+          if (row === CAST_ROWS.W) {
+            const sinceBlock = world.elapsedTime - (unit.parryBeatAt ?? -Infinity);
+            if (active && event.retort) position = 3 + 2*Math.min(1,age/event.duration);
+            else if (sinceBlock < .18) position = 2+Math.sin(Math.PI*sinceBlock/.18);
+            else position = 2*Math.min(1, (.75-(parry?.remaining ?? 0))/.13);
+          }
+        }
+      }
       state.arinFrame = position;
       const frame = Math.floor(position);
       const next = looping ? (frame + 1) % 6 : Math.min(5,frame + 1);
+      if (unit.championId === 'ciara') {
+        const offsets = sheet === CIARA_THRUSTS ? CIARA_BLADE.thrusts : sheet === CIARA_CASTS ? CIARA_BLADE.casts : null;
+        const ratio = getChampionDrawHeight('ciara') / clip.height;
+        const mix = position-frame;
+        const before = offsets?.[sheetRow][frame], after = offsets?.[sheetRow][next];
+        state.blade = before ? {
+          x:direction*ratio*(before[0]+(after[0]-before[0])*mix),
+          y:ratio*(before[1]+(after[1]-before[1])*mix)
+        } : {x:direction*54,y:-66};
+        state.thrustTrail = sheet === CIARA_THRUSTS && position >= 1.5 && position <= 3.65;
+      }
       const ctx = this.blendContext;
       const left = SIZE / 2 - 100, top = CHAMPION_FOOT_Y - 180;
       ctx.clearRect(0,0,SIZE,SIZE);
@@ -101,7 +138,7 @@ export class ChampionSprite {
       for (const [index, alpha] of [[frame,1-position+frame],[next,position-frame]]) {
         ctx.globalAlpha = alpha;
         ctx.globalCompositeOperation = 'lighter';
-        ctx.drawImage(sheet.image,index*200,row*180,200,180,left,top,200,180);
+        ctx.drawImage(sheet.image,index*200,sheetRow*180,200,180,left,top,200,180);
       }
       ctx.restore();
       frameBounds = {left,top,width:200,height:180};
@@ -137,6 +174,17 @@ export class ChampionSprite {
     ctx.translate(unit.x, unit.y - lift);
     ctx.scale(direction, 1);
     if (!unit.alive) ctx.globalAlpha = Math.max(0, 1 - Math.max(0, age - 1.4));
+    if (unit.fencingDash) {
+      const drift = Math.min(1,Math.hypot(unit.x-unit.fencingDash.fromX,unit.y-unit.fencingDash.fromY)/60);
+      ctx.save();
+      ctx.globalAlpha=.18*drift;
+      ctx.filter='sepia(1) saturate(5) hue-rotate(305deg)';
+      ctx.drawImage(this.blendCanvas,bounds.left,bounds.top,bounds.width,bounds.height,
+        (bounds.left-SIZE/2)*scale-19*Math.cos(unit.facing)*direction,
+        (bounds.top-CHAMPION_FOOT_Y)*scale-12*Math.sin(unit.facing),
+        bounds.width*scale,bounds.height*scale);
+      ctx.restore();
+    }
     // Crop to actual artwork; atlas padding never determines the champion size.
     ctx.drawImage(this.blendCanvas, bounds.left, bounds.top, bounds.width, bounds.height,
       (bounds.left - SIZE / 2) * scale, (bounds.top - CHAMPION_FOOT_Y) * scale,

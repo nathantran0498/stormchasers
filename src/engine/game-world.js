@@ -1,3 +1,4 @@
+import { updateFencing } from './ciara.js';
 import { canOpenShop } from './equipment.js';
 import { updateEquipmentRecovery } from './combat.js';
 /**
@@ -204,6 +205,7 @@ export class GameWorld {
     updateArinShadows(this, clampedDt);
     updateRitualMotion(this);
     updateTempleMotion(this,clampedDt);
+    updateFencing(this);
     updateAbilityCasts(this);
     if (this.phase !== 'playing') {
       this.updateVfx(clampedDt);

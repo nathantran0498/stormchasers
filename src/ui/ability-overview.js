@@ -1,3 +1,4 @@
+import { CIARA } from '../data/champions/ciara.js';
 import { VEROSA } from '../data/champions/verosa.js';
 import { BARNARD } from '../data/champions/barnard.js';
 import { ANTARES } from '../data/champions/antares.js';
@@ -5,6 +6,8 @@ import { ARIN } from '../data/champions/arin.js';
 // Qualitative Champion Select copy follows the original English ability text.
 // In-game tooltips retain calculated damage and live combat values.
 const OVERVIEWS = {
+  ciara:Object.fromEntries(Object.entries(CIARA.abilities).map(([slot,ab],i)=>
+    [slot,[['Passive · True damage','Dash · Physical damage','Directional parry','Empowered attacks','Area · Defense'][i],ab.description]])),
   verosa:Object.fromEntries(Object.entries(VEROSA.abilities).map(([slot,ab],i) =>
     [slot,[['Passive · Deflection','Single target · Stun','Self · Shield','Frontal arc · Healing','Area · Taunt'][i],ab.description]])),
   barnard:Object.fromEntries(Object.entries(BARNARD.abilities).map(([slot,ab],i) =>

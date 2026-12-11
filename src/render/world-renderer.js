@@ -1,3 +1,4 @@
+import { drawFrenzyPetals, drawFlourishEmblem, drawCrescendoSlow, drawBallroom, drawFencingEvent, drawFencingStance } from './fencing-effects.js';
 import { drawSweepGround, drawSolarSeal, drawRadiantStatus, drawRadiantEvent, drawRadiantMark } from './radiant-effects.js';
 import { drawCleanseGround, drawWardStream, drawAmulet, drawBlightMark, drawRitualStatus, drawExorcism } from './exorcist-effects.js';
 import { drawSpearhook, drawTempleGround, drawTempleImpact, drawTempleArmor } from './temple-effects.js';
@@ -53,6 +54,20 @@ export class WorldRenderer {
 
     this.drawMapTerrain(ctx, camera, world);
     this.drawZones(ctx, world);
+    const flourishMarks=new Map();
+    for (const c of world.champions) {
+      const mark=c.alive && c.effects.find(e=>e.type==='flourish');
+      if (mark?.targetId != null) {
+        const other = flourishMarks.get(mark.targetId);
+        if (!other || mark.stacks > other.stacks ||
+            (mark.stacks === other.stacks && mark.fullSince > other.fullSince)) {
+          flourishMarks.set(mark.targetId, mark);
+        }
+      }
+    }
+    for (const event of world.vfx) {
+      if (event.type === 'ballroom' || event.type === 'duetCrossing') drawBallroom(ctx,event);
+    }
     for (const c of world.champions) {
       if (c.alive && c.championId==='verosa' && c.pendingAction?.slot==='R')
         drawSolarSeal(ctx,c,world.elapsedTime);
@@ -93,6 +108,8 @@ export class WorldRenderer {
       else if (u.kind === 'champion') this.drawChampion(ctx, world, u);
       if (u.alive && u.effects?.some(e=>e.type==='taunt' || (e.type==='stun' && world.findUnitById(e.sourceId)?.championId==='verosa')))
         drawRadiantMark(ctx,u,u.kind==='champion' ? getChampionDrawHeight(u.championId) : 52);
+      const slowed = u.alive && u.effects?.find(e => e.type === 'slow' && e.crescendo);
+      if (slowed) drawCrescendoSlow(ctx,u,slowed,world.elapsedTime);
       drawShadowStatus(ctx,world,u,u.kind === 'champion' ? getChampionDrawHeight(u.championId) : 55);
       ctx.restore();
     }
@@ -111,7 +128,33 @@ export class WorldRenderer {
       ctx.restore();
     }
 
+    // Paint above every unit plate so a nearby unit cannot obscure the blades.
+    for (const unit of units) {
+      const mark = flourishMarks.get(unit.id);
+      if (!unit.alive || !mark) continue;
+      ctx.save();
+      keepArtworkUpright(ctx, unit.x, unit.y);
+      this.drawFlourishMark(ctx, unit, mark, world.elapsedTime);
+      ctx.restore();
+    }
     ctx.restore();
+  }
+
+  drawFlourishMark(ctx, unit, mark, time) {
+    let right = 18, rise = MINION_DRAW_HEIGHT;
+    if (unit.kind === 'champion') {
+      right = 42;
+      rise = getChampionDrawHeight(unit.championId) + 12;
+    } else if (unit.kind === 'structure') {
+      const nexus = unit.structureKind === 'nexus';
+      right = nexus ? 55 : 39;
+      rise = nexus ? NEXUS_DRAW_SIZE * NEXUS_ANCHOR_Y + 8 : TURRET_DRAW_HEIGHT + 12;
+    }
+    const zoom = ctx.getTransform().a;
+    ctx.translate(unit.x + right + 20 / zoom, unit.y - rise + 3);
+    ctx.scale(1 / zoom, 1 / zoom);
+    drawFlourishEmblem(ctx,mark.stacks,Math.max(0,time-(mark.fullSince ?? time)));
+
   }
 
   drawMapTerrain(ctx, camera, world) {
@@ -335,7 +378,8 @@ export class WorldRenderer {
     if(c.championId==='antares') drawTempleArmor(ctx,world,c,this.championSprite);
     if (toxin) drawToxinOrbit(ctx, c, toxin, height, world.elapsedTime, true);
     drawChampionBuffs(ctx, world, c);
-    drawWindup(ctx, world, c);
+    if (c.championId === 'ciara') drawFencingStance(ctx, world, c, this.championSprite.states.get(c));
+    else drawWindup(ctx, world, c);
     if (rooted) {
       ctx.strokeStyle = '#ffd266';
       ctx.lineWidth = 2;
@@ -425,7 +469,12 @@ export class WorldRenderer {
     ctx.fillStyle = health;
     ctx.fillRect(x, y, w * hpRatio, 9);
 
-    if (c.effects.some(e=>e.type==='blight')) drawBlightMark(ctx,x+w-4,y+25,world.elapsedTime);
+    const frenzy = c.championId === 'ciara' && c.effects.find(effect => effect.type === 'frenzy');
+    if (frenzy) drawFrenzyPetals(ctx, x + w, y + 16, frenzy.charges);
+    if (c.effects.some(e => e.type === 'blight')) {
+      const petalWidth = frenzy ? frenzy.charges * 12 / ctx.getTransform().a : 0;
+      drawBlightMark(ctx, x + w - 4 - petalWidth, y + 25, world.elapsedTime);
+    }
 
     // Slayther R Execute Threshold Marker on enemy champion
     if (
@@ -513,7 +562,8 @@ export class WorldRenderer {
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      if (v.type==='radiant') drawRadiantEvent(ctx,world,v,t);
+      if (v.type === 'fencing') drawFencingEvent(ctx,v,t);
+      else if (v.type==='radiant') drawRadiantEvent(ctx,world,v,t);
       else if (v.type==='wardStream') drawWardStream(ctx,v,t);
       else if (v.type === 'exorcism') drawExorcism(ctx,v,t);
       else if (v.type === 'templeImpact') drawTempleImpact(ctx,v,t);

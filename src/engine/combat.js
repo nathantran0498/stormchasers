@@ -1,4 +1,6 @@
 import { trackMission } from './mission-stats.js';
+import { ciaraBasicHit, fencingHit } from './ciara.js';
+import { parriesFrom } from './status-effects.js';
 import { basicHitRitual } from './barnard.js';
 import { passiveTier } from '../data/champions/arin.js';
 import { minionGold, removeInventorySlot } from './equipment.js';
@@ -178,6 +180,11 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
   if (isUntargetable(target)) return 0;
   if (target.kind === 'structure' && isStructureProtected(world, target)) return 0;
 
+  if (parriesFrom(target,attacker)) {
+    fencingHit(world,target,attacker,'block');
+    target.parryBeatAt = world.elapsedTime;
+    return 0;
+  }
   const defenderStats = computeUnitStats(target);
   const attackerStats = attacker ? computeUnitStats(attacker) : null;
 
@@ -194,6 +201,12 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
   if (attacker?.kind === 'champion' && target.kind === 'champion' && attacker.team !== target.team &&
       !options.isExecute && damageType !== DAMAGE_TYPES.TRUE) finalDamage *= 1 - guardReduction(world,target);
 
+  const duet=target.effects?.find(e=>e.type==='duet');
+  if (duet && dist(target,duet)<=duet.radius) {
+    const outside = attacker && dist(attacker,duet)>duet.radius;
+    finalDamage *= 1 - (outside ? duet.outside : duet.inside);
+    if (attacker && rawAmount > 0) fencingHit(world,target,attacker,outside ? 'outside' : 'inside');
+  }
   const guard=target.effects?.find(effect=>effect.type==='vanguardGuard');
   if (guard) finalDamage*=1-guard.pct;
   const fervor=target.effects?.find(effect=>effect.type==='fervor');
@@ -349,6 +362,8 @@ export function handleUnitDeath(world, victim, killer) {
   if (plate) startPlateCooldown(world,victim);
   delete victim.spearLink;
   delete victim.templeLeap;
+  delete victim.fencingDash;
+  delete victim.riposteTarget;
   delete victim.ritualMotion;
   delete victim.fortifiedHits;
   victim.effects = [];
@@ -494,6 +509,14 @@ export function tryBasicAttack(world, attacker, target) {
       type: 'attack', phase: 'windup', time: world.elapsedTime,
       windup, duration: windup + 0.25,
     };
+    if (attacker.championId === 'ciara') {
+      const frenzy = attacker.effects.find(e => e.type === 'frenzy');
+      const beat = frenzy ? 4 - frenzy.charges : 0;
+      const variant = beat ? [0,2,3][beat-1] : (attacker.thrustIndex ?? 0);
+      if (!beat) attacker.thrustIndex = (variant + 1) % 4;
+      Object.assign(attacker.pendingAction, {variant,beat});
+      Object.assign(attacker.visualEvent, {variant,beat});
+    }
   } else {
     executeBasicAttackImpactOrLaunch(world, attacker, target, stats);
   }
@@ -512,6 +535,10 @@ export function updateBasicAttackWindups(world) {
     if (dist(attacker, target) > stats.attackRange + (attacker.kind === 'champion' ? 0 : target.radius * 0.45)) continue;
     attacker.facing = angleBetween(attacker, target);
     attacker.visualEvent = { type: 'attack', phase: 'release', time: world.elapsedTime, duration: 0.25 };
+    if (attacker.championId === 'ciara') {
+      Object.assign(attacker.visualEvent, {variant:action.variant, beat:action.beat,
+        duration:Math.min(.34, Math.max(.10, attacker.attackCooldown))});
+    }
     if (attacker.championId === 'reeva' || attacker.kind === 'minion') attacker.visualEvent.shotFacing = attacker.facing;
     executeBasicAttackImpactOrLaunch(world, attacker, target, stats);
   }
@@ -587,7 +614,10 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
     attacker.effects = attacker.effects.filter((e) => e !== slaytherW);
   }
 
-  world.pushVfx({
+  if (attacker.championId === 'ciara') {
+    fencingHit(world,attacker,target,'thrust',attacker.visualEvent?.beat);
+  } else {
+    world.pushVfx({
     type: 'slash',
     style: attacker.championId ?? attacker.minionType,
     empowered: Boolean(slaytherW),
@@ -600,8 +630,10 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
   });
 
   world.pushVfx({ type: 'impact', style: attacker.championId ?? 'physical', empowered: Boolean(slaytherW), angle: attacker.facing, x: target.x, y: target.y, radius: 36, duration: 0.3 });
+  }
   const postDamage = dealDamage(world, attacker, target, rawDmg * (critical ? 1.8 : 1), DAMAGE_TYPES.PHYSICAL, {basic:true, critical});
 
+  if (attacker.championId==='ciara') ciaraBasicHit(world,attacker,target);
   if (slaytherW && postDamage > 0) {
     const healRatio =
       target.kind === 'champion' ? slaytherW.championHealRatio : slaytherW.nonChampionHealRatio;

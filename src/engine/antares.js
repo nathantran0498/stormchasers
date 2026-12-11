@@ -2,7 +2,7 @@ import { createProjectile } from './entities.js';
 import { canTargetUnit, dealDamage } from './combat.js';
 import { getAbilityValues } from './ability-values.js';
 import { getMovementDestination } from './collision.js';
-import { applyTimedEffect, hasMagicShield, isImmobilized } from './status-effects.js';
+import { parryControl, applyTimedEffect, hasMagicShield, isImmobilized } from './status-effects.js';
 import { dist, normalize } from './math.js';
 
 export function invokePlate(world,c) {
@@ -49,6 +49,7 @@ export function spearContact(world,p,target,c) {
     dealDamage(world,c,target,p.damage,'magic');
     return;
   }
+  if (parryControl(target,c)) return;
   c.spearLink={targetId:target.id,damage:p.damage,start:world.elapsedTime};
   applyTimedEffect(target,{type:'reeled',tag:c.id,remaining:.45}, c);
 }

@@ -1,3 +1,4 @@
+import { parryControl } from './status-effects.js';
 import { createProjectile } from './entities.js';
 import { canTargetUnit, dealDamage } from './combat.js';
 import { computeUnitStats } from './stats.js';
@@ -81,7 +82,7 @@ export function arinProjectileHit(world, projectile, target, owner) {
     applyTimedEffect(target,{type:'kunaiMark',tag:owner.id,remaining:3,damage:projectile.markDamage,
       speed:owner.def.abilities.Q.speedBonus[projectile.rank-1]}, owner);
   } else {
-    if (blocked || target.effects?.some(e=>e.type==='ccImmune')) return;
+    if (blocked || target.effects?.some(e=>e.type==='ccImmune') || parryControl(target,owner)) return;
     const dir = normalize(owner.x-target.x,owner.y-target.y);
     const length = Math.max(0,Math.min(100,dist(owner,target)-owner.radius-target.radius));
     target.chainPull = {x:target.x+dir.x*length,y:target.y+dir.y*length,remaining:.16};

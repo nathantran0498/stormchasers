@@ -2,6 +2,7 @@
  * Data-driven ability validation, casting, skillshots, ground zones, and leaps.
  */
 
+import { releaseCiara } from './ciara.js';
 import { releaseVerosa } from './verosa.js';
 import { trackMission } from './mission-stats.js';
 import { releaseBarnard, validWardTarget, amuletHit } from './barnard.js';
@@ -74,6 +75,7 @@ export function canCastAbility(world, champion, slot, payload = {}) {
   if (champion.mana < cost) return { ok: false, reason: 'mana' };
 
   const ab = champion.def.abilities[slot];
+  if (champion.championId==='ciara' && slot==='Q' && isImmobilized(champion)) return {ok:false,reason:'rooted'};
   if (champion.championId==='barnard' && ['W','E'].includes(slot) && isImmobilized(champion)) return {ok:false,reason:'rooted'};
   if (ab.targetType===TARGET_TYPES.UNIT_ALLY_CHAMPION && !validWardTarget(champion,world.findUnitById(payload.targetId))) return {ok:false,reason:'no_target'};
   if (champion.championId === 'antares' && slot==='W' && isImmobilized(champion)) return {ok:false,reason:'rooted'};
@@ -132,10 +134,10 @@ export function castAbility(world, champion, slot, payload = {}) {
     }
   }
 
-  if (champion.championId==='barnard' && slot==='R') {
+  if ((champion.championId==='barnard' && slot==='R') || (champion.championId==='ciara' && slot==='W')) {
     champion.visualEvent={type:'cast',slot,phase:'release',time:world.elapsedTime,duration:.45};
     triggerAmberVeil(world,champion);
-    releaseBarnard(world,champion,slot,rank,payload);
+    releaseAbility(world,champion,slot,rank,payload);
     return {ok:true};
   }
   const windup = ab.castTime ?? 0.25;
@@ -174,6 +176,7 @@ function releaseAbility(world, champion, slot, rank, payload) {
   const ab = champion.def.abilities[slot];
   const stats = computeUnitStats(champion);
   const key = `${champion.championId}_${slot}`;
+  if (champion.championId === 'ciara') return releaseCiara(world,champion,slot,rank,payload);
   if (champion.championId === 'verosa') return releaseVerosa(world,champion,slot,rank,payload);
   if (champion.championId === 'barnard') return releaseBarnard(world,champion,slot,rank,payload);
   if (champion.championId === 'antares') return releaseAntares(world,champion,slot,rank,payload);
