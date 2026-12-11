@@ -1,3 +1,4 @@
+import { recordIncomingDamage } from './bot-shop.js';
 import { visibleTo } from '../engine/vision.js';
 import { trackMission } from './mission-stats.js';
 import { voidWound, leaveStone } from './azzann.js';
@@ -313,6 +314,9 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
     }
   }
   const damageDealt = Math.min(target.hp, finalDamage);
+  if (target.kind === 'champion' && !target.isPlayer && attacker && attacker.team !== target.team) {
+    recordIncomingDamage(target, world.elapsedTime, damageType, damageDealt);
+  }
   if (target.isPlayer && attacker && attacker.team !== target.team && attacker.kind !== 'champion') {
     target.environmentHits = (target.environmentHits ?? []).filter(h=>world.elapsedTime-h.time<=10);
     target.environmentHits.push({id:attacker.id,time:world.elapsedTime,amount:damageDealt});

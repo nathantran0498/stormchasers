@@ -6,6 +6,15 @@
 import { DAMAGE_TYPES, TARGET_TYPES, CHAMPION_ATTACK_RANGES } from '../constants.js';
 
 export const REEVA = {
+  ai: {
+    damageType: 'physical',
+    skills: {
+      Q: { purpose: 'poke', priority: 68 },
+      W: { purpose: 'zone', priority: 65 },
+      E: { purpose: 'empower', priority: 62 },
+      R: { purpose: 'finish', stackEffect: 'toxin', minStacks: 2, priority: 82 },
+    },
+  },
   id: 'reeva',
   name: 'Reeva',
   title: 'The Ingenious Chemist',
@@ -64,6 +73,7 @@ export const REEVA = {
       slot: 'Q',
       castTime: 0.27,
       id: 'poisonous_round',
+      castKey: 'reeva_Q',
       name: 'Poisonous Round',
       targetType: TARGET_TYPES.UNIT_ENEMY,
       maxRank: 5,

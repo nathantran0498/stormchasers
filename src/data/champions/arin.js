@@ -7,6 +7,7 @@ function spell(slot, name, targetType, range, castTime, cooldown, damage, descri
     damageType: 'magic', description};
 }
 export const ARIN = {
+  ai: { strategy: 'shadow', approachDefense: true, defense: 'cloak' },
   id: 'arin', name: 'Arin', title: "The Shadow's Embrace", role: 'Assassin', difficulty: 'High',
   attackType: 'melee', resourceType: 'Mana', themeColor: '#aa78ef', accentColor: '#e2c4ff',
   summary: 'A mobile assassin who hunts marked enemies with a chained kama and a roaming shadow.',

@@ -111,9 +111,9 @@ export function saleValue(item) {
   return item.price * 7 / 10;
 }
 
-function returnItem(world, slot, fullRefund) {
-  if (!canOpenShop(world) || !Number.isInteger(slot)) return false;
-  const p = world.player, item = itemsByKey.get(p.inventory[slot]);
+function returnItem(world, slot, fullRefund, p = world?.player) {
+  if (!canOpenShop(world, p) || !Number.isInteger(slot)) return false;
+  const item = itemsByKey.get(p.inventory[slot]);
   if (!item || item.price == null) return false;
   const parts = fullRefund ? p.recipeUndo?.[slot] ?? [] : [];
   if (fullRefund) trackMission(p,'spent',-(item.price-parts.reduce((sum,part)=>sum+itemsByKey.get(part.key).price,0)));
@@ -141,8 +141,8 @@ export function undoPurchase(world) {
   return returnItem(world, world?.player.undoSlots?.at(-1), true);
 }
 
-export function sellItem(world, slot) {
-  return returnItem(world, slot, false);
+export function sellItem(world, slot, champion = world?.player) {
+  return returnItem(world, slot, false, champion);
 }
 
 export function minionGold(type, time) {

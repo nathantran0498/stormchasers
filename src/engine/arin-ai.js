@@ -2,7 +2,7 @@ import { MINION_AGGRO_RANGE } from '../data/constants.js';
 import { lanePoint, MAP_CONFIG } from '../data/map-config.js';
 import { passiveTier } from '../data/champions/arin.js';
 import { canCastAbility, castAbility } from './ability-system.js';
-import { canTargetUnit, tryBasicAttack } from './combat.js';
+import { tryBasicAttack } from './combat.js';
 import { getMovementDestination } from './collision.js';
 import { dist, normalize, projectPointOntoSegment, segmentCircleEntry } from './math.js';
 import { calculateMitigatedDamage, computeUnitStats } from './stats.js';
@@ -17,7 +17,7 @@ function targetVelocity(bot, target, now) {
   return {x:delta.x*speed,y:delta.y*speed};
 }
 
-function clearAim(world, bot, origin, target, velocity, slot) {
+function clearAim(enemies, bot, origin, target, velocity, slot) {
   const ab = bot.def.abilities[slot];
   const delay = ab.castTime + dist(origin,target)/ab.projectileSpeed;
   const aim = {x:target.x+velocity.x*delay,y:target.y+velocity.y*delay};
@@ -25,8 +25,8 @@ function clearAim(world, bot, origin, target, velocity, slot) {
   const end = {x:origin.x+dir.x*ab.range,y:origin.y+dir.y*ab.range};
   const contact = segmentCircleEntry(origin,end,aim,target.radius+ab.projectileRadius);
   if (contact === null) return null;
-  for (const unit of world.getEnemiesOf(bot.team)) {
-    if (unit.id === target.id || !canTargetUnit(world,bot,unit)) continue;
+  for (const unit of enemies) {
+    if (unit.id === target.id || !unit.alive) continue;
     const obstruction = segmentCircleEntry(origin,end,unit,unit.radius+ab.projectileRadius);
     if (obstruction !== null && obstruction <= contact) return null;
   }
@@ -55,7 +55,7 @@ function safeLanding(world, bot, point, enemy, stats, towers, lethal) {
   return !damage || bot.hp-damage > stats.maxHp*.22;
 }
 
-export function playArinTrade(world, bot, enemy, stats, towers, move, retreating) {
+export function playArinTrade(world, bot, enemy, stats, towers, move, retreating, enemies) {
   if (!enemy) return false;
   const distance = dist(bot,enemy), home = MAP_CONFIG.fountains[bot.team];
   const velocity = targetVelocity(bot,enemy,world.elapsedTime);
@@ -64,7 +64,7 @@ export function playArinTrade(world, bot, enemy, stats, towers, move, retreating
   const ab = bot.def.abilities;
   const enemyStats = computeUnitStats(enemy);
   const mark = enemy.effects.find(e=>e.type==='kunaiMark' && e.tag===bot.id);
-  const attackers = world.minions.filter(m=>m.alive && m.team!==bot.team &&
+  const attackers = enemies.filter(m=>m.kind==='minion' &&
     Math.min(dist(bot,m),dist(enemy,m))<=MINION_AGGRO_RANGE);
   const allies = world.minions.filter(m=>m.alive && m.team===bot.team);
   const coverDistance = allies.reduce((nearest,m)=>Math.min(nearest,dist(enemy,m)),dist(enemy,home));
@@ -104,7 +104,7 @@ export function playArinTrade(world, bot, enemy, stats, towers, move, retreating
       dist(bot,shadow)>60 && projectPointOntoSegment(enemy.x,enemy.y,bot.x,bot.y,shadow.x,shadow.y).dist<=enemy.radius+15 &&
       castAbility(world,bot,'E').ok) return true;
   if (!safeLanding(world,bot,bot,enemy,stats,towers,false)) return false;
-  if (!mark && heal>0 && missing>stats.maxHp*.2 && world.minions.some(m=>m.alive && m.team!==bot.team &&
+  if (!mark && heal>0 && missing>stats.maxHp*.2 && enemies.some(m=>m.kind==='minion' &&
       dist(m,bot)<=stats.attackRange && m.hp<=calculateMitigatedDamage(stats.attackDamage,'physical',computeUnitStats(m),stats))) return false;
 
   let blocked;
@@ -115,14 +115,14 @@ export function playArinTrade(world, bot, enemy, stats, towers, move, retreating
     dist(t,enemy)>t.attackRange && dist(t,pulled)<=t.attackRange);
   for (const slot of mark || pullIntoTower ? ['W','Q'] : ['Q','W']) {
     if (distance>ab[slot].range || !canCastAbility(world,bot,slot).ok) continue;
-    const aim = clearAim(world,bot,bot,enemy,velocity,slot);
+    const aim = clearAim(enemies,bot,bot,enemy,velocity,slot);
     if (aim) return castAbility(world,bot,slot,aim).ok;
     blocked = slot;
   }
   if (blocked) {
     const offsets = [-1,1].map(sign=>getMovementDestination(world,bot,
       bot.x-dir.y*90*sign, bot.y+dir.x*90*sign)).sort((a,b)=>dist(a,home)-dist(b,home));
-    const flank = offsets.find(p=>safeLanding(world,bot,p,enemy,stats,towers,false) && clearAim(world,bot,p,enemy,velocity,blocked));
+    const flank = offsets.find(p=>safeLanding(world,bot,p,enemy,stats,towers,false) && clearAim(enemies,bot,p,enemy,velocity,blocked));
     if (flank) { move(flank); return true; }
     return false;
   }

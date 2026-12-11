@@ -216,7 +216,7 @@ function releaseAbility(world, champion, slot, rank, payload) {
   if (champion.championId === 'barnard') return releaseBarnard(world,champion,slot,rank,payload);
   if (champion.championId === 'antares') return releaseAntares(world,champion,slot,rank,payload);
   if (champion.championId === 'arin') return castArin(world,champion,slot,rank,payload);
-  switch (key) {
+  switch (ab.castKey ?? key) {
     case 'annalita_Q':
       castAnnalitaQ(world, champion, ab, rank, stats, payload);
       break;
@@ -725,7 +725,7 @@ function getCastDirection(caster, payload) {
   return { x: Math.cos(caster.facing), y: Math.sin(caster.facing) };
 }
 
-function clampTargetPoint(caster, payload, maxRange) {
+export function clampTargetPoint(caster, payload, maxRange) {
   const tx = payload.x ?? caster.x;
   const ty = payload.y ?? caster.y;
   const d = Math.hypot(tx - caster.x, ty - caster.y);

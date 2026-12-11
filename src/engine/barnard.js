@@ -20,7 +20,7 @@ export function releaseBarnard(world,c,slot,rank,point) {
     const angle=Math.atan2(point.y-c.y,point.x-c.x);
     world.projectiles.push(createProjectile({kind:'skillshot',abilityKey:'barnard_Q',ownerId:c.id,team:c.team,
       x:c.x,y:c.y,startX:c.x,startY:c.y,vx:Math.cos(angle),vy:Math.sin(angle),maxRange:ab.range,
-      speed:820,radius:12,damage:values.damage,markDamage:values.mark}));
+      speed:ab.projectileSpeed,radius:ab.projectileRadius,damage:values.damage,markDamage:values.mark}));
     return;
   }
   if (slot==='R') {
