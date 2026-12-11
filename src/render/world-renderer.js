@@ -1,3 +1,5 @@
+import { drawFog } from './fog.js';
+import { visibleTo, visionSources } from '../engine/vision.js';
 import {drawVoidGround,drawVoidGroundEvent,drawVoidBody,drawIncubation,drawVoidBurst} from './void-effects.js';
 import {drawTempoBuff,drawTempoPlate,drawSurveyMarker,drawFrontierEvent,drawSeekingTrail} from './frontier-effects.js';
 import { drawFrenzyPetals, drawFlourishEmblem, drawCrescendoSlow, drawBallroom, drawFencingEvent, drawFencingStance } from './fencing-effects.js';
@@ -55,6 +57,17 @@ export class WorldRenderer {
     ctx.translate(-camera.x, -camera.y);
 
     this.drawMapTerrain(ctx, camera, world);
+    const actual = world;
+    const team = world.player.team;
+    const sources = visionSources(world,team);
+    drawFog(ctx,sources);
+    const seen = unit => visibleTo(actual,team,unit,sources);
+    world = Object.create(actual);
+    for (const key of ['champions','minions','structures','voidStones','zones','vfx','projectiles']) {
+      world[key] = actual[key].filter(unit => seen(unit) ||
+        (key === 'vfx' && seen({x:unit.x1 ?? unit.startX,y:unit.y1 ?? unit.startY})));
+    }
+    world.findUnitById = id => actual.findUnitById(id);
     this.drawZones(ctx, world);
     const flourishMarks=new Map();
     for (const c of world.champions) {

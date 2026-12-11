@@ -11,7 +11,7 @@ export const LESLEY = {
     P:{slot:'P', id:'bolster_shot', name:'Bolster Shot', cooldown:[21,18,15,12],
       description:'Periodically empowers her next basic attack with extra range and physical damage. The bonus increases against low-health targets. Champion kills refresh it.'},
     Q:{slot:'Q', id:'seeking_projectile', name:'Seeking Projectile', targetType:TARGET_TYPES.DIRECTION,
-      maxRank:5, range:520, projectileSpeed:950, castTime:.65, cooldown:[13,12,11,10,9], cost:[55,55,60,60,65],
+      markDuration:6, maxRank:5, range:520, projectileSpeed:950, castTime:.65, cooldown:[13,12,11,10,9], cost:[55,55,60,60,65],
       baseDamage:[55,90,125,160,195], adRatio:[.4,.4,.45,.45,.5],
       description:'Fires a seeking round that marks the first enemy hit and deals physical damage. Her next attack against that enemy gains Bolster Shot.'},
     W:{slot:'W', id:'vigilant_sense', name:'Vigilant Sense', targetType:TARGET_TYPES.SELF,

@@ -15,7 +15,7 @@ Because modern browsers block ES module imports over `file://`, serve the folder
 
 Returning players enter Home with their local Summoner profile. New players choose a name and avatar or import a portable save. The Summoner page tracks career XP, three rotating missions and the five most recent completed matches.
 
-Choose **1v1 — Ancient Ruin** to enter blind pick. **3v3 — Ancient Ruin** and **5v5 — Fallen Relics** are locked and gray. The available roster is sorted alphabetically, with your champion on the left and a hidden opponent on the right. Lock-in selects an AI opponent and reveals both champions on the loading screen. Mirror picks are allowed. Hover, focus or tap the passive and ability icons for qualitative English descriptions based on the original kits, without damage amounts, cooldowns, costs or formulas. In-game tooltips retain calculated combat values.
+Choose **1v1** or **3v3 — Ancient Ruin** to enter blind pick. In 3v3, five bots hover and lock their champions within 5–20 seconds. Each team locks three distinct champions. Enemy identities are revealed on the loading screen. **5v5 — Fallen Relics** is locked.
 
 Use **Download Summoner save** to export the profile, missions and match history. Completing a match records its result locally. Leaving an unfinished match discards its stats and mission progress.
 

@@ -236,7 +236,7 @@ export function updateUnitEffects(world, unit, dt, applyDamageFn) {
         const source = world.findUnitById(eff.sourceId);
         applyDamageFn(world, source, unit, dmg, DAMAGE_TYPES.TRUE, {
           isDoT: true,
-          label: 'Toxin',
+          slot:'P', label: 'Toxin',
         });
       }
     }

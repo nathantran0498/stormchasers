@@ -1,3 +1,4 @@
+import { visibleTo } from '../engine/vision.js';
 /**
  * Handles mouse and keyboard inputs:
  * - Right-click: move
@@ -336,7 +337,7 @@ export class InputController {
 
   pickUnitAt(world, wx, wy, { enemiesOnly = false, alliesOnly = false, championsOnly = false } = {}) {
     const candidates = world.getAllUnits().filter((u) => {
-      if (u.id===world.player.possession?.hostId || !u.alive || isUntargetable(u)) return false;
+      if (!visibleTo(world,world.player.team,u) || u.id===world.player.possession?.hostId || !u.alive || isUntargetable(u)) return false;
       if (alliesOnly && u.team !== world.player.team) return false;
       if (enemiesOnly && u.team === world.player.team) return false;
       if (championsOnly && u.kind !== 'champion') return false;

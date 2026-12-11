@@ -1,3 +1,4 @@
+import { visibleTo } from '../engine/vision.js';
 import { updateVoid } from './azzann.js';
 import { shotRange } from './lesley.js';
 import { updateFencing } from './ciara.js';
@@ -44,7 +45,7 @@ import {
 } from './ai.js';
 
 export class GameWorld {
-  constructor({ playerChampionId, enemyChampionId }) {
+  constructor({ playerChampionId, enemyChampionId, allies = [], opponents = [] }) {
     resetEntityIds();
 
     this.phase = 'playing'; // 'playing' | 'ended'
@@ -75,6 +76,15 @@ export class GameWorld {
     this.enemyBot = createChampion(botDef, TEAMS.RED, false);
     this.champions.push(this.player, this.enemyBot);
 
+    for (const [team, picks] of [[TEAMS.BLUE, allies], [TEAMS.RED, opponents]]) {
+      picks.forEach((id, index) => {
+        const bot = createChampion(getChampionDef(id), team, false);
+        bot.spawnY += index === 0 ? -48 : 48;
+        bot.y = bot.spawnY;
+        this.champions.push(bot);
+      });
+    }
+
     // Wave spawner state
     this.nextWaveTime = MINION_WAVE_CONFIG.initialDelay;
     this.voidStones=[];
@@ -82,7 +92,7 @@ export class GameWorld {
     this.pendingSpawns = [];
 
     this.addFeedMessage(
-      `Match started: ${this.player.name} (Blue) vs ${this.enemyBot.name} (Red)!`,
+      `Match started: ${this.champions.filter(c => c.team === TEAMS.BLUE).map(c => c.name).join(", ")} (Blue) vs ${this.champions.filter(c => c.team === TEAMS.RED).map(c => c.name).join(", ")} (Red)!`,
       'highlight'
     );
   }
@@ -160,7 +170,7 @@ export class GameWorld {
     if (this.phase !== 'playing' || !actor.alive) return;
     if (actionBlocksMovement(actor)) return;
 
-    if (canTargetUnit(this, actor, targetUnit)) {
+    if (visibleTo(this,this.player.team,targetUnit) && canTargetUnit(this, actor, targetUnit)) {
       actor.recallEnd = null;
       actor.attackTargetId = targetUnit.id;
       actor.moveTarget = null;
@@ -364,7 +374,7 @@ export class GameWorld {
         if (taunter?.alive) { c.attackTargetId=taunter.id; c.moveTarget=null; c.recallEnd=null; }
         if (c.attackTargetId) {
           const target = this.findUnitById(c.attackTargetId);
-          if (!canTargetUnit(this, c, target)) {
+          if (!visibleTo(this,c.controllerId ? this.findUnitById(c.controllerId)?.team : c.team,target) || !canTargetUnit(this, c, target)) {
             c.attackTargetId = null;
           } else {
             const d = dist(c, target);

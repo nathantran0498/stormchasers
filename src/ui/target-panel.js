@@ -1,3 +1,4 @@
+import { visibleTo } from '../engine/vision.js';
 /**
  * Selected Target Inspection Frame (Top-Left HUD).
  */
@@ -14,7 +15,7 @@ export class TargetPanelUI {
 
   update(world) {
     const unit = world.findUnitById(world.selectedTargetId);
-    if (!unit || !unit.alive) {
+    if (!unit || !unit.alive || !visibleTo(world,world.player.team,unit)) {
       this.root.classList.add('hidden');
       return;
     }

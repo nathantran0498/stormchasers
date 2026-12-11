@@ -1,6 +1,7 @@
+import { visibleTo } from '../engine/vision.js';
 import { trackMission } from './mission-stats.js';
 import { voidWound, leaveStone } from './azzann.js';
-import { shotRange, consumeBolster, steerSeekingRound } from './lesley.js';
+import { hasSeekingMark, shotRange, consumeBolster, steerSeekingRound } from './lesley.js';
 import { ciaraBasicHit, fencingHit } from './ciara.js';
 import { parriesFrom } from './status-effects.js';
 import { basicHitRitual } from './barnard.js';
@@ -248,7 +249,7 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
     const deflected=finalDamage*fervor.pct;
     finalDamage-=deflected;
     if (deflected>0) world.pushVfx({type:'radiant',style:'deflect',x:target.x,y:target.y,sourceId:target.id,targetId:attacker.id,duration:.28});
-    dealDamage(world,target,attacker,deflected,DAMAGE_TYPES.MAGIC,{reflected:true});
+    dealDamage(world,target,attacker,deflected,DAMAGE_TYPES.MAGIC,{reflected:true,slot:'P'});
   }
   if (damageType === DAMAGE_TYPES.MAGIC) {
     for (const shield of target.effects ?? []) {
@@ -312,6 +313,10 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
     }
   }
   const damageDealt = Math.min(target.hp, finalDamage);
+  if (target.isPlayer && attacker && attacker.team !== target.team && attacker.kind !== 'champion') {
+    target.environmentHits = (target.environmentHits ?? []).filter(h=>world.elapsedTime-h.time<=10);
+    target.environmentHits.push({id:attacker.id,time:world.elapsedTime,amount:damageDealt});
+  }
   if (target.kind==='champion' && attacker?.team!==target.team) trackMission(attacker,'damage',damageDealt);
   if (target.kind === 'champion' && attacker?.kind === 'champion' && attacker.team !== target.team) {
     trackMission(target, 'damageTaken', damageDealt);
@@ -356,7 +361,7 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
     attacker.team !== target.team
   ) {
     target.championDamage = (target.championDamage ?? []).filter(hit => world.elapsedTime - hit.time <= 10);
-    target.championDamage.push({id: attacker.id, time: world.elapsedTime, amount: damageDealt});
+    target.championDamage.push({id: attacker.id, time: world.elapsedTime, amount: damageDealt, slot:options.slot ?? 'AA'});
     target.assistHits ??= {};
     target.assistHits[attacker.id] = world.elapsedTime;
     alertDefendingMinions(world, attacker, target);
@@ -399,7 +404,7 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
   }
 
   if (options.basic) basicHitRitual(world,attacker,target);
-  if (kunaiMark && target.alive) dealDamage(world,attacker,target,kunaiMark.damage,'magic',{markProc:true});
+  if (kunaiMark && target.alive) dealDamage(world,attacker,target,kunaiMark.damage,'magic',{markProc:true,slot:'Q'});
   return finalDamage;
 }
 
@@ -459,6 +464,20 @@ export function handleUnitDeath(world, victim, killer) {
         if (total >= (totals.get(winner) ?? 0)) winner = hit.id;
       }
       if (winner) killer = world.champions.find(c => c.id === winner && c.team !== victim.team) ?? killer;
+    }
+    if (victim.isPlayer) {
+      const hits = (victim.championDamage ?? []).filter(hit => world.elapsedTime-hit.time <= 10+1e-9);
+      const recent = [...new Set(hits.slice().reverse().map(hit=>hit.id))];
+      const ids = [killer?.id,...recent.filter(id=>id!==killer?.id).slice(0,2)];
+      victim.deathRecap = ids.filter(Boolean).map(id => {
+        const source = world.findUnitById(id);
+        const amounts = {};
+        for (const hit of hits.filter(h=>h.id===id)) amounts[hit.slot] = (amounts[hit.slot] ?? 0)+hit.amount;
+        if (id === killer?.id && !source?.championId) amounts.AA = (victim.environmentHits ?? [])
+          .filter(h=>h.id===id && world.elapsedTime-h.time<=10).reduce((sum,h)=>sum+h.amount,0);
+        return {id,name:source?.name ?? killer?.name,championId:source?.championId,amounts};
+      });
+      victim.environmentHits = [];
     }
     victim.championDamage = [];
     victim.deaths += 1;
@@ -549,7 +568,8 @@ function alertDefendingMinions(world, attacker, target) {
 
 /** Initiates a basic attack if cooldown is ready and target is in range. */
 export function tryBasicAttack(world, attacker, target) {
-  if (world.phase !== 'playing' || !attacker.alive || !canTargetUnit(world, attacker, target)) return false;
+  if (world.phase !== 'playing' || !attacker.alive || !canTargetUnit(world, attacker, target) ||
+      !visibleTo(world,attacker.controllerId ? world.findUnitById(attacker.controllerId)?.team : attacker.team,target)) return false;
   if (isActionLocked(attacker) || attacker.barrage) return false;
   if (attacker.attackCooldown > 0) return false;
 
@@ -621,7 +641,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
       world.projectiles.push(createProjectile({kind:'basic',ownerId:caster.id,team:caster.team,targetId:target.id,
         startX:attacker.x,startY:attacker.y,x:attacker.x,y:attacker.y,speed:attacker.def.stats.projectileSpeed,
         radius:7,possessedRound:true,damage,critical,damageType:'physical',spawnedAt:world.elapsedTime}));
-    }else if(dealDamage(world,caster,target,damage*(critical?1.8:1),'physical',{basic:true,critical})>0){
+    }else if(dealDamage(world,caster,target,damage*(critical?1.8:1),'physical',{slot:'R',basic:true,critical})>0){
       voidWound(world,target,'vesselStrike');
     }
     return;
@@ -666,7 +686,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
         y: attacker.y,
         speed: projSpeed,
         radius: attacker.kind === 'structure' ? 12 : 7,
-        markedShot:attacker.championId==='lesley' && attacker.markedTarget===target.id,
+        markedShot:attacker.championId==='lesley' && hasSeekingMark(world,attacker,target),
         bolsterLevel:consumeBolster(world,attacker,target), damage, critical,
         damageType: DAMAGE_TYPES.PHYSICAL,
         color:
@@ -713,7 +733,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
 
   world.pushVfx({ type: 'impact', style: attacker.championId ?? 'physical', empowered: Boolean(slaytherW), angle: attacker.facing, x: target.x, y: target.y, radius: 36, duration: 0.3 });
   }
-  const postDamage = dealDamage(world, attacker, target, rawDmg * (critical ? 1.8 : 1), DAMAGE_TYPES.PHYSICAL, {basic:true, critical});
+  const postDamage = dealDamage(world, attacker, target, rawDmg * (critical ? 1.8 : 1), DAMAGE_TYPES.PHYSICAL, {basic:true, critical,slot:slaytherW?"W":"AA"});
 
   if(attacker.championId==='azzann' && postDamage>0)voidWound(world,target,'claw');
   if (attacker.championId==='ciara') ciaraBasicHit(world,attacker,target);
@@ -737,7 +757,7 @@ export function resolveBasicAttackProjectileHit(world, proj, target) {
 
   if (proj.reevaEActive && attacker && attacker.kind === 'champion') {
     const mainRaw = proj.damage * proj.reevaAdMult;
-    dealDamage(world, attacker, target, mainRaw * (proj.critical ? 1.8 : 1), DAMAGE_TYPES.PHYSICAL, {basic:true, critical:proj.critical, area:true});
+    dealDamage(world, attacker, target, mainRaw * (proj.critical ? 1.8 : 1), DAMAGE_TYPES.PHYSICAL, {basic:true, critical:proj.critical, area:true,slot:"E"});
     applyToxinStacks(target, attacker, 1);
 
     // Pierce behind target in a line
@@ -763,7 +783,7 @@ export function resolveBasicAttackProjectileHit(world, proj, target) {
       if (along <= 0 || along > proj.reevaPierceLength + enemy.radius) continue;
       const seg = projectPointOntoSegment(enemy.x, enemy.y, target.x, target.y, endX, endY);
       if (seg.dist <= proj.reevaPierceWidth * 0.5 + enemy.radius) {
-        dealDamage(world, attacker, enemy, secRaw, DAMAGE_TYPES.PHYSICAL);
+        dealDamage(world, attacker, enemy, secRaw, DAMAGE_TYPES.PHYSICAL,{slot:'E'});
         applyToxinStacks(enemy, attacker, 1);
       }
     }
@@ -772,7 +792,7 @@ export function resolveBasicAttackProjectileHit(world, proj, target) {
 
   const level = proj.bolsterLevel;
   const bolster = !level ? 0 : target.hp < .2 * computeUnitStats(target).maxHp ? 45+20*(level-1) : 30+15*(level-1);
-  const dealt=dealDamage(world, attacker, target, proj.damage * (proj.critical ? 1.8 : 1) + bolster, proj.damageType, {basic:true, critical:proj.critical});
+  const dealt=dealDamage(world, attacker, target, proj.damage * (proj.critical ? 1.8 : 1) + bolster, proj.damageType, {slot:level?"P":proj.possessedRound?"R":"AA",basic:true, critical:proj.critical});
 
   if(proj.possessedRound && dealt>0)voidWound(world,target,'vesselStrike');
   if (attacker && attacker.kind === 'champion' && attacker.championId === 'reeva') {

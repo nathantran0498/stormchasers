@@ -1,3 +1,5 @@
+import { drawFog } from './fog.js';
+import { visibleTo, visionSources } from '../engine/vision.js';
 /**
  * Minimap renderer showing the diagonal lane, structures, minions, champions,
  * and active camera viewport box.
@@ -22,11 +24,14 @@ export class MinimapRenderer {
     ctx.fillStyle = '#090e17';
     ctx.fillRect(0, 0, size, size);
 
-    ctx.save(); ctx.scale(scale, scale); drawTerrainArt(ctx); ctx.restore();
+    ctx.save(); ctx.scale(scale, scale); drawTerrainArt(ctx);
+    const sources = visionSources(world,world.player.team);
+    drawFog(ctx,sources); ctx.restore();
+    const seen = u => visibleTo(world,world.player.team,u,sources);
 
     // Structures
     for (const s of world.structures) {
-      if (!s.alive) continue;
+      if (!s.alive || !seen(s)) continue;
       ctx.fillStyle = s.team === TEAMS.BLUE ? '#49b6ff' : '#ff5768';
       const r = s.structureKind === 'nexus' ? 6 : 4;
       ctx.fillRect(s.x * scale - r / 2, s.y * scale - r / 2, r, r);
@@ -34,7 +39,7 @@ export class MinimapRenderer {
 
     // Minions
     for (const m of world.minions) {
-      if (!m.alive) continue;
+      if (!m.alive || !seen(m)) continue;
       ctx.fillStyle = m.team === TEAMS.BLUE ? '#80d0ff' : '#ff94a0';
       ctx.fillRect(m.x * scale - 1.5, m.y * scale - 1.5, 3, 3);
     }
@@ -50,7 +55,7 @@ export class MinimapRenderer {
 
     // Champions
     for (const c of world.champions) {
-      if (!c.alive) continue;
+      if (!c.alive || !seen(c)) continue;
       ctx.fillStyle = c.isPlayer ? '#4cff9a' : c.team === TEAMS.BLUE ? '#3faeff' : '#ff475a';
       ctx.beginPath();
       ctx.arc(c.x * scale, c.y * scale, 4.5, 0, Math.PI * 2);

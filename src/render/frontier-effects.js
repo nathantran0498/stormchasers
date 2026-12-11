@@ -1,4 +1,5 @@
 // Lesley's copper optics share a palette; silhouette distinguishes acquisition from detection.
+import { hasSeekingMark } from "../engine/lesley.js";
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
 import { lesleyMuzzle } from './lesley-rifle.js';
 import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
@@ -24,7 +25,7 @@ function reticle(ctx,r,t) {
 }
 export function drawSurveyMarker(ctx,unit,world) {
   if (!unit.alive) return;
-  const marked=unit.kind==='champion' && world.champions.some(c=>c.alive && c.championId==='lesley' && c.markedTarget===unit.id) || unit.kind==='champion' && world.projectiles.some(p=>p.alive && p.markedShot && p.targetId===unit.id);
+  const marked=unit.kind==='champion' && world.champions.some(c=>c.alive && c.championId==='lesley' && hasSeekingMark(world,c,unit)) || unit.kind==='champion' && world.projectiles.some(p=>p.alive && p.markedShot && p.targetId===unit.id);
   const detected=unit.effects?.some(e=>e.type==='revealed' && e.tag===world.player.team) && !unit.effects.some(e=>e.type==='invisible');
   if (!marked && !detected) return;
   const height=unit.kind==='champion'?getChampionDrawHeight(unit.championId):42;

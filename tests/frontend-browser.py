@@ -71,9 +71,24 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         page.locator('#btn-login').click()
         expect(page.locator('.sc-welcome h1')).to_have_text('Welcome back, Bão Đông')
         check_images(page,'home at 2x DPI')
-        expect(page.locator('#mode-3v3')).to_be_disabled()
+        expect(page.locator('#mode-3v3')).to_be_enabled()
         expect(page.locator('#mode-5v5')).to_be_disabled()
-        assert page.locator('#mode-3v3').evaluate("element=>getComputedStyle(element).filter")=='grayscale(1)'
+        squad=context.new_page();watch(squad);squad.goto(base)
+        squad.locator('#mode-3v3').click()
+        expect(squad.locator('.bp-seat')).to_have_count(6)
+        expect(squad.locator('.bp-enemy .bp-seat.is-locked')).to_have_count(3,timeout=22000)
+        assert squad.locator('.bp-enemy img').count()==0
+        assert squad.locator('.bp-enemy strong').all_text_contents()==['Unknown champion']*3
+        expect(squad.locator('[data-pick-player]:disabled')).to_have_count(2,timeout=21000)
+        squad.locator('[data-pick-player]:enabled').first.click()
+        squad.locator('#btn-start-match').click()
+        expect(squad.locator('.sc-loading-card')).to_have_count(6)
+        for team in ['blue','red']:
+            assert len(set(squad.locator('.sc-loading-card.'+team+' h2').all_text_contents()))==3
+        expect(squad.locator('#world-canvas')).to_be_visible(timeout=10000)
+        squad.keyboard.down('Tab')
+        expect(squad.locator('.match-board tbody tr')).to_have_count(6)
+        squad.close()
         page.screenshot(path='/tmp/stormchasers-home.png')
         page.locator('#mode-1v1').click()
         expect(page.locator('#btn-start-match')).to_be_disabled()
@@ -155,5 +170,5 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         assert mobile.evaluate('document.documentElement.scrollWidth<=innerWidth')
         mobile.screenshot(path='/tmp/stormchasers-blind-pick-mobile.png')
         assert not errors,errors
-        print({'overviewTooltips':checks,'lockedModes':2,'blindUntilLoading':True,'portableSummonerSave':True,'desktopAndMobile':'passed','nativePortraits':native,'imageQuality':'no broken or upscaled bitmap images at 2x DPI'})
+        print({'overviewTooltips':checks,'lockedModes':1,'teamSize':3,'blindUntilLoading':True,'portableSummonerSave':True,'desktopAndMobile':'passed','nativePortraits':native,'imageQuality':'no broken or upscaled bitmap images at 2x DPI'})
         mobile_context.close();context.close();browser.close()

@@ -572,3 +572,18 @@
 .ab-btn.tempo-recast-ready [data-cost] { color: #ffdfaa; background: #38291d; }
 
 .ab-passive-tag.round-loaded { color: #ffe1a5; text-shadow: 0 0 4px #ac6236; }
+
+#game-screen.is-dead :is(#world-canvas,#minimap-canvas) { filter:grayscale(1); }
+.match-board,.board-item,.hud-respawn { pointer-events:auto; }
+.board-item,.recap-skill { position:relative; }
+.board-item:is(:hover,:focus) .hud-item-tip,.recap-skill:is(:hover,:focus) .hud-item-tip { display:block; transform:none; }
+.hud-respawn { top:78px; border-radius:5px; background:#161c24f5; border-color:#857357; color:#ece5d7; width:max-content; max-width:92vw; }
+#respawn-clock { display:block; text-align:center; font-size:12px; }
+.recap-row { display:flex; gap:7px; align-items:center; border-top:1px solid #534d44; margin-top:6px; padding-top:6px; }
+.recap-row > span { min-width:74px; }
+.recap-row > span small { display:block; color:#c9ad80; font-size:10px; }
+.recap-skill { background:#263039; color:#eee; border:1px solid #756952; padding:2px; min-width:32px; }
+.recap-skill img { width:28px; height:28px; display:block; }
+.recap-skill small { position:absolute; top:1px; left:1px; background:#10161d; font-size:8px; }
+.recap-skill b { font-size:11px; }
+.recap-skill .hud-item-tip { top:100%; bottom:auto; text-align:left; }

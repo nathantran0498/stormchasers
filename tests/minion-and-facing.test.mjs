@@ -51,7 +51,7 @@ test('low-health retreat has a recovery threshold instead of oscillating at 25%'
   bot.x = 1600 + MAP_SHIFT; bot.y = 1200 + MAP_SHIFT;
   const maximum = computeUnitStats(bot).maxHp;
   // A nearby opponent makes retreat on foot necessary.
-  world.player.x = bot.x + 450; world.player.y = bot.y;
+  world.player.x = bot.x + 350; world.player.y = bot.y;
   bot.hp = maximum * 0.249;
   updateBotChampionsAI(world, 0.016);
   assert.equal(bot.retreating, true);
@@ -134,6 +134,7 @@ test('each minion type uses its configured attack interval', () => {
     const minion = createMinion(type, 'blue');
     minion.x = world.enemyBot.x - 50;
     minion.y = world.enemyBot.y;
+    world.minions.push(minion);
     assert.equal(minion.attackSpeed, speed);
     assert.equal(tryBasicAttack(world, minion, world.enemyBot), true);
     assert.equal(minion.attackCooldown, 1 / speed);

@@ -23,13 +23,13 @@ export function ciaraBasicHit(world,c,target) {
   const stacks=c.effects.find(e=>e.type==='flourish')?.stacks ?? 0;
   if (stacks && target.alive) {
     const tier=1+Math.min(3,Math.floor((c.level-1)/5));
-    dealDamage(world,c,target,2+2*tier+(stacks-1)*tier,'true');
+    dealDamage(world,c,target,2+2*tier+(stacks-1)*tier,'true',{slot:'P'});
   }
   addFlourish(world,c,target);
   const frenzy=c.effects.find(e=>e.type==='frenzy');
   if (!frenzy) return;
   frenzy.charges--;
-  if(target.alive) dealDamage(world,c,target,frenzy.damage,'physical');
+  if(target.alive) dealDamage(world,c,target,frenzy.damage,'physical',{slot:'E'});
   if (!frenzy.charges) {
     c.effects=c.effects.filter(e=>e!==frenzy);
     applyTimedEffect(target,{type:'slow',crescendo:true,tag:c.id,pct:c.def.abilities.E.slowPct,remaining:1.5},c);
@@ -81,7 +81,7 @@ export function updateFencing(world) {
         c.visualEvent={type:'cast',slot:'W',phase:'release',time:world.elapsedTime,duration:.25};
         fencingHit(world,c,target,'riposte');
         c.visualEvent.retort = true;
-        dealDamage(world,c,target,getAbilityValues(c,'W').damage,'physical');
+        dealDamage(world,c,target,getAbilityValues(c,'W').damage,'physical',{slot:'W'});
       }
     }
     const dash=c.fencingDash;
@@ -101,7 +101,7 @@ export function updateFencing(world) {
     c.facing=angleBetween(c,target);
     fencingHit(world,c,target,'pierce');
     if (target.kind === 'champion') fencingHit(world,c,target,'refund');
-    dealDamage(world,c,target,dash.damage,'physical');
+    dealDamage(world,c,target,dash.damage,'physical',{slot:'Q'});
     if(target.kind==='champion')c.cooldowns.Q=Math.max(0,c.cooldowns.Q-c.def.abilities.Q.cooldown[dash.rank-1]*.5);
   }
 }

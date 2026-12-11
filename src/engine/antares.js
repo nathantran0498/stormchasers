@@ -17,7 +17,7 @@ function impact(world,c,slot,damage) {
   for (const e of world.getEnemiesOf(c.team)) {
     if (!canTargetUnit(world,c,e) || dist(e,c)>ab.radius+e.radius) continue;
     const blocked=hasMagicShield(e);
-    dealDamage(world,c,e,damage,'magic',{area:true});
+    dealDamage(world,c,e,damage,'magic',{area:true,slot});
     if (blocked) continue;
     if (slot==='R') applyTimedEffect(e,{type:'airborne',tag:'temple',remaining:ab.airTime,
       duration:ab.airTime,slowDuration:ab.slowDuration,pct:ab.slowPct}, c);
@@ -46,7 +46,7 @@ export function releaseAntares(world,c,slot,rank,point) {
 export function spearContact(world,p,target,c) {
   if (!c?.alive) return;
   if (target.kind==='structure' || target.effects?.some(e=>e.type==='ccImmune') || hasMagicShield(target) || isImmobilized(c)) {
-    dealDamage(world,c,target,p.damage,'magic');
+    dealDamage(world,c,target,p.damage,'magic',{slot:'Q'});
     return;
   }
   if (parryControl(target,c)) return;
@@ -77,7 +77,7 @@ export function updateTempleMotion(world,dt) {
       delete c.spearLink;
       target.effects=target.effects.filter(e=>!(e.type==='reeled' && e.tag===c.id));
       const blocked=hasMagicShield(target);
-      dealDamage(world,c,target,link.damage,'magic');
+      dealDamage(world,c,target,link.damage,'magic',{slot:'Q'});
       if (!blocked) applyTimedEffect(target,{type:'stun',tag:'spearhook',remaining:c.def.abilities.Q.stunDuration}, c);
       world.pushVfx({type:'templeImpact',slot:'Q',x:target.x,y:target.y,radius:38,duration:.28});
     }

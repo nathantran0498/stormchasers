@@ -49,7 +49,7 @@ export function castAzzann(world,c,slot,rank,aim){
   for(const enemy of areaTargets(world,c,ab.radius ?? ab.range)){
     if(slot==='E' && Math.cos(Math.atan2(enemy.y-c.y,enemy.x-c.x)-c.facing)+1e-9<Math.cos(ab.halfAngle))continue;
     const shield=hasMagicShield(enemy);
-    const dealt=dealDamage(world,c,enemy,damage,'magic',{area:true});
+    const dealt=dealDamage(world,c,enemy,damage,'magic',{area:true,slot});
     if(slot==='E' && dealt>0)voidWound(world,enemy,'fracture');
     if(slot==='E' && !shield)applyTimedEffect(enemy,{type:'slow',pct:ab.slowPct,remaining:1.5},c);
   }
@@ -84,7 +84,7 @@ export function updateVoid(world){
           c.visualEvent={type:'cast',slot:'R',phase:'release',emerging:true,origin:{x:host?.x ?? c.x,y:host?.y ?? c.y},time:world.elapsedTime,duration:.28};
           if(host?.alive){
             const missing=computeUnitStats(host).maxHp-host.hp;
-            dealDamage(world,c,host,getAbilityValues(c,'R',link.rank).damage+c.def.abilities.R.missingRatio[link.rank-1]*missing,'magic');
+            dealDamage(world,c,host,getAbilityValues(c,'R',link.rank).damage+c.def.abilities.R.missingRatio[link.rank-1]*missing,'magic',{slot:'R'});
           }
         }
       }else if(!c.isPlayer){
@@ -102,7 +102,7 @@ export function updateVoid(world){
     const rank=c.ranks.W,ab=c.def.abilities.W;
     for(const enemy of areaTargets(world,c,ab.radius)){
       const ratio=ab.healthRatio[rank-1]+stats.abilityPower*.00005;
-      const dealt=dealDamage(world,c,enemy,ab.baseDamage[rank-1]+ratio*computeUnitStats(enemy).maxHp,'magic',{area:true,isDoT:true});
+      const dealt=dealDamage(world,c,enemy,ab.baseDamage[rank-1]+ratio*computeUnitStats(enemy).maxHp,'magic',{area:true,isDoT:true,slot:'W'});
       if(dealt>0)voidWound(world,enemy,'fracture');
     }
     if(c.hp<stats.maxHp*.15)c.auraNext=null;

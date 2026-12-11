@@ -58,7 +58,7 @@ test('attack, Q and barrage each use a mirrored barrel above the ground',()=>{
 test('marked shot collapses the sight on impact and preserves the natural charge',async()=>{
   const {tryBasicAttack,updateBasicAttackWindups,resolveBasicAttackProjectileHit}=await import('../src/engine/combat.js');
   const {world,a,b}=duel();
-  a.markedTarget=b.id;
+  onAbilityProjectileHit(world,{abilityKey:'lesley_Q',damage:1},b,a);
   assert.ok(tryBasicAttack(world,a,b));
   world.elapsedTime=a.pendingAction.releaseAt;
   updateBasicAttackWindups(world);

@@ -1,3 +1,4 @@
+import { visibleTo, visionSources } from './vision.js';
 /**
  * AI controllers for lane minions, turrets, and the enemy bot champion.
  */
@@ -21,7 +22,7 @@ export function updateMinionsAI(world, dt) {
 
     const stats = computeUnitStats(m);
     const forced = world.findUnitById(m.championAggroId);
-    const defending = canTargetUnit(world, m, forced) && dist(m, forced) <= MINION_AGGRO_RANGE;
+    const defending = visibleTo(world,m.team,forced) && canTargetUnit(world, m, forced) && dist(m, forced) <= MINION_AGGRO_RANGE;
     if (!defending) m.championAggroId = null;
     // Re-evaluate priorities so an arriving minion immediately outranks a champion.
     const taunter=world.findUnitById(m.effects.find(e=>e.type==='taunt')?.sourceId);
@@ -54,8 +55,9 @@ export function updateMinionsAI(world, dt) {
 }
 
 function findMinionTarget(world, minion, range) {
+  const sources = visionSources(world,minion.team);
   const enemies = world.getEnemiesOf(minion.team).filter(
-    (e) => canTargetUnit(world, minion, e) && dist(minion, e) <= range
+    (e) => dist(minion,e) <= range && canTargetUnit(world,minion,e) && visibleTo(world,minion.team,e,sources)
   );
   if (enemies.length === 0) return null;
 
@@ -76,7 +78,7 @@ export function updateTurretsAI(world, dt) {
     s.attackDamage = turretDamageAtLevel(averageLevel);
 
     const enemies = world.getEnemiesOf(s.team).filter(e =>
-      (e.kind === 'minion' || e.kind === 'champion' || e.kind==='voidStone') && canTargetUnit(world, s, e) && dist(s,e) <= s.attackRange);
+      (e.kind === 'minion' || e.kind === 'champion' || e.kind==='voidStone') && visibleTo(world,s.team,e) && canTargetUnit(world, s, e) && dist(s,e) <= s.attackRange);
     const forced = enemies.find(e => e.id === s.forcedTargetId);
     if (!forced) s.forcedTargetId = null;
     const current = enemies.find(e => e.id === s.attackTargetId);
@@ -159,7 +161,8 @@ export function updateBotChampionsAI(world, dt) {
         castAbility(world,bot,'R').ok) continue;
     if (actionBlocksMovement(bot)) continue;
     autoSpendSkillPoints(bot);
-    const enemies = world.getEnemiesOf(bot.team);
+    const sources = visionSources(world,bot.team);
+    const enemies = world.getEnemiesOf(bot.team).filter(e => visibleTo(world,bot.team,e,sources));
     const stone=enemies.find(e=>e.kind==='voidStone' && dist(bot,e)<450);
     if(stone){
       if(dist(bot,stone)<=computeUnitStats(bot).attackRange)tryBasicAttack(world,bot,stone);

@@ -1,3 +1,4 @@
+import { visibleTo } from '../engine/vision.js';
 /**
  * Data-driven ability validation, casting, skillshots, ground zones, and leaps.
  */
@@ -94,7 +95,7 @@ export function canCastAbility(world, champion, slot, payload = {}) {
   if (champion.championId === 'antares' && slot==='W' && isImmobilized(champion)) return {ok:false,reason:'rooted'};
   if (ab.targetType === TARGET_TYPES.UNIT_ENEMY || ab.targetType === TARGET_TYPES.UNIT_ENEMY_CHAMPION) {
     const target = world.findUnitById(payload.targetId);
-    if (!target || !canTargetUnit(world, champion, target)) {
+    if (!visibleTo(world,champion.team,target) || !canTargetUnit(world, champion, target)) {
       return { ok: false, reason: 'no_target' };
     }
     if (ab.targetType === TARGET_TYPES.UNIT_ENEMY_CHAMPION && target.kind !== 'champion') {
@@ -327,7 +328,7 @@ function castAnnalitaR(world, caster, ab, rank, stats, payload) {
   const rawDmg = getAbilityValues(caster, ab.slot, rank, stats).damage;
 
   const blocked = hasMagicShield(target);
-  dealDamage(world, caster, target, rawDmg, DAMAGE_TYPES.MAGIC);
+  dealDamage(world, caster, target, rawDmg, DAMAGE_TYPES.MAGIC,{slot:'R'});
   if (target.alive) applyFrostbite(target,caster,pParams);
   if (target.alive && !blocked) {
     applyTimedEffect(target, {
@@ -366,7 +367,7 @@ function castSlaytherQ(world, caster, ab, rank, stats) {
   for (const enemy of world.getEnemiesOf(caster.team)) {
     if (!canTargetUnit(world, caster, enemy)) continue;
     if (dist(caster, enemy) <= ab.radius + enemy.radius) {
-      dealDamage(world, caster, enemy, rawDmg, DAMAGE_TYPES.PHYSICAL);
+      dealDamage(world, caster, enemy, rawDmg, DAMAGE_TYPES.PHYSICAL,{slot:'Q'});
     }
   }
 }
@@ -505,7 +506,7 @@ function castReevaR(world, caster, ab, rank, stats) {
       hits.push({ x: enemy.x, y: enemy.y, kind: enemy.kind });
       const stacks = getToxinStacks(enemy);
       const totalRaw = baseDmg + stacks * perStackDmg;
-      dealDamage(world, caster, enemy, totalRaw, DAMAGE_TYPES.PHYSICAL);
+      dealDamage(world, caster, enemy, totalRaw, DAMAGE_TYPES.PHYSICAL,{slot:'R'});
       applyToxinStacks(enemy, caster, 1);
     }
   }
@@ -518,9 +519,10 @@ function castReevaR(world, caster, ab, rank, stats) {
 export function onAbilityProjectileHit(world, proj, target, owner) {
   if (!owner) return;
   if (proj.abilityKey?.startsWith('lesley_')) {
-    dealDamage(world,owner,target,proj.damage,DAMAGE_TYPES.PHYSICAL);
+    dealDamage(world,owner,target,proj.damage,DAMAGE_TYPES.PHYSICAL,{slot:proj.abilityKey.slice(-1)});
     if (proj.abilityKey==='lesley_Q' && target.alive) {
       owner.markedTarget=target.id;
+      owner.markedUntil=world.elapsedTime+owner.def.abilities.Q.markDuration;
       owner.attackCooldown=0;
     }
     return;
@@ -535,7 +537,7 @@ export function onAbilityProjectileHit(world, proj, target, owner) {
     const params = owner.def.abilities.P.params;
     const empowered = triggerUnstableFrostbite(target, params);
     const blocked = hasMagicShield(target);
-    dealDamage(world, owner, target, proj.damage, DAMAGE_TYPES.MAGIC);
+    dealDamage(world, owner, target, proj.damage, DAMAGE_TYPES.MAGIC,{slot:proj.abilityKey.slice(-1)});
     if (blocked) {applyFrostbite(target,owner,params);return;}
     applyTimedEffect(target, { type: 'slow', tag: 'annalita_q_slow', pct: ab.slowPct, remaining: ab.slowDuration }, owner);
     const position = projectPointOntoSegment(target.x, target.y, proj.startX, proj.startY,
@@ -551,7 +553,7 @@ export function onAbilityProjectileHit(world, proj, target, owner) {
     const pParams = owner.def.abilities.P.params;
     const empowered = triggerUnstableFrostbite(target, pParams);
     const dmg = empowered ? proj.empoweredDamage : proj.normalDamage;
-    dealDamage(world, owner, target, dmg, DAMAGE_TYPES.MAGIC);
+    dealDamage(world, owner, target, dmg, DAMAGE_TYPES.MAGIC,{slot:proj.abilityKey.slice(-1)});
     applyFrostbite(target, owner, pParams);
 
     world.pushVfx({
@@ -567,7 +569,7 @@ export function onAbilityProjectileHit(world, proj, target, owner) {
   }
 
   if (proj.abilityKey === 'reeva_Q') {
-    dealDamage(world, owner, target, proj.damage, DAMAGE_TYPES.PHYSICAL);
+    dealDamage(world, owner, target, proj.damage, DAMAGE_TYPES.PHYSICAL,{slot:proj.abilityKey.slice(-1)});
     applyToxinStacks(target, owner, proj.toxinStacks);
     world.pushVfx({
       type: 'burst',
@@ -691,10 +693,10 @@ export function updateChampionLeaps(world, dt) {
         const shouldExecute = target.hp < leap.threshold;
         if (shouldExecute) {
           dealDamage(world, champ, target, target.hp + 999, DAMAGE_TYPES.TRUE, {
-            isExecute: true,
+            slot:"R", isExecute: true,
           });
         } else {
-          dealDamage(world, champ, target, leap.threshold, DAMAGE_TYPES.PHYSICAL);
+          dealDamage(world, champ, target, leap.threshold, DAMAGE_TYPES.PHYSICAL,{slot:'R'});
         }
 
         world.pushVfx({

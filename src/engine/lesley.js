@@ -4,9 +4,13 @@ import { getMovementDestination } from './collision.js';
 import { applyTimedEffect, hasStatus } from './status-effects.js';
 import { dist } from './math.js';
 
+export function hasSeekingMark(world, unit, target) {
+  return !!target && unit.markedTarget === target.id && world.elapsedTime < unit.markedUntil;
+}
+
 function bolsterSource(world, unit, target) {
   if (unit.championId !== 'lesley') return null;
-  if (unit.markedTarget === target?.id && target) return 'mark';
+  if (hasSeekingMark(world, unit, target)) return 'mark';
   if (unit.tempoShot) return 'tempo';
   return world.elapsedTime >= (unit.bolsterReadyAt ?? 0) ? 'passive' : null;
 }

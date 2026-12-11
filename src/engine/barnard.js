@@ -58,7 +58,7 @@ export function updateRitualMotion(world) {
 }
 
 export function amuletHit(world,p,target,owner) {
-  dealDamage(world,owner,target,p.damage,'magic');
+  dealDamage(world,owner,target,p.damage,'magic',{slot:'Q'});
   if (target.alive) applyTimedEffect(target,{type:'blight',tag:owner.id,damage:p.markDamage,remaining:3}, owner);
 }
 
@@ -73,7 +73,7 @@ export function basicHitRitual(world,attacker,target) {
       const bonus=(e ? e.fraction*computeUnitStats(target).maxHp : 0)+
         (!attacker.fortifiedHits ? getAbilityValues(attacker,'P').strike : 0);
       ritual(world,target,e?'E':'P',e?46:30,.46);
-      dealDamage(world,attacker,target,bonus,'magic');
+      dealDamage(world,attacker,target,bonus,'magic',{slot:e?'E':'P'});
       if (e && !blocked) applyTimedEffect(target,{type:'stun',tag:'reciprocate',remaining:1.5}, attacker);
     }
   }
@@ -82,6 +82,6 @@ export function basicHitRitual(world,attacker,target) {
     if (!target.alive || owner?.team!==attacker.team) continue;
     target.effects=target.effects.filter(e=>e!==mark);
     ritual(world,target,'Q',40,.48);
-    dealDamage(world,owner,target,mark.damage,'magic');
+    dealDamage(world,owner,target,mark.damage,'magic',{slot:'Q'});
   }
 }

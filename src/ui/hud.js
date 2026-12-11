@@ -19,6 +19,29 @@ import {
   rankUpAbility,
 } from '../engine/ability-system.js';
 
+function itemTooltip(item) {
+  return '<strong>'+escapeHtml(item.name)+'</strong><small>'+item.price+' G</small>' +
+            Object.entries(item.stats).map(([stat,value]) => '<div>'+statAmount(stat,value)+' '+statLabels[stat]+'</div>').join('') +
+            (item.passiveName ? '<b>'+escapeHtml(item.passiveName)+'</b>' : '') +
+            (item.text ? '<p>'+escapeHtml(item.text)+'</p>' : '');
+}
+
+function recapRows(world,player) {
+  return (player.deathRecap ?? []).map((row,index) => {
+    const source = world.findUnitById(row.id);
+    const skills = Object.entries(row.amounts).map(([slot,amount]) => {
+      const spell = source?.def?.abilities[slot];
+      const name = spell?.name ?? 'Basic attack';
+      const art = spell ? getAbilityIcon(row.championId,slot) : row.championId ? getChampionAsset(row.championId).portrait : null;
+      const info = spell ? describeAbility(source,slot) : 'Damage dealt by basic attacks.';
+      return `<button class="recap-skill" aria-label="${escapeHtml(name)}: ${Math.round(amount)} damage">
+        ${art ? `<img src="${art}" alt="">` : ''}<small>${slot}</small><b>${Math.round(amount)}</b>
+        <span class="hud-item-tip" role="tooltip"><strong>${escapeHtml(name)}</strong><p>${escapeHtml(info)}</p></span></button>`;
+    }).join('');
+    return `<div class="recap-row"><span><small>${index?'Assist':'Killer'}</small>${escapeHtml(row.name ?? 'Enemy')}</span>${skills}</div>`;
+  }).join('');
+}
+
 export class HudUI {
   constructor(rootEl, { camera, uiState, onSelectChampScreen, onSaveGame }) {
     this.root = rootEl;
@@ -60,7 +83,7 @@ export class HudUI {
       </section>
       <div class="battle-announcer hidden" id="battle-announcer" role="status" aria-live="polite" aria-atomic="true"></div>
       <div class="hud-feed" id="hud-feed"></div>
-      <div class="hud-respawn hidden" id="hud-respawn"></div>
+      <div class="hud-respawn hidden" id="hud-respawn"><strong id="respawn-clock"></strong><div id="recap-rows"></div></div>
 
       <div class="hud-bottom-center">
         <div class="hud-tooltip hidden" id="hud-tooltip"></div>
@@ -135,7 +158,7 @@ export class HudUI {
       const slots = Array.from({length: INVENTORY_LIMIT}, (_, index) => {
         const id = equipment.findIndex(item => item.key === c.inventory[index]);
         return id < 0 ? '<span class="board-empty"></span>' :
-          `<span title="${escapeHtml(equipment[id].name)}" aria-label="${escapeHtml(equipment[id].name)}">${equipmentArt(id)}</span>`;
+          `<span class="board-item" tabindex="0" aria-label="${escapeHtml(equipment[id].name)}">${equipmentArt(id)}<span role="tooltip" class="hud-item-tip">${itemTooltip(equipment[id])}</span></span>`;
       }).join('');
       return `<tr class="${c.team}"><th scope="row"><div class="board-champion"><img alt="" src="${escapeHtml(getChampionAsset(c.championId).portrait)}">
         <div>${escapeHtml(c.name)}<small>Lv. ${c.level} · ${escapeHtml(c.def.title)}</small></div></div></th>
@@ -267,10 +290,7 @@ export class HudUI {
         const tip = button.nextElementSibling;
         button.setAttribute('aria-label', 'Slot '+(Number(button.dataset.itemSlot)+1)+' · '+(item?.name ?? 'Empty slot'));
         if (item) {
-          tip.innerHTML = '<strong>'+escapeHtml(item.name)+'</strong><small>'+item.price+' G</small>' +
-            Object.entries(item.stats).map(([stat,value]) => '<div>'+statAmount(stat,value)+' '+statLabels[stat]+'</div>').join('') +
-            (item.passiveName ? '<b>'+escapeHtml(item.passiveName)+'</b>' : '') +
-            (item.text ? '<p>'+escapeHtml(item.text)+'</p>' : '');
+          tip.innerHTML = itemTooltip(item);
           button.setAttribute('aria-describedby',tip.id);
         } else {
           tip.replaceChildren();
@@ -292,8 +312,8 @@ export class HudUI {
     this.root.querySelector('#stat-mrp').textContent = formatPenetration(stats.magicPen, stats.magicPenPct);
     this.root.querySelector('#stat-crit').textContent = stats.critChance+'%';
     // Top bar
-    this.root.querySelector('#hud-blue-kills').textContent = `${world.player.kills}`;
-    this.root.querySelector('#hud-red-kills').textContent = `${world.enemyBot.kills}`;
+    this.root.querySelector('#hud-blue-kills').textContent = world.champions.filter(c => c.team === 'blue').reduce((sum,c) => sum+c.kills,0);
+    this.root.querySelector('#hud-red-kills').textContent = world.champions.filter(c => c.team === 'red').reduce((sum,c) => sum+c.kills,0);
     this.root.querySelector('#hud-kda').textContent = `${player.kills}/${player.deaths}/${player.assists ?? 0}`;
     this.updateScoreboard(world);
     this.root.querySelector('#hud-cs').textContent = `${player.cs}`;
@@ -402,8 +422,13 @@ export class HudUI {
 
     // Respawn banner
     const respawnEl = this.root.querySelector('#hud-respawn');
+    this.root.closest('#game-screen')?.classList.toggle('is-dead', !player.alive);
     if (!player.alive) {
-      respawnEl.textContent = `YOU ARE DEAD • Respawning in ${Math.ceil(player.respawnTimer)}s`;
+      if (player.deathRecap !== this.lastRecap) {
+        this.lastRecap = player.deathRecap;
+        this.root.querySelector('#recap-rows').innerHTML = recapRows(world,player);
+      }
+      this.root.querySelector('#respawn-clock').textContent = `YOU ARE DEAD • Respawning in ${Math.ceil(player.respawnTimer)}s`;
       respawnEl.classList.remove('hidden');
     } else {
       respawnEl.classList.add('hidden');

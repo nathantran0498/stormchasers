@@ -44,7 +44,7 @@ export function swapShadow(world, unit) {
   slash(world,start,end,'swap');
   for (const enemy of world.getEnemiesOf(unit.team)) {
     if (canTargetUnit(world,unit,enemy) && projectPointOntoSegment(enemy.x,enemy.y,start.x,start.y,end.x,end.y).dist <= enemy.radius + 15)
-      dealDamage(world,unit,enemy,unit.def.abilities.E.baseDamage,'magic');
+      dealDamage(world,unit,enemy,unit.def.abilities.E.baseDamage,'magic',{slot:'E'});
   }
   return {ok:true};
 }
@@ -69,14 +69,14 @@ export function castArin(world, unit, slot, rank, payload) {
     const end = getMovementDestination(world,unit,unit.x+dir.x*ab.dashDistance,unit.y+dir.y*ab.dashDistance);
     slash(world,unit,end,'ultimate');
     Object.assign(unit,end);
-    dealDamage(world,unit,target,values.damage+.2*(computeUnitStats(target).maxHp-target.hp),'magic');
+    dealDamage(world,unit,target,values.damage+.2*(computeUnitStats(target).maxHp-target.hp),'magic',{slot:'R'});
     if (!target.alive) slash(world,target,target,'finish');
   }
 }
 
 export function arinProjectileHit(world, projectile, target, owner) {
   const blocked = hasMagicShield(target);
-  dealDamage(world,owner,target,projectile.damage,'magic');
+  dealDamage(world,owner,target,projectile.damage,'magic',{slot:projectile.abilityKey.slice(-1)});
   if (!target.alive || target.kind === 'structure') return;
   if (projectile.abilityKey === 'arin_Q') {
     applyTimedEffect(target,{type:'kunaiMark',tag:owner.id,remaining:3,damage:projectile.markDamage,

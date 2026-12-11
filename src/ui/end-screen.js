@@ -26,7 +26,7 @@ export class EndScreenUI {
     const mins = Math.floor(world.elapsedTime / 60);
     const secs = Math.floor(world.elapsedTime % 60);
     const p = world.player;
-    const b = world.enemyBot;
+
 
     this.root.classList.remove('hidden');
     this.root.innerHTML = `
@@ -35,14 +35,10 @@ export class EndScreenUI {
         <h2 class="end-title">${victory ? 'VICTORY' : 'DEFEAT'}</h2>
         <div class="end-duration">Match Time: ${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}</div>
         <div class="end-summary">
-          <div class="end-row">
-            <span>You (${p.name} • Lv.${p.level})</span>
-            <b>${p.kills} / ${p.deaths} • ${p.cs} CS</b>
-          </div>
-          <div class="end-row">
-            <span>Enemy Bot (${b.name} • Lv.${b.level})</span>
-            <b>${b.kills} / ${b.deaths} • ${b.cs} CS</b>
-          </div>
+          ${[...world.champions].sort((a,b) => a.team.localeCompare(b.team)).map(c => `<div class="end-row">
+            <span>${c === p ? 'You' : c.team === p.team ? 'Ally' : 'Enemy'} (${c.name} • Lv.${c.level})</span>
+            <b>${c.kills} / ${c.deaths} / ${c.assists ?? 0} • ${c.cs} CS</b>
+          </div>`).join('')}
         </div>
         <div class="end-actions">
           <button class="end-btn primary" id="btn-play-again">CHOOSE CHAMPION</button>
