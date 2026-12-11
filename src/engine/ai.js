@@ -11,7 +11,7 @@ import { itemsByKey } from '../data/equipment.js';
 import { buyItem, canOpenShop, inventoryFull } from './equipment.js';
 import { getAbilityValues } from './ability-values.js';
 import { computeUnitStats, calculateMitigatedDamage } from './stats.js';
-import { actionBlocksMovement, cancelPendingAction, isActionLocked, isImmobilized, isUntargetable } from './status-effects.js';
+import { CONTROL_TYPES, actionBlocksMovement, cancelPendingAction, isActionLocked, isImmobilized, isUntargetable } from './status-effects.js';
 import { canTargetUnit, tryBasicAttack } from './combat.js';
 import { canCastAbility, canRankUpAbility, castAbility, rankUpAbility } from './ability-system.js';
 
@@ -94,6 +94,7 @@ export function updateTurretsAI(world, dt) {
 }
 
 const builds = {
+  barnard:['shield','watchplate','oathwall','dewdrop','dawncenser'],
   antares:['shield','brace','cloak','charm','cutlass','tome'],
   arin: ['amore','tome','orb','staff','brace'],
   annalita: ['amore', 'tome', 'orb', 'staff', 'charm'],
@@ -147,7 +148,11 @@ function viableDive(world, bot, enemy, turret, stats) {
 
 export function updateBotChampionsAI(world, dt) {
   for (const bot of world.champions) {
-    if (bot.isPlayer || !bot.alive || bot.recallEnd != null || actionBlocksMovement(bot)) continue;
+    if (bot.isPlayer || !bot.alive || bot.recallEnd != null) continue;
+    if (bot.championId==='barnard' && world.champions.some(ally=>ally.alive && ally.team===bot.team &&
+        dist(bot,ally)<=bot.def.abilities.R.radius && ally.effects.some(e=>CONTROL_TYPES.has(e.type))) &&
+        castAbility(world,bot,'R').ok) continue;
+    if (actionBlocksMovement(bot)) continue;
     autoSpendSkillPoints(bot);
     const enemies = world.getEnemiesOf(bot.team);
     const rival = closestTo(bot, enemies.filter(e => e.kind === 'champion' && canTargetUnit(world, bot, e)));
@@ -199,7 +204,7 @@ export function updateBotChampionsAI(world, dt) {
     const killable = safeMinions.filter(m => dist(m,bot) <= stats.attackRange &&
       m.hp <= calculateMitigatedDamage(stats.attackDamage,'physical',computeUnitStats(m),stats));
     let target = overextended ? null : closestTo(bot, killable);
-    const tradeRange = bot.championId === 'antares' ? bot.def.abilities.Q.range : stats.attackRange + 120;
+    const tradeRange = ['barnard','antares'].includes(bot.championId) ? bot.def.abilities.Q.range : stats.attackRange + 120;
     if (favorable && enemyDistance <= tradeRange && (dive || !target)) {
       if (dive && dive !== 'attack') {
         castAbility(world, bot, dive, { targetId: rival.id, x: rival.x, y: rival.y });
@@ -252,6 +257,15 @@ function autoSpendSkillPoints(bot) {
 }
 
 function tryBotAbilities(world, bot, enemyChamp, stats, distToEnemy) {
+  if (bot.championId === 'barnard') {
+    const allies=world.champions.filter(c=>c.team===bot.team && c.alive && dist(c,bot)<=325);
+    const point={x:enemyChamp.x,y:enemyChamp.y};
+    if (distToEnemy<=425 && castAbility(world,bot,'Q',point).ok) return;
+    const ally=allies.find(c=>c!==bot && c.hp<computeUnitStats(c).maxHp*.7);
+    if (ally && castAbility(world,bot,'W',{targetId:ally.id}).ok) return;
+    if (distToEnemy<=stats.attackRange+175) castAbility(world,bot,'E',point);
+    return;
+  }
   if (bot.championId === 'antares') {
     const kit = bot.def.abilities;
     if (distToEnemy<kit.R.radius && bot.hp < stats.maxHp*.75 && castAbility(world,bot,'E').ok) return;

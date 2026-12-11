@@ -116,6 +116,11 @@ function validateSnapshot(snapshot) {
       const leap=champion.templeLeap;
       requireValue(champion.championId==='antares' && ['fromX','fromY','x','y','start','damage'].every(k=>finite(leap[k])) && finite(leap.duration,.001));
     }
+    if (champion.ritualMotion) {
+      const motion=champion.ritualMotion;
+      requireValue(champion.championId==='barnard' && ['W','E'].includes(motion.slot) &&
+        ['x','y','endX','endY','start'].every(k=>finite(motion[k])) && finite(motion.duration,.001));
+    }
     if (champion.spearLink) requireValue(champion.championId==='antares' && typeof champion.spearLink.targetId==='string' &&
       finite(champion.spearLink.start) && finite(champion.spearLink.damage));
     if (champion.plateReadyAt!=null) requireValue(finite(champion.plateReadyAt));

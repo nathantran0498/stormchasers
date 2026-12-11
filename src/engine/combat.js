@@ -1,3 +1,4 @@
+import { basicHitRitual } from './barnard.js';
 import { passiveTier } from '../data/champions/arin.js';
 import { minionGold, removeInventorySlot } from './equipment.js';
 /**
@@ -202,7 +203,10 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
       if (shield.amount <= 0) target.effects = target.effects.filter(e => e !== shield);
     }
   }
-  if (finalDamage <= 0) return 0;
+  if (finalDamage <= 0) {
+    if (options.basic) basicHitRitual(world,attacker,target);
+    return 0;
+  }
   if (damageType === DAMAGE_TYPES.MAGIC && attacker?.kind === 'champion' && attacker.team !== target.team &&
       target.inventory?.includes('hourglass') && world.elapsedTime >= (target.borrowedTimeReadyAt ?? 0)) {
     applyTimedEffect(target, {type:'msBonus', tag:'borrowedTime', pct:.10, remaining:2});
@@ -298,6 +302,7 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
     handleUnitDeath(world, target, attacker);
   }
 
+  if (options.basic) basicHitRitual(world,attacker,target);
   if (kunaiMark && target.alive) dealDamage(world,attacker,target,kunaiMark.damage,'magic',{markProc:true});
   return finalDamage;
 }
@@ -315,6 +320,8 @@ export function handleUnitDeath(world, victim, killer) {
   if (plate) startPlateCooldown(world,victim);
   delete victim.spearLink;
   delete victim.templeLeap;
+  delete victim.ritualMotion;
+  delete victim.fortifiedHits;
   victim.effects = [];
 
   if (victim.kind !== 'minion') {
@@ -677,6 +684,7 @@ export function updateProjectiles(world, dt, onSkillshotHitFn) {
       const owner = world.findUnitById(p.ownerId);
       const contacts = [];
       for (const enemy of world.getEnemiesOf(p.team)) {
+        if (p.abilityKey==='barnard_Q' && enemy.kind!=='champion') continue;
         if (p.hitIds.has(enemy.id) || !canTargetUnit(world, { team: p.team }, enemy)) continue;
         let contact;
         if (p.kind === 'frostWave') {

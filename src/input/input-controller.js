@@ -273,6 +273,10 @@ export class InputController {
     if (!ab) return;
 
     let payload = { x: wp.x, y: wp.y };
+    if (ab.targetType===TARGET_TYPES.UNIT_ALLY_CHAMPION) {
+      const ally=this.pickUnitAt(world,wp.x,wp.y,{alliesOnly:true,championsOnly:true});
+      payload={targetId:ally?.id};
+    }
 
     if (
       ab.targetType === TARGET_TYPES.UNIT_ENEMY ||
@@ -329,9 +333,10 @@ export class InputController {
     this.onHudDirty();
   }
 
-  pickUnitAt(world, wx, wy, { enemiesOnly = false, championsOnly = false } = {}) {
+  pickUnitAt(world, wx, wy, { enemiesOnly = false, alliesOnly = false, championsOnly = false } = {}) {
     const candidates = world.getAllUnits().filter((u) => {
       if (!u.alive || isUntargetable(u)) return false;
+      if (alliesOnly && u.team !== world.player.team) return false;
       if (enemiesOnly && u.team === world.player.team) return false;
       if (championsOnly && u.kind !== 'champion') return false;
       const pickPad = u.kind === 'structure' ? 12 : 16;

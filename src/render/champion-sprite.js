@@ -1,7 +1,7 @@
 import { chargedRifleFrames } from './reeva-rifle.js';
 import { drawSlaytherClip } from './slayther-clips.js';
 import { drawAnnalitaClip } from './annalita-clips.js';
-import { ANTARES_ACTIONS, ARIN_ACTIONS, ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
+import { BARNARD_ACTIONS, ANTARES_ACTIONS, ARIN_ACTIONS, ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
 import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
 import { resolveSpriteFacing } from './sprite-direction.js';
 import { hasStatus } from '../engine/status-effects.js';
@@ -78,8 +78,8 @@ export class ChampionSprite {
       lift = 0;
     }
     let frameBounds, neutralHeight;
-    if (unit.championId === 'arin' || unit.championId === 'antares') {
-      const sheet = unit.championId === 'arin' ? ARIN_ACTIONS : ANTARES_ACTIONS;
+    if (unit.championId === 'arin' || unit.championId === 'antares' || unit.championId === 'barnard') {
+      const sheet = unit.championId === 'arin' ? ARIN_ACTIONS : unit.championId === 'barnard' ? BARNARD_ACTIONS : ANTARES_ACTIONS;
       let position = looping ? phase / COLUMNS * 6 : Math.min(5, phase * 5 / 9);
       if (unit.championId==='antares' && row===CAST_ROWS.Q && active) {
         position=event.phase==='windup' ? Math.min(3,3*age/event.windup) : 3+2*Math.min(1,age/event.duration);
@@ -98,7 +98,7 @@ export class ChampionSprite {
       }
       ctx.restore();
       frameBounds = {left,top,width:200,height:180};
-      neutralHeight = unit.championId === 'arin' ? 138 : 124;
+      neutralHeight = unit.championId === 'arin' ? 138 : unit.championId === 'barnard' ? 164 : 124;
       lift = 0;
     } else if (unit.championId === 'annalita') {
       frameBounds = drawAnnalitaClip(this.blendContext, state, row, world.elapsedTime, event, stride / COLUMNS);
@@ -120,6 +120,10 @@ export class ChampionSprite {
     }
     const bounds = this.blendTransition(state, row, world.elapsedTime, frameBounds);
     if (row === ACTION_ROWS.idle && state.transitionMix < 1) lift = state.fromLift * (1 - state.transitionMix);
+    if (unit.ritualMotion?.slot==='W') {
+      const t=Math.min(1,(world.elapsedTime-unit.ritualMotion.start)/unit.ritualMotion.duration);
+      lift+=Math.sin(Math.PI*t)*34;
+    }
     state.poseLift = lift;
     const scale = getChampionDrawHeight(unit.championId) / neutralHeight;
     ctx.save();

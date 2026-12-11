@@ -1,3 +1,4 @@
+import { drawCleanseGround, drawWardStream, drawAmulet, drawBlightMark, drawRitualStatus, drawExorcism } from './exorcist-effects.js';
 import { drawSpearhook, drawTempleGround, drawTempleImpact, drawTempleArmor } from './temple-effects.js';
 import { drawShadowProjectile, drawShadowStatus, drawShadowSlash, drawPhantom } from './shadow-effects.js';
 import { drawRecallAura, drawRecallCircle, drawRecallTransit } from './recall-effects.js';
@@ -52,6 +53,7 @@ export class WorldRenderer {
     this.drawMapTerrain(ctx, camera, world);
     this.drawZones(ctx, world);
     for (const effect of world.vfx) {
+      if (effect.type==='exorcism' && effect.slot==='R') drawCleanseGround(ctx,effect);
       if (effect.type === 'templeImpact') drawTempleGround(ctx,effect);
     }
     this.drawTurretRanges(ctx, world);
@@ -313,6 +315,7 @@ export class WorldRenderer {
     const height = getChampionDrawHeight(c.championId);
     if (toxin) drawToxinOrbit(ctx, c, toxin, height, world.elapsedTime, false);
     this.championSprite.draw(ctx, world, c);
+    drawRitualStatus(ctx,c,height,world.elapsedTime);
     if(c.championId==='antares') drawTempleArmor(ctx,world,c,this.championSprite);
     if (toxin) drawToxinOrbit(ctx, c, toxin, height, world.elapsedTime, true);
     drawChampionBuffs(ctx, world, c);
@@ -406,6 +409,8 @@ export class WorldRenderer {
     ctx.fillStyle = health;
     ctx.fillRect(x, y, w * hpRatio, 9);
 
+    if (c.effects.some(e=>e.type==='blight')) drawBlightMark(ctx,x+w-4,y+25,world.elapsedTime);
+
     // Slayther R Execute Threshold Marker on enemy champion
     if (
       world.player &&
@@ -477,7 +482,8 @@ export class WorldRenderer {
       ctx.restore();
     }
     for (const projectile of world.projectiles) {
-      if (projectile.abilityKey==='antares_Q') drawSpearhook(ctx,projectile);
+      if (projectile.abilityKey==='barnard_Q') drawAmulet(ctx,projectile);
+      else if (projectile.abilityKey==='antares_Q') drawSpearhook(ctx,projectile);
       else if (projectile.abilityKey?.startsWith('arin_')) drawShadowProjectile(ctx,world,projectile,this.championSprite.states.get(world.findUnitById(projectile.ownerId)));
       else drawCombatProjectile(ctx, world, projectile);
     }
@@ -490,7 +496,9 @@ export class WorldRenderer {
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      if (v.type === 'templeImpact') drawTempleImpact(ctx,v,t);
+      if (v.type==='wardStream') drawWardStream(ctx,v,t);
+      else if (v.type === 'exorcism') drawExorcism(ctx,v,t);
+      else if (v.type === 'templeImpact') drawTempleImpact(ctx,v,t);
       else if (v.type === 'shadowSlash') drawShadowSlash(ctx,v,t);
       else if (v.type === 'recallDeparture' || v.type === 'recallArrival') {
         drawRecallTransit(ctx, v, t);

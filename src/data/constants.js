@@ -40,6 +40,7 @@ export const TARGET_TYPES = {
   SELF: 'self',
   POINT: 'point',
   DIRECTION: 'direction',
+  UNIT_ALLY_CHAMPION: 'unit_ally_champion',
   UNIT_ENEMY: 'unit_enemy',
   UNIT_ENEMY_CHAMPION: 'unit_enemy_champion',
 };

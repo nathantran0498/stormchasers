@@ -9,6 +9,8 @@ function loadImage(path) {
   return { image, ready };
 }
 
+export const RITUAL_FX = loadImage('../art/barnard-ritual-fx.webp');
+export const BARNARD_ACTIONS = loadImage('../art/barnard-actions.webp');
 export const TEMPLE_FX = loadImage('../art/antares-temple-vfx.webp');
 export const ANTARES_ACTIONS = loadImage('../art/antares-actions.webp');
 export const ARIN_ACTIONS = loadImage('../art/arin-actions.webp');
@@ -37,7 +39,7 @@ export const CHEMICAL_POOL_SHEET = loadImage('../art/chemical-pool.png');
 export const UNIT_SHEET = loadImage('../art/units-atlas.png');
 
 export const visualAssetsReady = Promise.all([
-  TEMPLE_FX.ready, ANTARES_ACTIONS.ready, ARIN_ACTIONS.ready, TERRAIN.ready, RAVINE.ready, ANNALITA_PORTRAIT.ready, ANNALITA_SHEET.ready, ANNALITA_ACTIONS.ready, SLAYTHER_ACTIONS.ready, UNIT_SHEET.ready, SLAYTHER_SHEET.ready, REEVA_SHEET.ready, REEVA_ACTIONS.ready, CHEMICAL_ART.ready, PORTRAIT_SHEET.ready, SIEGE_ACTIONS.blue.ready, SIEGE_ACTIONS.red.ready, MELEE_MINION_SHEET.ready, CASTER_MINION_SHEET.ready, TURRET_DESTRUCTION_SHEET.ready, FROST_ART.ready, AXE_ART.ready, VFX_SHEET.ready, CHEMICAL_POOL_SHEET.ready,
+  RITUAL_FX.ready, BARNARD_ACTIONS.ready, TEMPLE_FX.ready, ANTARES_ACTIONS.ready, ARIN_ACTIONS.ready, TERRAIN.ready, RAVINE.ready, ANNALITA_PORTRAIT.ready, ANNALITA_SHEET.ready, ANNALITA_ACTIONS.ready, SLAYTHER_ACTIONS.ready, UNIT_SHEET.ready, SLAYTHER_SHEET.ready, REEVA_SHEET.ready, REEVA_ACTIONS.ready, CHEMICAL_ART.ready, PORTRAIT_SHEET.ready, SIEGE_ACTIONS.blue.ready, SIEGE_ACTIONS.red.ready, MELEE_MINION_SHEET.ready, CASTER_MINION_SHEET.ready, TURRET_DESTRUCTION_SHEET.ready, FROST_ART.ready, AXE_ART.ready, VFX_SHEET.ready, CHEMICAL_POOL_SHEET.ready,
 ]);
 
 export function drawSheetCell(ctx, image, column, row, columns, rows, width, height, anchorY = 0.92) {

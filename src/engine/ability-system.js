@@ -2,6 +2,7 @@
  * Data-driven ability validation, casting, skillshots, ground zones, and leaps.
  */
 
+import { releaseBarnard, validWardTarget, amuletHit } from './barnard.js';
 import { releaseAntares, spearContact } from './antares.js';
 import { castArin, arinProjectileHit, swapShadow } from './arin.js';
 import { DAMAGE_TYPES, getMaxRankAtLevel, TARGET_TYPES } from '../data/constants.js';
@@ -59,7 +60,7 @@ export function getAbilityMaxCooldown(champion, slot) {
 }
 
 export function canCastAbility(world, champion, slot, payload = {}) {
-  if (world.phase !== 'playing' || !champion || !champion.alive || (isActionLocked(champion) && champion.pendingAction?.kind !== 'attack')) return { ok: false, reason: 'locked' };
+  if (world.phase !== 'playing' || !champion || !champion.alive || (isActionLocked(champion) && champion.pendingAction?.kind !== 'attack' && !(champion.championId==='barnard' && slot==='R'))) return { ok: false, reason: 'locked' };
   const rank = champion.ranks[slot];
   if (rank <= 0) return { ok: false, reason: 'unlearned' };
   if (champion.championId === 'arin' && slot === 'E' && champion.phantom)
@@ -70,6 +71,8 @@ export function canCastAbility(world, champion, slot, payload = {}) {
   if (champion.mana < cost) return { ok: false, reason: 'mana' };
 
   const ab = champion.def.abilities[slot];
+  if (champion.championId==='barnard' && ['W','E'].includes(slot) && isImmobilized(champion)) return {ok:false,reason:'rooted'};
+  if (ab.targetType===TARGET_TYPES.UNIT_ALLY_CHAMPION && !validWardTarget(champion,world.findUnitById(payload.targetId))) return {ok:false,reason:'no_target'};
   if (champion.championId === 'antares' && slot==='W' && isImmobilized(champion)) return {ok:false,reason:'rooted'};
   if (ab.targetType === TARGET_TYPES.UNIT_ENEMY || ab.targetType === TARGET_TYPES.UNIT_ENEMY_CHAMPION) {
     const target = world.findUnitById(payload.targetId);
@@ -125,6 +128,12 @@ export function castAbility(world, champion, slot, payload = {}) {
     }
   }
 
+  if (champion.championId==='barnard' && slot==='R') {
+    champion.visualEvent={type:'cast',slot,phase:'release',time:world.elapsedTime,duration:.45};
+    triggerAmberVeil(world,champion);
+    releaseBarnard(world,champion,slot,rank,payload);
+    return {ok:true};
+  }
   const windup = ab.castTime ?? 0.25;
   const castPayload = { ...payload };
   if (ab.targetType === TARGET_TYPES.POINT) Object.assign(castPayload, clampTargetPoint(champion, payload, ab.range));
@@ -146,7 +155,9 @@ export function updateAbilityCasts(world) {
     const ab = champion.def.abilities[action.slot];
     if (action.payload.targetId) {
       const target = world.findUnitById(action.payload.targetId);
-      if (!canTargetUnit(world, champion, target) || dist(champion, target) > ab.range) continue;
+      if (ab.targetType===TARGET_TYPES.UNIT_ALLY_CHAMPION) {
+        if (!validWardTarget(champion,target)) continue;
+      } else if (!canTargetUnit(world, champion, target) || dist(champion, target) > ab.range) continue;
     }
     if (champion.championId === 'slayther' && action.slot === 'R' && isImmobilized(champion)) continue;
     champion.visualEvent = { type: 'cast', slot: action.slot, phase: 'release', time: world.elapsedTime, duration: 0.3 };
@@ -159,6 +170,7 @@ function releaseAbility(world, champion, slot, rank, payload) {
   const ab = champion.def.abilities[slot];
   const stats = computeUnitStats(champion);
   const key = `${champion.championId}_${slot}`;
+  if (champion.championId === 'barnard') return releaseBarnard(world,champion,slot,rank,payload);
   if (champion.championId === 'antares') return releaseAntares(world,champion,slot,rank,payload);
   if (champion.championId === 'arin') return castArin(world,champion,slot,rank,payload);
   switch (key) {
@@ -464,6 +476,7 @@ function castReevaR(world, caster, ab, rank, stats) {
 
 export function onAbilityProjectileHit(world, proj, target, owner) {
   if (!owner) return;
+  if (proj.abilityKey === 'barnard_Q') return amuletHit(world,proj,target,owner);
   if (proj.abilityKey === 'antares_Q') return spearContact(world,proj,target,owner);
   if (proj.abilityKey?.startsWith('arin_')) return arinProjectileHit(world,proj,target,owner);
   world.pushVfx({ type: 'impact', style: owner.championId, x: target.x, y: target.y, radius: 38, duration: 0.35 });

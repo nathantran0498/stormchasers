@@ -4,6 +4,14 @@ import { computeUnitStats, getReevaPenetratingAdMultiplier } from './stats.js';
 export function getAbilityValues(champion, slot, rank = Math.max(1, champion.ranks[slot] || 0), stats = computeUnitStats(champion)) {
   const ability = champion.def.abilities[slot];
   const valueAtRank = (value) => (Array.isArray(value) ? value[rank - 1] : value) ?? 0;
+  if (champion.championId === 'barnard') return {
+    strike:12+6*(champion.level-1)+.1*stats.armor,
+    damage:slot==='Q' ? 45+25*(rank-1)+.35*stats.abilityPower+.3*stats.armor : 0,
+    perStackDamage:0,
+    mark:20+10*(rank-1)+.2*stats.abilityPower+.15*stats.armor,
+    armor:20+10*(rank-1)+.15*stats.armor,
+    fraction:.06+.005*(rank-1)
+  };
   const damage = valueAtRank(ability.baseDamage)
     + valueAtRank(ability.adRatio) * stats.attackDamage
     + valueAtRank(ability.mrRatio) * stats.magicResist

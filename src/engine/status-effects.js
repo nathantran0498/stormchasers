@@ -6,6 +6,7 @@
 import { DAMAGE_TYPES } from '../data/constants.js';
 import { getReevaToxinDpsPerStack } from './stats.js';
 
+export const CONTROL_TYPES = new Set(['stun','stasis','slow','root','airborne','reeled']);
 export function hasStatus(unit, type) {
   return unit.effects?.some((e) => e.type === type) || false;
 }
@@ -32,7 +33,7 @@ export function isImmobilized(unit) {
 }
 
 export function isActionLocked(unit) {
-  return forcedMotion(unit) || hasStatus(unit, 'stasis') || hasStatus(unit, 'stun') || Boolean(unit.activeLeap) || Boolean(unit.pendingAction);
+  return Boolean(unit.ritualMotion) || forcedMotion(unit) || hasStatus(unit, 'stasis') || hasStatus(unit, 'stun') || Boolean(unit.activeLeap) || Boolean(unit.pendingAction);
 }
 
 // A mobile cast still occupies the action slot until release.
@@ -56,6 +57,7 @@ export function applyTimedEffect(unit, effect) {
   if (!unit.effects || !unit.alive) return;
   if (unit.kind === 'structure') return; // Structures are immune to CC/debuffs
 
+  if (CONTROL_TYPES.has(effect.type) && hasStatus(unit,'ccImmune')) return;
   if (['stun','stasis','airborne','reeled'].includes(effect.type)) cancelPendingAction(unit);
 
   const existing = unit.effects.find(

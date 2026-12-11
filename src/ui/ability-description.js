@@ -15,6 +15,11 @@ export function describeAbility(champion, slot) {
   const damage = formatDamage;
   const percent = formatPercent;
   const descriptions = {
+    barnard_P: () => `Every fourth basic attack deals ${damage(values.strike)} bonus magic damage.`,
+    barnard_Q: () => `Deals ${damage(values.damage)} magic damage and marks the first enemy champion hit for 3s. An allied champion’s basic attack detonates the mark for ${damage(values.mark)} magic damage.`,
+    barnard_W: () => `Leaps to an allied champion and grants both champions ${damage(values.armor)} Armor for 4s.`,
+    barnard_E: () => `Dashes. The next basic attack within 3s deals ${percent(values.fraction)} of the target’s maximum Health as bonus magic damage and stuns for 1.5s.`,
+    barnard_R: () => 'Cleanses crowd control from Barnard and allied champions within 325 units and grants them crowd control immunity for 2.5s.',
     antares_P: () => `Casting a spell grants 30.0% bonus Magic Resist for 6s. After it expires, cooldown is ${ability.cooldown[passiveTier(champion.level)]}s.`,
     antares_Q: () => `Pulls Antares and the first enemy together, dealing ${damage(values.damage)} magic damage and stunning the enemy for 1s on collision.`,
     antares_W: () => `Leaps and slams for ${damage(values.damage)} magic damage, slowing enemies by 30.0% for 1.5s.`,

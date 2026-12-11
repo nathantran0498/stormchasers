@@ -1,8 +1,11 @@
+import { BARNARD } from '../data/champions/barnard.js';
 import { ANTARES } from '../data/champions/antares.js';
 import { ARIN } from '../data/champions/arin.js';
 // Qualitative Champion Select copy follows the original English ability text.
 // In-game tooltips retain calculated damage and live combat values.
 const OVERVIEWS = {
+  barnard:Object.fromEntries(Object.entries(BARNARD.abilities).map(([slot,ab],i) =>
+    [slot,[['Passive · Magic damage','Enemy champion · Mark','Ally · Armor','Dash · Stun','Area · Cleanse'][i],ab.description]])),
   antares: Object.fromEntries(Object.entries(ANTARES.abilities).map(([slot,ab],i)=>
     [slot,[['Passive · Self','Single target · Pull','Area · Magic damage','Self · Magic shield','Area · Knock-up'][i],ab.description]])),
   arin: Object.fromEntries(Object.entries(ARIN.abilities).map(([slot, ab], i) =>

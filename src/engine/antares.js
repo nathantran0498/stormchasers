@@ -45,7 +45,7 @@ export function releaseAntares(world,c,slot,rank,point) {
 
 export function spearContact(world,p,target,c) {
   if (!c?.alive) return;
-  if (target.kind==='structure' || hasMagicShield(target) || isImmobilized(c)) {
+  if (target.kind==='structure' || target.effects?.some(e=>e.type==='ccImmune') || hasMagicShield(target) || isImmobilized(c)) {
     dealDamage(world,c,target,p.damage,'magic');
     return;
   }

@@ -59,7 +59,7 @@ export function computeUnitStats(unit) {
     const manaRegen = (s.manaRegen + s.manaRegenPerLevel * growthFactor) * (1 + bonus.manaRegenPct / 100);
     const attackDamage = s.attackDamage + bonus.ad + s.adPerLevel * growthFactor;
     const abilityPower = s.abilityPower + bonus.ap;
-    const baseArmor = s.armor + bonus.ar + s.armorPerLevel * growthFactor;
+    const baseArmor = s.armor + bonus.ar + s.armorPerLevel * growthFactor + getMaxEffectValue(unit,'wardArmor','value');
     const magicResist = (s.magicResist + bonus.mr + s.mrPerLevel * growthFactor)
       * (1 + getMaxEffectValue(unit,'spellproof','pct'));
 
