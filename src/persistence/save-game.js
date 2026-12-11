@@ -87,6 +87,10 @@ function validateSnapshot(snapshot) {
       }
     }
     if (champion.recallEnd != null) requireValue(finite(champion.recallEnd) && champion.recallEnd <= snapshot.elapsedTime + 8.000001);
+    if (champion.phantom) {
+      requireValue(champion.championId === 'arin' && ['fromX','fromY','toX','toY','x','y','start'].every(key => finite(champion.phantom[key])));
+    }
+    if (champion.embraceReadyAt != null) requireValue(finite(champion.embraceReadyAt));
     if (champion.gold !== undefined) requireValue(finite(champion.gold));
     if (champion.inventory !== undefined) requireValue(Array.isArray(champion.inventory) &&
       champion.inventory.every(key => key === null || itemsByKey.get(key)?.price != null));
@@ -129,12 +133,13 @@ function validateSnapshot(snapshot) {
         requireValue(Number.isInteger(unit.pendingAction.rank) && unit.pendingAction.rank >= 1 && unit.pendingAction.rank <= (unit.pendingAction.slot === 'R' ? 3 : 5));
       }
     }
+    if (unit.chainPull) requireValue(['x','y','remaining'].every(key => finite(unit.chainPull[key])));
     if (unit.activeLeap) for (const key of ['startX', 'startY', 'elapsed', 'startedAt', 'threshold', 'maxRange']) requireValue(finite(unit.activeLeap[key]));
     if (unit.activeLeap) requireValue(finite(unit.activeLeap.duration, 0.001));
   }
   for (const minion of snapshot.minions) requireValue(minion.kind === 'minion' && finite(minion.moveSpeed) && Number.isInteger(minion.waypointIndex));
   for (const projectile of snapshot.projectiles) {
-    requireValue(['basic', 'targetedAbility', 'frostWave'].includes(projectile.kind) && finite(projectile.speed) && finite(projectile.radius));
+    requireValue(['basic', 'targetedAbility', 'frostWave', 'skillshot'].includes(projectile.kind) && finite(projectile.speed) && finite(projectile.radius));
     requireValue(Array.isArray(projectile.hitIds) && projectile.hitIds.length <= 2000 && projectile.hitIds.every(id => typeof id === 'string'));
   }
   for (const zone of snapshot.zones) requireValue(['pillar_of_ice', 'chemical_strand'].includes(zone.kind) && finite(zone.elapsed) && finite(zone.duration, 0.001) && finite(zone.radius));

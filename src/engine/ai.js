@@ -2,6 +2,7 @@
  * AI controllers for lane minions, turrets, and the enemy bot champion.
  */
 
+import { playArinTrade } from './arin-ai.js';
 import { getMovementDestination, steerAroundStructures } from './collision.js';
 import { turretDamageAtLevel, TURRET_LOCK_SECONDS, MINION_AGGRO_RANGE, LANE_COMBAT_RANGE } from '../data/constants.js';
 import { MAP_CONFIG, lanePoint } from '../data/map-config.js';
@@ -93,6 +94,7 @@ export function updateTurretsAI(world, dt) {
 }
 
 const builds = {
+  arin: ['amore','tome','orb','staff','brace'],
   annalita: ['amore', 'tome', 'orb', 'staff', 'charm'],
   slayther: ['oak', 'brace', 'cutlass', 'greatsword', 'crossbow'],
   reeva: ['bow', 'crossbow', 'cutlass', 'dagger', 'greatsword'],
@@ -101,7 +103,11 @@ const builds = {
 function nextPurchase(bot, rival) {
   if (inventoryFull(bot.inventory)) return null;
   const plan = [...builds[bot.championId]];
-  plan.splice(2, 0, rival?.championId === 'annalita' ? 'cloak' : 'linen');
+  const defense = ['annalita','arin'].includes(rival?.championId) ? 'cloak' : 'linen';
+  if (bot.championId === 'arin') {
+    const pressured = (bot.approachDamage ?? 0) >= computeUnitStats(bot).maxHp * .35;
+    plan.splice(pressured ? 1 : 4, 0, defense);
+  } else plan.splice(2, 0, defense);
   return itemsByKey.get(plan.find(key => !bot.inventory.includes(key)));
 }
 
@@ -121,7 +127,7 @@ function viableDive(world, bot, enemy, turret, stats) {
     const values = getAbilityValues(bot, slot);
     const execute = bot.championId === 'slayther' && slot === 'R' && enemy.hp < values.threshold;
     const raw = values.damage + values.perStackDamage * (enemy.effects.find(e => e.type === 'toxin')?.stacks ?? 0);
-    const damage = calculateMitigatedDamage(raw, bot.championId === 'annalita' ? 'magic' : 'physical', defender, stats);
+    const damage = calculateMitigatedDamage(raw, ability.damageType === 'magic' ? 'magic' : 'physical', defender, stats);
     if (execute || damage >= enemy.hp) {
       finisher = slot;
       break;
@@ -163,7 +169,8 @@ export function updateBotChampionsAI(world, dt) {
     const towerHere = towers.find(t => dist(t, bot) <= t.attackRange + 35);
     const enemyDistance = rival ? dist(bot, rival) : Infinity;
     const enemyTower = rival && towers.find(t => dist(t, rival) <= t.attackRange);
-    const dive = viableDive(world, bot, rival, enemyTower ?? towerHere, stats);
+    const arin = bot.championId === 'arin';
+    const dive = !arin && viableDive(world, bot, rival, enemyTower ?? towerHere, stats);
     const threatened = towerHere && (towerHere.attackTargetId === bot.id || !hasAlliedMinionInside(world, bot.team, towerHere));
     bot.retreating = hp < .25 || (bot.retreating && hp < .55) || Boolean(threatened && !dive);
     const hostiles = enemies.filter(e => e.kind === 'minion' && canTargetUnit(world,bot,e));
@@ -171,6 +178,7 @@ export function updateBotChampionsAI(world, dt) {
       !hostiles.some(m => dist(m, bot) < 420) && !world.projectiles.some(p => p.targetId === bot.id);
 
     if (atBase && (hp < .9 || mana < .75)) continue;
+    if (arin && !atBase && playArinTrade(world, bot, rival, stats, towers, move, hp < .25 || (bot.retreating && hp < .55))) continue;
     if (!atBase && (bot.retreating || mana < .14 ||
         (purchase && bot.gold >= purchase.price && safeRecall))) {
       if (safeRecall && dist(bot, home) > 550 && world.startRecall(bot)) continue;
@@ -182,7 +190,7 @@ export function updateBotChampionsAI(world, dt) {
     const localFriends = friends.filter(m => dist(m,bot) < 470);
     const pressure = hostiles.filter(m => dist(m,bot) < 400).length;
     const overextended = dist(bot,home) > dist(lanePoint(.5),home) + 180 && !localFriends.length;
-    const favorable = rival && (dive || ((!overextended && !enemyTower && !towerHere) &&
+    const favorable = !arin && rival && (dive || ((!overextended && !enemyTower && !towerHere) &&
       (enemyDistance <= stats.attackRange || localFriends.length > 0) &&
       pressure <= localFriends.length + 2 && (hp >= rival.hp / computeUnitStats(rival).maxHp - .16 || hp > .8)));
     const safeMinions = hostiles.filter(m => dist(m,bot) <= 650 &&
@@ -190,7 +198,8 @@ export function updateBotChampionsAI(world, dt) {
     const killable = safeMinions.filter(m => dist(m,bot) <= stats.attackRange &&
       m.hp <= calculateMitigatedDamage(stats.attackDamage,'physical',computeUnitStats(m),stats));
     let target = overextended ? null : closestTo(bot, killable);
-    if (favorable && enemyDistance <= stats.attackRange + 120 && (dive || !target)) {
+    const tradeRange = stats.attackRange + 120;
+    if (favorable && enemyDistance <= tradeRange && (dive || !target)) {
       if (dive && dive !== 'attack') {
         castAbility(world, bot, dive, { targetId: rival.id, x: rival.x, y: rival.y });
         continue;

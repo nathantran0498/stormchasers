@@ -343,7 +343,7 @@ export class HudUI {
     // Ability slots
     for (const slot of ['Q', 'W', 'E', 'R']) {
       const rank = player.ranks[slot];
-      const cd = player.cooldowns[slot];
+      const cd = slot === 'E' && player.phantom ? 0 : player.cooldowns[slot];
       const cost = getAbilityCost(player, slot);
 
       const rankUpBtn = this.root.querySelector(`[data-rankup="${slot}"]`);
@@ -360,7 +360,7 @@ export class HudUI {
       castBtn.classList.toggle('is-aiming', this.uiState.pendingCastSlot === slot);
 
       if (rank > 0) {
-        costEl.textContent = `${cost}`;
+        costEl.textContent = slot === 'E' && player.phantom ? 'SWAP' : `${cost}`;
         costEl.classList.remove('hidden');
       } else {
         costEl.classList.add('hidden');

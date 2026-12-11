@@ -1,3 +1,4 @@
+import { passiveTier } from '../data/champions/arin.js';
 import { getAbilityValues } from '../engine/ability-values.js';
 import { getSlaytherArmorPen, getReevaToxinDpsPerStack } from '../engine/stats.js';
 
@@ -14,6 +15,11 @@ export function describeAbility(champion, slot) {
   const damage = formatDamage;
   const percent = formatPercent;
   const descriptions = {
+    arin_P: () => `Her next attack or spell hit heals for ${15 + 5 * (champion.level - 1)} plus ${percent((3 + passiveTier(champion.level))/100)} of her missing health. Cooldown: ${ability.cooldown[passiveTier(champion.level)]}s.`,
+    arin_Q: () => `Deals ${damage(values.damage)} magic damage and marks the first enemy for 3s. Her next hit detonates the mark for ${damage(values.empoweredDamage)} additional magic damage and grants ${percent(ability.speedBonus[rankIndex])} movement speed for 2s.`,
+    arin_W: () => 'Deals 205 magic damage, pulls the first enemy toward Arin and slows them for 1s.',
+    arin_E: () => 'Projects a phantom up to 400 units. Reactivate to swap with it and deal 175 magic damage along the path.',
+    arin_R: () => 'Slices through one enemy champion, dealing 600 magic damage plus 20.0% of their missing health.',
     annalita_P: () => {
       const params = ability.params;
       return `Spells apply Frostbite for ${params.duration}s, reducing healing received by ${percent(params.healReduction)}. After ${params.unstableDelay}s the mark becomes Unstable and empowers spells. Each trigger extends it by ${params.unstableExtend}s. After expiry, the target is immune to Frostbite for ${params.immunityDuration}s.`;

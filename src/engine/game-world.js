@@ -29,6 +29,7 @@ import {
   updateBasicAttackWindups,
   updateProjectiles,
 } from './combat.js';
+import { updateArinShadows } from './arin.js';
 import { updateAbilityCasts, onAbilityProjectileHit, updateChampionLeaps, updateZones } from './ability-system.js';
 import {
   moveUnitToward,
@@ -196,6 +197,7 @@ export class GameWorld {
       updateUnitEffects(this, unit, clampedDt, dealDamage);
     }
     updateBasicAttackWindups(this);
+    updateArinShadows(this, clampedDt);
     updateAbilityCasts(this);
     if (this.phase !== 'playing') {
       this.updateVfx(clampedDt);

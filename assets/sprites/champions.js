@@ -9,6 +9,7 @@ function portraitSvg(gradA, gradB, ring, emblem) {
 }
 
 export const CHAMPION_ASSETS = {
+  arin: {portrait: new URL('../art/arin-portrait.webp', import.meta.url).href, bodyColor:'#72459c', coreColor:'#ddc3ff', weaponLabel:'Chained Kama'},
   annalita: {
     portrait: portraitSvg(
       '#133b5c',

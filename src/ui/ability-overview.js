@@ -1,6 +1,9 @@
+import { ARIN } from '../data/champions/arin.js';
 // Qualitative Champion Select copy follows the original English ability text.
 // In-game tooltips retain calculated damage and live combat values.
 const OVERVIEWS = {
+  arin: Object.fromEntries(Object.entries(ARIN.abilities).map(([slot, ab], i) =>
+    [slot, [['Passive · Healing','Single target · Magic damage','Single target · Pull','Line · Magic damage','Enemy champion · Magic damage'][i], ab.description]])),
   annalita: {
     P: ['Passive · Enemy mark', "Annalita's spells mark enemies with Frostbite, reducing incoming healing. The mark becomes Unstable over time. Dealing ability damage to an Unstable mark empowers the ability and extends the mark. After it expires, the target is temporarily immune to Frostbite."],
     Q: ['Multiple targets · Magic damage', 'Summons icy spikes from below in a line, dealing magic damage and slowing enemies hit. Enemies at the end of the path are rooted, with a stronger root against targets affected by Unstable Frostbite.'],

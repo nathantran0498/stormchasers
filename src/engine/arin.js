@@ -1,0 +1,88 @@
+import { createProjectile } from './entities.js';
+import { canTargetUnit, dealDamage } from './combat.js';
+import { computeUnitStats } from './stats.js';
+import { getAbilityValues } from './ability-values.js';
+import { applyTimedEffect, isImmobilized } from './status-effects.js';
+import { getMovementDestination } from './collision.js';
+import { dist, normalize, projectPointOntoSegment } from './math.js';
+
+function slash(world, start, end, style) {
+  world.pushVfx({type:'shadowSlash', style, x:start.x, y:start.y, endX:end.x, endY:end.y,
+    duration:style === 'finish' ? .75 : .38});
+}
+
+export function updateArinShadows(world, dt) {
+  for (const unit of [...world.champions, ...world.minions]) {
+    if (unit.chainPull) {
+      const pull = unit.chainPull;
+      const step = Math.min(1, dt / Math.max(.001, pull.remaining));
+      Object.assign(unit, getMovementDestination(world, unit, unit.x + (pull.x-unit.x)*step, unit.y + (pull.y-unit.y)*step));
+      pull.remaining -= dt;
+      if (pull.remaining <= 0 || !unit.alive) delete unit.chainPull;
+    }
+    const shadow = unit.phantom;
+    if (!shadow) continue;
+    const age = world.elapsedTime - shadow.start;
+    if (!unit.alive || age >= 2.85) { delete unit.phantom; continue; }
+    const progress = Math.min(1, age / .85);
+    shadow.x = shadow.fromX + (shadow.toX-shadow.fromX)*progress;
+    shadow.y = shadow.fromY + (shadow.toY-shadow.fromY)*progress;
+  }
+}
+
+export function swapShadow(world, unit) {
+  if (isImmobilized(unit)) return {ok:false,reason:'rooted'};
+  const start = {x:unit.x, y:unit.y};
+  const shadow = unit.phantom;
+  const end = getMovementDestination(world, unit, shadow.x, shadow.y);
+  delete unit.phantom;
+  unit.recallEnd = null;
+  unit.moveTarget = null;
+  Object.assign(unit,end);
+  unit.visualEvent = {type:'cast',slot:'E',phase:'release',time:world.elapsedTime,duration:.3};
+  slash(world,start,end,'swap');
+  for (const enemy of world.getEnemiesOf(unit.team)) {
+    if (canTargetUnit(world,unit,enemy) && projectPointOntoSegment(enemy.x,enemy.y,start.x,start.y,end.x,end.y).dist <= enemy.radius + 15)
+      dealDamage(world,unit,enemy,unit.def.abilities.E.baseDamage,'magic');
+  }
+  return {ok:true};
+}
+
+export function castArin(world, unit, slot, rank, payload) {
+  const ab = unit.def.abilities[slot];
+  const target = slot === 'R' ? world.findUnitById(payload.targetId) : payload;
+  const aim = normalize((target.x ?? unit.x)-unit.x, (target.y ?? unit.y)-unit.y);
+  const dir = aim.len ? aim : {x:Math.cos(unit.facing), y:Math.sin(unit.facing)};
+  const values = getAbilityValues(unit,slot,rank);
+  if (slot === 'Q' || slot === 'W') {
+    const launchFacing = Math.atan2(dir.y,dir.x);
+    unit.visualEvent.shotFacing = launchFacing;
+    world.projectiles.push(createProjectile({launchFacing, kind:'skillshot', abilityKey:'arin_'+slot, ownerId:unit.id,
+      team:unit.team, rank, damage:values.damage, markDamage:values.empoweredDamage, spawnedAt:world.elapsedTime,
+      x:unit.x, y:unit.y, startX:unit.x, startY:unit.y, vx:dir.x, vy:dir.y,
+      speed:ab.projectileSpeed, radius:ab.projectileRadius, maxRange:ab.range}));
+  } else if (slot === 'E') {
+    const end = getMovementDestination(world,unit,unit.x+dir.x*ab.range,unit.y+dir.y*ab.range);
+    unit.phantom = {x:unit.x,y:unit.y,fromX:unit.x,fromY:unit.y,toX:end.x,toY:end.y,start:world.elapsedTime};
+  } else if (!isImmobilized(unit)) {
+    const end = getMovementDestination(world,unit,unit.x+dir.x*ab.dashDistance,unit.y+dir.y*ab.dashDistance);
+    slash(world,unit,end,'ultimate');
+    Object.assign(unit,end);
+    dealDamage(world,unit,target,values.damage+.2*(computeUnitStats(target).maxHp-target.hp),'magic');
+    if (!target.alive) slash(world,target,target,'finish');
+  }
+}
+
+export function arinProjectileHit(world, projectile, target, owner) {
+  dealDamage(world,owner,target,projectile.damage,'magic');
+  if (!target.alive || target.kind === 'structure') return;
+  if (projectile.abilityKey === 'arin_Q') {
+    applyTimedEffect(target,{type:'kunaiMark',tag:owner.id,remaining:3,damage:projectile.markDamage,
+      speed:owner.def.abilities.Q.speedBonus[projectile.rank-1]});
+  } else {
+    const dir = normalize(owner.x-target.x,owner.y-target.y);
+    const length = Math.max(0,Math.min(100,dist(owner,target)-owner.radius-target.radius));
+    target.chainPull = {x:target.x+dir.x*length,y:target.y+dir.y*length,remaining:.16};
+    applyTimedEffect(target,{type:'slow',tag:'kama',remaining:1,pct:.3});
+  }
+}

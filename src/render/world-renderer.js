@@ -1,3 +1,4 @@
+import { drawShadowProjectile, drawShadowStatus, drawShadowSlash, drawPhantom } from './shadow-effects.js';
 import { drawRecallAura, drawRecallCircle, drawRecallTransit } from './recall-effects.js';
 import { drawChemicalPierce, drawToxinOrbit } from './chemical-effects.js';
 /**
@@ -64,6 +65,7 @@ export class WorldRenderer {
         (world.elapsedTime - c.visualEvent?.time < 2.4)),
     ].sort((a, b) => a.y - b.y);
 
+    for (const c of world.champions) if (c.alive && c.phantom) drawPhantom(ctx,c);
     for (const u of units) {
       if (u.id === world.selectedTargetId) {
         this.drawSelectionRing(ctx, u);
@@ -74,6 +76,7 @@ export class WorldRenderer {
       else if (u.kind === 'structure') this.drawStructure(ctx, world, u);
       else if (u.kind === 'minion') this.drawMinion(ctx, world, u);
       else if (u.kind === 'champion') this.drawChampion(ctx, world, u);
+      drawShadowStatus(ctx,world,u,u.kind === 'champion' ? getChampionDrawHeight(u.championId) : 55);
       ctx.restore();
     }
 
@@ -446,7 +449,8 @@ export class WorldRenderer {
 
   drawProjectiles(ctx, world) {
     for (const projectile of world.projectiles) {
-      drawCombatProjectile(ctx, world, projectile);
+      if (projectile.abilityKey?.startsWith('arin_')) drawShadowProjectile(ctx,world,projectile,this.championSprite.states.get(world.findUnitById(projectile.ownerId)));
+      else drawCombatProjectile(ctx, world, projectile);
     }
   }
 
@@ -457,7 +461,8 @@ export class WorldRenderer {
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      if (v.type === 'recallDeparture' || v.type === 'recallArrival') {
+      if (v.type === 'shadowSlash') drawShadowSlash(ctx,v,t);
+      else if (v.type === 'recallDeparture' || v.type === 'recallArrival') {
         drawRecallTransit(ctx, v, t);
       } else if (v.type === 'ability') {
         drawAbilityEffect(ctx, v, t);

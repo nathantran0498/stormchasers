@@ -1,3 +1,4 @@
+import { passiveTier } from '../data/champions/arin.js';
 import { minionGold, removeInventorySlot } from './equipment.js';
 /**
  * Combat system: basic attacks, damage application, healing, XP/leveling,
@@ -22,7 +23,7 @@ import {
   computeUnitStats,
   getReevaPenetratingAdMultiplier,
 } from './stats.js';
-import { applyToxinStacks, cancelPendingAction, isActionLocked, isUntargetable } from './status-effects.js';
+import { applyTimedEffect, applyToxinStacks, cancelPendingAction, isActionLocked, isUntargetable } from './status-effects.js';
 
 export function isStructureProtected(world, structure) {
   if (!structure.requiresId) return false;
@@ -137,7 +138,26 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
 
   if (finalDamage <= 0) return 0;
 
+  let kunaiMark;
+  if (attacker?.championId === 'arin' && attacker.alive && !options.markProc) {
+    if ((attacker.embraceReadyAt ?? 0) <= world.elapsedTime) {
+      const tier = passiveTier(attacker.level);
+      const heal = 15 + 5*(attacker.level-1) + (.03+.01*tier)*(attackerStats.maxHp-attacker.hp);
+      healUnit(world,attacker,heal);
+      attacker.embraceReadyAt = world.elapsedTime + attacker.def.abilities.P.cooldown[tier];
+    }
+    kunaiMark = target.effects?.find(e => e.type === 'kunaiMark' && e.tag === attacker.id);
+    if (kunaiMark) {
+      target.effects = target.effects.filter(e => e !== kunaiMark);
+      applyTimedEffect(attacker,{type:'msBonus',tag:'dark_kunai',remaining:2,pct:kunaiMark.speed});
+      world.pushVfx({type:'shadowSlash',style:'mark',x:target.x,y:target.y,endX:target.x,endY:target.y,duration:.32});
+    }
+  }
   const damageDealt = Math.min(target.hp, finalDamage);
+  if (target.championId === 'arin' && !target.isPlayer && attacker?.kind === 'champion' &&
+      attacker.team !== target.team && dist(attacker,target) <= target.def.abilities.W.range) {
+    target.approachDamage = (target.approachDamage ?? 0) + damageDealt;
+  }
   target.hp = Math.max(0, target.hp - finalDamage);
   if (target.recallEnd != null) target.recallEnd = null;
   if (target.inventory?.includes('shield')) target.shieldHealAt = world.elapsedTime + 8;
@@ -206,6 +226,7 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
     handleUnitDeath(world, target, attacker);
   }
 
+  if (kunaiMark && target.alive) dealDamage(world,attacker,target,kunaiMark.damage,'magic',{markProc:true});
   return finalDamage;
 }
 
@@ -458,7 +479,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
     y: attacker.y,
     angle: attacker.facing,
     radius: stats.attackRange * 0.85,
-    color: slaytherW ? '#ffd27a' : '#ff906e',
+    color: attacker.championId === 'arin' ? '#d5a4ff' : slaytherW ? '#ffd27a' : '#ff906e',
     duration: 0.22,
   });
 

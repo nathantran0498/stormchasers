@@ -2,6 +2,7 @@
  * Data-driven ability validation, casting, skillshots, ground zones, and leaps.
  */
 
+import { castArin, arinProjectileHit, swapShadow } from './arin.js';
 import { DAMAGE_TYPES, getMaxRankAtLevel, TARGET_TYPES } from '../data/constants.js';
 import {
   angleBetween,
@@ -59,6 +60,8 @@ export function canCastAbility(world, champion, slot, payload = {}) {
   if (world.phase !== 'playing' || !champion || !champion.alive || (isActionLocked(champion) && champion.pendingAction?.kind !== 'attack')) return { ok: false, reason: 'locked' };
   const rank = champion.ranks[slot];
   if (rank <= 0) return { ok: false, reason: 'unlearned' };
+  if (champion.championId === 'arin' && slot === 'E' && champion.phantom)
+    return isImmobilized(champion) ? {ok:false, reason:'rooted'} : {ok:true};
   if (champion.cooldowns[slot] > 0) return { ok: false, reason: 'cooldown' };
 
   const cost = getAbilityCost(champion, slot);
@@ -87,6 +90,10 @@ export function canCastAbility(world, champion, slot, payload = {}) {
 export function castAbility(world, champion, slot, payload = {}) {
   const check = canCastAbility(world, champion, slot, payload);
   if (!check.ok) return check;
+  if (champion.championId === 'arin' && slot === 'E' && champion.phantom) {
+    cancelPendingAction(champion);
+    return swapShadow(world,champion);
+  }
   champion.recallEnd = null;
 
   const rank = champion.ranks[slot];
@@ -138,6 +145,7 @@ function releaseAbility(world, champion, slot, rank, payload) {
   const ab = champion.def.abilities[slot];
   const stats = computeUnitStats(champion);
   const key = `${champion.championId}_${slot}`;
+  if (champion.championId === 'arin') return castArin(world,champion,slot,rank,payload);
   switch (key) {
     case 'annalita_Q':
       castAnnalitaQ(world, champion, ab, rank, stats, payload);
@@ -440,6 +448,7 @@ function castReevaR(world, caster, ab, rank, stats) {
 
 export function onAbilityProjectileHit(world, proj, target, owner) {
   if (!owner) return;
+  if (proj.abilityKey?.startsWith('arin_')) return arinProjectileHit(world,proj,target,owner);
   world.pushVfx({ type: 'impact', style: owner.championId, x: target.x, y: target.y, radius: 38, duration: 0.35 });
 
   if (proj.abilityKey === 'annalita_Q') {

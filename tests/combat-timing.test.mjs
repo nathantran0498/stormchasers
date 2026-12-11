@@ -91,7 +91,7 @@ test('CC and death cancel casts without delayed ghost effects after respawn', ()
   }
 });
 
-test('Annalita Q travels its fixed distance over one second and hits progressively once', () => {
+test('Annalita Q travels its fixed distance over 0.785 seconds and hits progressively once', () => {
   const world = setup('annalita', 150);
   castAbility(world, world.player, 'Q', { x: 1001 + MAP_SHIFT, y: 1800 + MAP_SHIFT });
   advance(world, 0.29);
@@ -99,20 +99,21 @@ test('Annalita Q travels its fixed distance over one second and hits progressive
   advance(world, 0.01);
   const wave = world.projectiles[0];
   assert.equal(wave.kind, 'frostWave');
-  assert.equal(wave.maxRange, 310);
-  assert.equal(wave.speed, 310);
-  assert.equal(wave.radius * 2, 70);
+  assert.equal(wave.maxRange, 375);
+  assert.equal(wave.speed, 375 / .785);
+  assert.equal(wave.radius * 2, 85);
   advance(world, 0.2);
   assert.equal(world.enemyBot.hp, world.enemyBot.def.stats.maxHp);
-  advance(world, 0.2);
-  assert.equal(world.enemyBot.hp, world.enemyBot.def.stats.maxHp);
-  advance(world, 0.1);
+  advance(world, 0.15);
   assert.ok(world.enemyBot.hp < world.enemyBot.def.stats.maxHp);
   assert.equal(wave.hitIds.size, 1);
   const hp = world.enemyBot.hp;
-  advance(world, 0.5);
+  advance(world, .43);
+  world.step(.004);
+  assert.ok(world.projectiles.includes(wave));
+  world.step(.001);
   assert.equal(world.projectiles.length, 0);
-  assert.ok(Math.abs(wave.traveled - 310) < 1e-8);
+  assert.ok(Math.abs(wave.traveled - 375) < 1e-8);
   assert.ok(world.enemyBot.hp >= hp);
 });
 
@@ -249,9 +250,9 @@ test('new cast boundaries and exact wave lifespan are respected', () => {
   castAbility(q, q.player, 'Q', { x: 1010 + MAP_SHIFT, y: 1800 + MAP_SHIFT });
   advance(q, 0.3);
   assert.equal(q.projectiles[0].traveled, 0);
-  advance(q, 0.99);
+  advance(q, 0.78);
   assert.equal(q.projectiles.length, 1);
-  advance(q, 0.01);
+  q.step(.005);
   assert.equal(q.projectiles.length, 0);
 });
 
@@ -294,5 +295,18 @@ test('Slayther can continue and redirect movement during Q and E, then hits from
     advance(world, .01);
     assert.equal(player.pendingAction, null);
     assert.ok(slot === 'Q' ? enemyBot.hp < hp : hasStatus(enemyBot, 'armorShred'));
+  }
+});
+
+test('Annalita Q grazes the lateral edge of the 85-unit strip and misses just outside it', () => {
+  for (const [offset, expectedHit] of [[-.01, true],[.01, false]]) {
+    const world = setup('annalita', 340);
+    const {player, enemyBot} = world;
+    enemyBot.y = player.y + 42.5 + enemyBot.radius + offset;
+    assert.ok(castAbility(world, player, 'Q', {x:player.x+375, y:player.y}).ok);
+    advance(world, .3);
+    const wave = world.projectiles[0];
+    advance(world, .79);
+    assert.equal(wave.hitIds.has(enemyBot.id), expectedHit);
   }
 });

@@ -1,7 +1,7 @@
 import { chargedRifleFrames } from './reeva-rifle.js';
 import { drawSlaytherClip } from './slayther-clips.js';
 import { drawAnnalitaClip } from './annalita-clips.js';
-import { ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
+import { ARIN_ACTIONS, ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
 import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
 import { resolveSpriteFacing } from './sprite-direction.js';
 import { hasStatus } from '../engine/status-effects.js';
@@ -78,7 +78,25 @@ export class ChampionSprite {
       lift = 0;
     }
     let frameBounds, neutralHeight;
-    if (unit.championId === 'annalita') {
+    if (unit.championId === 'arin') {
+      const position = looping ? phase / COLUMNS * 6 : Math.min(5, phase * 5 / 9);
+      state.arinFrame = position;
+      const frame = Math.floor(position);
+      const next = looping ? (frame + 1) % 6 : Math.min(5,frame + 1);
+      const ctx = this.blendContext;
+      const left = SIZE / 2 - 100, top = CHAMPION_FOOT_Y - 180;
+      ctx.clearRect(0,0,SIZE,SIZE);
+      ctx.save();
+      for (const [index, alpha] of [[frame,1-position+frame],[next,position-frame]]) {
+        ctx.globalAlpha = alpha;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(ARIN_ACTIONS.image,index*200,row*180,200,180,left,top,200,180);
+      }
+      ctx.restore();
+      frameBounds = {left,top,width:200,height:180};
+      neutralHeight = 140;
+      lift = 0;
+    } else if (unit.championId === 'annalita') {
       frameBounds = drawAnnalitaClip(this.blendContext, state, row, world.elapsedTime, event, stride / COLUMNS);
       neutralHeight = 192;
       lift = 0;
