@@ -215,6 +215,7 @@ export class InputController {
     const world = this.getWorld();
     if (!world) return;
     const point = this.uiState.mouseWorld;
+    if(world.player.possession)world.player.possession.exit={x:point.x,y:point.y};
     const enemy = this.pickUnitAt(world, point.x, point.y, { enemiesOnly: true });
     this.canvas.classList.toggle('cursor-attack', Boolean(enemy && canTargetUnit(world, world.player, enemy)));
     this.canvas.classList.toggle('cursor-cast', Boolean(this.uiState.pendingCastSlot));
@@ -335,13 +336,13 @@ export class InputController {
 
   pickUnitAt(world, wx, wy, { enemiesOnly = false, alliesOnly = false, championsOnly = false } = {}) {
     const candidates = world.getAllUnits().filter((u) => {
-      if (!u.alive || isUntargetable(u)) return false;
+      if (u.id===world.player.possession?.hostId || !u.alive || isUntargetable(u)) return false;
       if (alliesOnly && u.team !== world.player.team) return false;
       if (enemiesOnly && u.team === world.player.team) return false;
       if (championsOnly && u.kind !== 'champion') return false;
       const pickPad = u.kind === 'structure' ? 12 : 16;
       const spriteHeight = (u.kind === 'structure' ? (u.structureKind === 'nexus' ? NEXUS_DRAW_SIZE : TURRET_DRAW_HEIGHT)
-        : u.kind === 'minion' ? MINION_DRAW_HEIGHT * 0.9 : u.kind === 'champion' ? getChampionDrawHeight(u.championId) : 0) / GROUND_Y_SCALE;
+        : u.kind === 'minion' ? MINION_DRAW_HEIGHT * 0.9 : u.kind === 'champion' ? getChampionDrawHeight(u.championId) : u.kind==='voidStone'?44:0) / GROUND_Y_SCALE;
       if (spriteHeight > 0) {
         const halfWidth = u.kind === 'structure' ? u.radius + 12 : u.radius + 4;
         const centerY = u.structureKind === 'nexus'

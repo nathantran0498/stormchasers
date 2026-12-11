@@ -1,3 +1,4 @@
+import { updateVoid } from './azzann.js';
 import { shotRange } from './lesley.js';
 import { updateFencing } from './ciara.js';
 import { canOpenShop } from './equipment.js';
@@ -76,6 +77,7 @@ export class GameWorld {
 
     // Wave spawner state
     this.nextWaveTime = MINION_WAVE_CONFIG.initialDelay;
+    this.voidStones=[];
     this.waveCount = 0;
     this.pendingSpawns = [];
 
@@ -86,11 +88,12 @@ export class GameWorld {
   }
 
   getAllUnits() {
-    return [...this.champions, ...this.minions, ...this.structures];
+    return [...this.champions, ...this.minions, ...this.structures,...this.voidStones];
   }
 
   findUnitById(id) {
     if (!id) return null;
+    for(const s of this.voidStones)if(s.id===id)return s;
     for (const c of this.champions) if (c.id === id) return c;
     for (const m of this.minions) if (m.id === id) return m;
     for (const s of this.structures) if (s.id === id) return s;
@@ -98,7 +101,7 @@ export class GameWorld {
   }
 
   getEnemiesOf(team) {
-    const result = [];
+    const result = this.voidStones.filter(s=>s.alive && s.team!==team);
     for (const c of this.champions) if (c.alive && c.team !== team) result.push(c);
     for (const m of this.minions) if (m.alive && m.team !== team) result.push(m);
     for (const s of this.structures) if (s.alive && s.team !== team) result.push(s);
@@ -123,13 +126,15 @@ export class GameWorld {
   }
 
   issuePlayerMove(x, y) {
-    if (this.player.effects.some(e=>e.type==='taunt')) return;
-    if (this.phase !== 'playing' || !this.player.alive) return;
-    if (this.player.pendingAction?.kind === 'attack') cancelPendingAction(this.player);
-    if (actionBlocksMovement(this.player)) return;
-    this.player.attackTargetId = null;
-    this.player.recallEnd = null;
-    this.player.moveTarget = { x, y };
+    if(this.player.controllerId)return;
+    const actor=this.findUnitById(this.player.possession?.hostId) ?? this.player;
+    if (actor.effects.some(e=>e.type==='taunt')) return;
+    if (this.phase !== 'playing' || !actor.alive) return;
+    if (actor.pendingAction?.kind === 'attack') cancelPendingAction(actor);
+    if (actionBlocksMovement(actor)) return;
+    actor.attackTargetId = null;
+    actor.recallEnd = null;
+    actor.moveTarget = { x, y };
     this.pushVfx({
       type: 'moveClick',
       x,
@@ -141,27 +146,29 @@ export class GameWorld {
   }
 
   issuePlayerSelectAndAttack(targetUnit) {
-    if (this.player.effects.some(e=>e.type==='taunt')) return;
+    if(this.player.controllerId)return;
+    const actor=this.findUnitById(this.player.possession?.hostId) ?? this.player;
+    if (actor.effects.some(e=>e.type==='taunt')) return;
     if (!targetUnit) {
       this.selectedTargetId = null;
       return;
     }
     this.selectedTargetId = targetUnit.id;
-    if (this.player.pendingAction?.kind === 'attack' && this.player.pendingAction.targetId !== targetUnit.id) {
-      cancelPendingAction(this.player);
+    if (actor.pendingAction?.kind === 'attack' && actor.pendingAction.targetId !== targetUnit.id) {
+      cancelPendingAction(actor);
     }
-    if (this.phase !== 'playing' || !this.player.alive) return;
-    if (actionBlocksMovement(this.player)) return;
+    if (this.phase !== 'playing' || !actor.alive) return;
+    if (actionBlocksMovement(actor)) return;
 
-    if (canTargetUnit(this, this.player, targetUnit)) {
-      this.player.recallEnd = null;
-      this.player.attackTargetId = targetUnit.id;
-      this.player.moveTarget = null;
+    if (canTargetUnit(this, actor, targetUnit)) {
+      actor.recallEnd = null;
+      actor.attackTargetId = targetUnit.id;
+      actor.moveTarget = null;
     }
   }
 
   startRecall(p = this.player) {
-    if (this.phase !== 'playing' || !p.alive || p.effects.some(e=>e.type==='taunt') || p.recallEnd != null || isActionLocked(p) || isImmobilized(p)) return false;
+    if (p.possession || p.controllerId || this.phase !== 'playing' || !p.alive || p.effects.some(e=>e.type==='taunt') || p.recallEnd != null || isActionLocked(p) || isImmobilized(p)) return false;
     cancelPendingAction(p);
     p.moveTarget = null;
     p.attackTargetId = null;
@@ -170,11 +177,13 @@ export class GameWorld {
   }
 
   stopPlayerActions() {
-    if (!this.player || this.player.effects.some(e=>e.type==='taunt')) return;
-    this.player.recallEnd = null;
-    cancelPendingAction(this.player);
-    this.player.moveTarget = null;
-    this.player.attackTargetId = null;
+    if(this.player.controllerId)return;
+    const actor=this.findUnitById(this.player.possession?.hostId) ?? this.player;
+    if (!actor || actor.effects.some(e=>e.type==='taunt')) return;
+    actor.recallEnd = null;
+    cancelPendingAction(actor);
+    actor.moveTarget = null;
+    actor.attackTargetId = null;
   }
 
   step(dt) {
@@ -208,6 +217,7 @@ export class GameWorld {
     updateTempleMotion(this,clampedDt);
     updateFencing(this);
     updateAbilityCasts(this);
+    updateVoid(this);
     if (this.phase !== 'playing') {
       this.updateVfx(clampedDt);
       return;
@@ -295,7 +305,7 @@ export class GameWorld {
       if (!c.alive) {
         c.fountainElapsed = 0;
         c.respawnTimer -= dt;
-        if (c.respawnTimer <= 0) {
+        if (c.respawnTimer <= 0 && !this.voidStones.some(s=>s.ownerId===c.id)) {
           c.alive = true;
           c.visualEvent = null;
           c.pendingAction = null;
@@ -346,11 +356,11 @@ export class GameWorld {
         c.fountainElapsed = 0;
       }
 
-      if (actionBlocksMovement(c)) continue;
+      if (c.possession || actionBlocksMovement(c)) continue;
 
       // Player movement & basic attack target execution
       const taunter=this.findUnitById(c.effects.find(e=>e.type==='taunt')?.sourceId);
-      if (taunter?.alive || c.isPlayer) {
+      if (taunter?.alive || c.isPlayer || c.controllerId) {
         if (taunter?.alive) { c.attackTargetId=taunter.id; c.moveTarget=null; c.recallEnd=null; }
         if (c.attackTargetId) {
           const target = this.findUnitById(c.attackTargetId);

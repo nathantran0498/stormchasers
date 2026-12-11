@@ -39,7 +39,7 @@ function forcedMotion(unit) {
 }
 
 export function isUntargetable(unit) {
-  return hasStatus(unit, 'stasis');
+  return Boolean(unit.possession) || hasStatus(unit, 'stasis');
 }
 
 export function isImmobilized(unit) {

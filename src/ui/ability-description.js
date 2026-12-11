@@ -1,6 +1,6 @@
 import { passiveTier } from '../data/champions/arin.js';
 import { getAbilityValues } from '../engine/ability-values.js';
-import { getSlaytherArmorPen, getReevaToxinDpsPerStack } from '../engine/stats.js';
+import { computeUnitStats, getSlaytherArmorPen, getReevaToxinDpsPerStack } from '../engine/stats.js';
 
 export const formatDamage = (value) => String(Math.round(Math.max(0, value)));
 export const formatDistance = (value) => String(Number(Math.max(0, value).toFixed(1)));
@@ -15,6 +15,11 @@ export function describeAbility(champion, slot) {
   const damage = formatDamage;
   const percent = formatPercent;
   const descriptions = {
+    azzann_P: () => 'Leaves a void stone with 67.0% maximum health on death. If it survives 6s, revive at the stone with 67.0% maximum health. Cooldown 150s.',
+    azzann_Q: () => `Blinks up to 275 units, dealing ${damage(values.damage)} magic damage within 215 units of arrival.`,
+    azzann_W: () => `Every second, lose 1.0% maximum health and deal ${damage(values.damage)} plus ${percent(ability.healthRatio[rankIndex]+computeUnitStats(champion).abilityPower*.00005)} of each nearby enemy’s maximum health as magic damage. Turns off below 15.0% health.`,
+    azzann_E: () => `Deals ${damage(values.damage)} magic damage in a frontal cone and slows enemies hit by 30.0% for 1.5s.`,
+    azzann_R: () => `Controls an enemy champion for 3s. Its basic attacks deal 75.0% damage to its allies. Exit at the cursor and deal ${damage(values.damage)} plus ${percent(ability.missingRatio[rankIndex])} of its missing health as magic damage.`,
     lesley_P: () => `Bolster Shot extends attack range to ${champion.def.stats.attackRange*1.5} and deals ${30+15*(champion.level-1)} bonus physical damage, increased to ${45+20*(champion.level-1)} below 20.0% health. Champion kills refresh it.`,
     lesley_Q: () => `A seeking round deals ${damage(values.damage)} physical damage and marks the first enemy hit. The next attack on that enemy gains Bolster Shot independently of its cooldown.`,
     lesley_W: () => 'Reveals enemies within 550 units for 5s. Invisible units evade detection.',

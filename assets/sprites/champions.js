@@ -9,6 +9,7 @@ function portraitSvg(gradA, gradB, ring, emblem) {
 }
 
 export const CHAMPION_ASSETS = {
+  azzann:{splash:new URL('../art/splashes/Azzann.png',import.meta.url).href,portrait:new URL('../art/azzann-portrait.webp',import.meta.url).href,bodyColor:'#584365',coreColor:'#d3b5ee',weaponLabel:'Spectral claws'},
   lesley:{splash:new URL('../art/splashes/Lesley.png',import.meta.url).href,portrait:new URL('../art/lesley-portrait.webp',import.meta.url).href,bodyColor:'#52473e',coreColor:'#ffd09c',weaponLabel:'Repeating rifle'},
   ciara:{splash:new URL('../art/splashes/Ciara.png',import.meta.url).href,portrait:new URL('../art/ciara-portrait.webp',import.meta.url).href,bodyColor:'#9e3044',coreColor:'#ffd1bb',weaponLabel:'Rapier'},
   verosa:{splash:new URL('../art/splashes/Verosa.png',import.meta.url).href,portrait:new URL('../art/verosa-portrait.webp',import.meta.url).href,bodyColor:'#ad914f',coreColor:'#ffe6a3',weaponLabel:'Sword and shield'},

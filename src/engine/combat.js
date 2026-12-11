@@ -1,4 +1,5 @@
 import { trackMission } from './mission-stats.js';
+import { voidWound, leaveStone } from './azzann.js';
 import { shotRange, consumeBolster, steerSeekingRound } from './lesley.js';
 import { ciaraBasicHit, fencingHit } from './ciara.js';
 import { parriesFrom } from './status-effects.js';
@@ -38,7 +39,8 @@ export function isStructureProtected(world, structure) {
 
 export function canTargetUnit(world, attacker, target) {
   if (!target || !target.alive) return false;
-  if (attacker.team === target.team) return false;
+  const team=attacker.controllerId?world.findUnitById(attacker.controllerId)?.team:attacker.team;
+  if (attacker===target || team === target.team) return false;
   if (isUntargetable(target)) return false;
   if (target.kind === 'structure' && isStructureProtected(world, target)) return false;
   return true;
@@ -415,6 +417,8 @@ export function handleUnitDeath(world, victim, killer) {
   if (!victim.alive) return;
   cancelPendingAction(victim);
   victim.alive = false;
+  if(victim.kind==='voidStone')return;
+  if(victim.championId==='azzann')leaveStone(world,victim);
   if (victim.championId==='lesley') Object.assign(victim,{barrage:null,markedTarget:null,tempoShot:false,dashUntil:0});
   victim.visualEvent = { type: 'death', time: world.elapsedTime, duration: victim.kind === 'minion' ? MINION_DEATH_DURATION : victim.kind === 'structure' ? TURRET_DESTRUCTION_DURATION : 2.4 };
   victim.hp = 0;
@@ -608,6 +612,20 @@ export function updateBasicAttackWindups(world) {
 }
 
 function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
+  if(attacker.controllerId){
+    const caster=world.findUnitById(attacker.controllerId);
+    if(!caster?.alive)return;
+    const critical=Math.random()*100<stats.critChance;
+    const damage=.75*stats.attackDamage;
+    if(attacker.def.stats.projectileSpeed>0){
+      world.projectiles.push(createProjectile({kind:'basic',ownerId:caster.id,team:caster.team,targetId:target.id,
+        startX:attacker.x,startY:attacker.y,x:attacker.x,y:attacker.y,speed:attacker.def.stats.projectileSpeed,
+        radius:7,possessedRound:true,damage,critical,damageType:'physical',spawnedAt:world.elapsedTime}));
+    }else if(dealDamage(world,caster,target,damage*(critical?1.8:1),'physical',{basic:true,critical})>0){
+      voidWound(world,target,'vesselStrike');
+    }
+    return;
+  }
   // Check Slayther W empowerment
   const slaytherW = attacker.effects?.find((e) => e.type === 'slaytherW');
   // Check Reeva E empowerment
@@ -680,7 +698,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
 
   if (attacker.championId === 'ciara') {
     fencingHit(world,attacker,target,'thrust',attacker.visualEvent?.beat);
-  } else {
+  } else if(attacker.championId!=='azzann') {
     world.pushVfx({
     type: 'slash',
     style: attacker.championId ?? attacker.minionType,
@@ -697,6 +715,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
   }
   const postDamage = dealDamage(world, attacker, target, rawDmg * (critical ? 1.8 : 1), DAMAGE_TYPES.PHYSICAL, {basic:true, critical});
 
+  if(attacker.championId==='azzann' && postDamage>0)voidWound(world,target,'claw');
   if (attacker.championId==='ciara') ciaraBasicHit(world,attacker,target);
   if (slaytherW && postDamage > 0) {
     const healRatio =
@@ -753,8 +772,9 @@ export function resolveBasicAttackProjectileHit(world, proj, target) {
 
   const level = proj.bolsterLevel;
   const bolster = !level ? 0 : target.hp < .2 * computeUnitStats(target).maxHp ? 45+20*(level-1) : 30+15*(level-1);
-  dealDamage(world, attacker, target, proj.damage * (proj.critical ? 1.8 : 1) + bolster, proj.damageType, {basic:true, critical:proj.critical});
+  const dealt=dealDamage(world, attacker, target, proj.damage * (proj.critical ? 1.8 : 1) + bolster, proj.damageType, {basic:true, critical:proj.critical});
 
+  if(proj.possessedRound && dealt>0)voidWound(world,target,'vesselStrike');
   if (attacker && attacker.kind === 'champion' && attacker.championId === 'reeva') {
     applyToxinStacks(target, attacker, 1);
   }

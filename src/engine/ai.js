@@ -59,7 +59,7 @@ function findMinionTarget(world, minion, range) {
   );
   if (enemies.length === 0) return null;
 
-  const minions = enemies.filter((e) => e.kind === 'minion');
+  const minions = enemies.filter((e) => e.kind === 'minion' || e.kind==='voidStone');
   const structures = enemies.filter((e) => e.kind === 'structure');
   const champs = enemies.filter((e) => e.kind === 'champion');
   const candidates = minions.length ? minions : structures.length ? structures : champs;
@@ -76,7 +76,7 @@ export function updateTurretsAI(world, dt) {
     s.attackDamage = turretDamageAtLevel(averageLevel);
 
     const enemies = world.getEnemiesOf(s.team).filter(e =>
-      (e.kind === 'minion' || e.kind === 'champion') && canTargetUnit(world, s, e) && dist(s,e) <= s.attackRange);
+      (e.kind === 'minion' || e.kind === 'champion' || e.kind==='voidStone') && canTargetUnit(world, s, e) && dist(s,e) <= s.attackRange);
     const forced = enemies.find(e => e.id === s.forcedTargetId);
     if (!forced) s.forcedTargetId = null;
     const current = enemies.find(e => e.id === s.attackTargetId);
@@ -95,6 +95,7 @@ export function updateTurretsAI(world, dt) {
 }
 
 const builds = {
+  azzann:['amore','tome','orb','staff','brace'],
   lesley:['bow','crossbow','cutlass','dagger','greatsword'],
   ciara:['oak','cutlass','greatsword','crossbow'],
   verosa:['shield','watchplate','oathwall','cloak'],
@@ -152,20 +153,26 @@ function viableDive(world, bot, enemy, turret, stats) {
 
 export function updateBotChampionsAI(world, dt) {
   for (const bot of world.champions) {
-    if (bot.effects.some(e=>e.type==='taunt') || bot.isPlayer || !bot.alive || bot.recallEnd != null) continue;
+    if (bot.controllerId || bot.possession || bot.effects.some(e=>e.type==='taunt') || bot.isPlayer || !bot.alive || bot.recallEnd != null) continue;
     if (bot.championId==='barnard' && world.champions.some(ally=>ally.alive && ally.team===bot.team &&
         dist(bot,ally)<=bot.def.abilities.R.radius && ally.effects.some(e=>CONTROL_TYPES.has(e.type))) &&
         castAbility(world,bot,'R').ok) continue;
     if (actionBlocksMovement(bot)) continue;
     autoSpendSkillPoints(bot);
     const enemies = world.getEnemiesOf(bot.team);
+    const stone=enemies.find(e=>e.kind==='voidStone' && dist(bot,e)<450);
+    if(stone){
+      if(dist(bot,stone)<=computeUnitStats(bot).attackRange)tryBasicAttack(world,bot,stone);
+      else moveUnitToward(bot,stone.x,stone.y,computeUnitStats(bot).moveSpeed,dt,null,world);
+      continue;
+    }
     const rival = closestTo(bot, enemies.filter(e => e.kind === 'champion' && canTargetUnit(world, bot, e)));
     const purchase = nextPurchase(bot, world.champions.find(c => c.team !== bot.team));
     const atBase = canOpenShop(world, bot);
     if (atBase && purchase && purchase.price <= bot.gold) buyItem(world, purchase.key, bot);
 
     const stats = computeUnitStats(bot);
-    const hp = bot.hp / stats.maxHp, mana = bot.mana / stats.maxMana;
+    const hp = bot.hp / stats.maxHp, mana = stats.maxMana ? bot.mana / stats.maxMana : 1;
     const home = MAP_CONFIG.fountains[bot.team];
     const towardHome = (unit, offset) => {
       const dir = normalize(home.x - unit.x, home.y - unit.y);
@@ -261,6 +268,13 @@ function autoSpendSkillPoints(bot) {
 }
 
 function tryBotAbilities(world, bot, enemyChamp, stats, distToEnemy) {
+  if (bot.championId==='azzann'){
+    if(distToEnemy<=325 && enemyChamp.hp<computeUnitStats(enemyChamp).maxHp*.45 && castAbility(world,bot,'R',{targetId:enemyChamp.id}).ok)return;
+    if(distToEnemy<=215 && !bot.auraNext && bot.hp>stats.maxHp*.25 && castAbility(world,bot,'W').ok)return;
+    if(distToEnemy<=300 && castAbility(world,bot,'E',enemyChamp).ok)return;
+    if(distToEnemy>stats.attackRange && distToEnemy<=400)castAbility(world,bot,'Q',enemyChamp);
+    return;
+  }
   if (bot.championId==='lesley') {
     if (bot.barrage) return;
     if (distToEnemy < 180 && castAbility(world,bot,'R',{x:2*bot.x-enemyChamp.x,y:2*bot.y-enemyChamp.y}).ok) return;

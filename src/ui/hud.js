@@ -234,7 +234,7 @@ export class HudUI {
     let extra = '';
     if (slot !== 'P') {
       const displayRank = Math.max(1, rank);
-      extra += `<div class="tip-meta">${rank === 0 ? 'Rank 1 preview · ' : ''}Cooldown: ${ab.cooldown[displayRank - 1]}s • Cost: ${ab.cost[displayRank - 1]} Mana</div>`;
+      extra += `<div class="tip-meta">${rank === 0 ? 'Rank 1 preview · ' : ''}Cooldown: ${ab.cooldown[displayRank - 1]}s${player.def.resourceType==='None'?'':' • Cost: '+ab.cost[displayRank - 1]+' Mana'}</div>`;
     }
 
     tip.innerHTML = `
@@ -329,7 +329,8 @@ export class HudUI {
 
     // Health & Mana
     const hpPct = Math.max(0, Math.min(100, (player.hp / stats.maxHp) * 100));
-    const manaPct = Math.max(0, Math.min(100, (player.mana / stats.maxMana) * 100));
+    const manaPct = stats.maxMana?Math.max(0, Math.min(100, (player.mana / stats.maxMana) * 100)):0;
+    this.root.querySelector('.mana-bar').style.display=player.def.resourceType==='None'?'none':'';
     this.root.querySelector('#hud-hp-fill').style.width = `${hpPct}%`;
     this.root.querySelector('#hud-hp-text').textContent = `${Math.ceil(player.hp)} / ${stats.maxHp}`;
     this.root.querySelector('#hud-mana-fill').style.width = `${manaPct}%`;
@@ -378,7 +379,9 @@ export class HudUI {
 
       if (rank > 0) {
         costEl.textContent = dashAgain ? (cd>0?'WAIT':'RECAST') : ceaseFire ? 'STOP' : slot === 'E' && player.phantom ? 'SWAP' : `${cost}`;
-        costEl.classList.remove('hidden');
+        const toggle=player.championId==='azzann' && slot==='W';
+        if(toggle)costEl.textContent=player.auraNext?'ON':'OFF';
+        costEl.classList.toggle('hidden',player.def.resourceType==='None' && !toggle);
       } else {
         costEl.classList.add('hidden');
       }

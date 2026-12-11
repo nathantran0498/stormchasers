@@ -7,6 +7,7 @@ function championIcons(id) {
 }
 
 export const ABILITY_ICONS = {
+  azzann:championIcons('azzann'),
   lesley:championIcons('lesley'),
   ciara:championIcons('ciara'),
   verosa:championIcons('verosa'),

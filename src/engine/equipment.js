@@ -86,7 +86,7 @@ export function buyItem(world, key, p = world?.player) {
   (p.undoSlots ??= []).push(slot);
   if (components.length) (p.recipeUndo ??= {})[slot] = components;
   p.hp = Math.max(1,p.hp + hp);
-  p.mana = Math.max(0,p.mana + mana);
+  p.mana = p.def?.resourceType==='None'?0:Math.max(0,p.mana + mana);
   if (key === 'shield' && p.shieldHealAt == null) p.shieldHealAt = world.elapsedTime + 8;
   return true;
 }
@@ -131,7 +131,7 @@ function returnItem(world, slot, fullRefund) {
     if (part.components) p.recipeUndo[part.slot] = part.components;
   }
   p.hp = Math.max(1,hp);
-  p.mana = Math.max(0,mana);
+  p.mana = p.def?.resourceType==='None'?0:Math.max(0,mana);
   if (item.key === 'shield' && !p.inventory.includes('shield')) delete p.shieldHealAt;
   if (item.key === 'amore' && !p.inventory.includes('amore')) p.manaRegenUntil = 0;
   return true;

@@ -1,3 +1,4 @@
+import {drawVoidGround,drawVoidGroundEvent,drawVoidBody,drawIncubation,drawVoidBurst} from './void-effects.js';
 import {drawTempoBuff,drawTempoPlate,drawSurveyMarker,drawFrontierEvent,drawSeekingTrail} from './frontier-effects.js';
 import { drawFrenzyPetals, drawFlourishEmblem, drawCrescendoSlow, drawBallroom, drawFencingEvent, drawFencingStance } from './fencing-effects.js';
 import { drawSweepGround, drawSolarSeal, drawRadiantStatus, drawRadiantEvent, drawRadiantMark } from './radiant-effects.js';
@@ -70,10 +71,12 @@ export class WorldRenderer {
       if (event.type === 'ballroom' || event.type === 'duetCrossing') drawBallroom(ctx,event);
     }
     for (const c of world.champions) {
+      drawVoidGround(ctx,world,c);
       if (c.alive && c.championId==='verosa' && c.pendingAction?.slot==='R')
         drawSolarSeal(ctx,c,world.elapsedTime);
     }
     for (const effect of world.vfx) {
+      if(effect.type==='void' && (effect.style==='cone' || effect.style==='shift'))drawVoidGroundEvent(ctx,effect,effect.elapsed/effect.duration);
       if (effect.type==='radiant' && effect.style==='E') drawSweepGround(ctx,effect);
       if (effect.type==='exorcism' && effect.slot==='R') drawCleanseGround(ctx,effect);
       if (effect.type === 'templeImpact') drawTempleGround(ctx,effect);
@@ -86,11 +89,11 @@ export class WorldRenderer {
 
     // Draw structures, minions, champions sorted by Y for crisp overlap
     const units = [
-      ...world.structures,
+      ...world.structures,...world.voidStones,
       ...world.zones.filter(z => z.kind === 'pillar_of_ice'),
       ...world.minions.filter((m) => m.alive || world.elapsedTime - m.visualEvent?.time < m.visualEvent?.duration),
-      ...world.champions.filter((c) => c.alive ||
-        (world.elapsedTime - c.visualEvent?.time < 2.4)),
+      ...world.champions.filter((c) => (!c.possession || world.elapsedTime-c.possession.start<.2) && (c.alive ||
+        (world.elapsedTime - c.visualEvent?.time < 2.4))),
     ].sort((a, b) => a.y - b.y);
 
     for (const c of world.champions) if (c.alive && c.phantom) drawPhantom(ctx,c);
@@ -103,7 +106,9 @@ export class WorldRenderer {
       const air=u.effects?.find(e=>e.type==='airborne');
       if (air) ctx.translate(0,-48*Math.sin(Math.PI*air.remaining/air.duration));
       if (u.templeLeap) ctx.translate(0,-70*Math.sin(Math.PI*(world.elapsedTime-u.templeLeap.start)/u.templeLeap.duration));
-      if (u.kind === 'pillar_of_ice') drawSolidPillar(ctx, u);
+      if(u.kind==='voidStone'){
+        drawIncubation(ctx,u,world.elapsedTime);
+      }else if (u.kind === 'pillar_of_ice') drawSolidPillar(ctx, u);
       else if (u.kind === 'structure') this.drawStructure(ctx, world, u);
       else if (u.kind === 'minion') this.drawMinion(ctx, world, u);
       else if (u.kind === 'champion') this.drawChampion(ctx, world, u);
@@ -121,10 +126,13 @@ export class WorldRenderer {
 
     // Overhead unit bars rendered on top of sprites
     for (const u of units) {
-      if (!u.alive) continue;
+      if (!u.alive || u.possession) continue;
       ctx.save();
       keepArtworkUpright(ctx, u.x, u.y);
-      if (u.kind === 'structure') this.drawStructureBar(ctx, world, u);
+      if(u.kind==='voidStone'){
+        ctx.fillStyle='#22172c';ctx.fillRect(u.x-20,u.y-55,40,4);
+        ctx.fillStyle='#bb8ce9';ctx.fillRect(u.x-20,u.y-55,40*u.hp/u.maxHp,4);
+      }else if (u.kind === 'structure') this.drawStructureBar(ctx, world, u);
       else if (u.kind === 'minion') this.drawMinionBar(ctx, u);
       else if (u.kind === 'champion') this.drawChampionBar(ctx, world, u);
       ctx.restore();
@@ -377,6 +385,7 @@ export class WorldRenderer {
     this.championSprite.draw(ctx, world, c);
     ctx.restore();
     if (c.alive && c.championId==='verosa') drawRadiantStatus(ctx,c,world.elapsedTime,this.championSprite.states.get(c)?.direction ?? 1);
+    drawVoidBody(ctx,c,world,this.championSprite.states.get(c));
     drawRitualStatus(ctx,c,height,world.elapsedTime);
     if(c.championId==='antares') drawTempleArmor(ctx,world,c,this.championSprite);
     if (toxin) drawToxinOrbit(ctx, c, toxin, height, world.elapsedTime, true);
@@ -458,10 +467,10 @@ export class WorldRenderer {
     rim.addColorStop(1, '#544937');
     ctx.fillStyle = rim;
     ctx.beginPath();
-    ctx.roundRect(x - 3, y - 2, w + 6, 18, [4, 2, 4, 2]);
+    ctx.roundRect(x - 3, y - 2, w + 6, stats.maxMana?18:13, [4, 2, 4, 2]);
     ctx.fill();
     ctx.fillStyle = '#101c25';
-    ctx.fillRect(x - 1, y - 1, w + 2, 16);
+    ctx.fillRect(x - 1, y - 1, w + 2, stats.maxMana?16:11);
 
     const hpRatio = Math.max(0, Math.min(1, c.hp / stats.maxHp));
     const health = ctx.createLinearGradient(0, y, 0, y + 9);
@@ -568,7 +577,8 @@ export class WorldRenderer {
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      if (v.type==='frontier') drawFrontierEvent(ctx,v,t);
+      if(v.type==='void')drawVoidBurst(ctx,world,v,t);
+      else if (v.type==='frontier') drawFrontierEvent(ctx,v,t);
       else if (v.type === 'fencing') drawFencingEvent(ctx,v,t);
       else if (v.type==='radiant') drawRadiantEvent(ctx,world,v,t);
       else if (v.type==='wardStream') drawWardStream(ctx,v,t);

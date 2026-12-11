@@ -54,7 +54,7 @@ export function computeUnitStats(unit) {
     const growthFactor = levelsGained * (0.7195 + 0.0165 * levelsGained);
 
     const maxHp = Math.round(s.maxHp + bonus.hp + s.hpPerLevel * growthFactor);
-    const maxMana = Math.round(s.maxMana + bonus.mp + s.manaPerLevel * growthFactor);
+    const maxMana = unit.def.resourceType==='None'?0:Math.round(s.maxMana + bonus.mp + s.manaPerLevel * growthFactor);
     const hpRegen = s.hpRegen + s.hpRegenPerLevel * growthFactor;
     const manaRegen = (s.manaRegen + s.manaRegenPerLevel * growthFactor) * (1 + bonus.manaRegenPct / 100);
     const attackDamage = s.attackDamage + bonus.ad + s.adPerLevel * growthFactor;

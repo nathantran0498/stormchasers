@@ -30,7 +30,7 @@ export function championMarkup(c) {
   const art = getChampionAsset(c.id);
   return `<main class="cd-main"><a href="#champions" class="cd-back">← All champions</a>
     <section class="cd-profile"><img class="cd-art" src="${art.splash ?? art.portrait}" alt="${c.name}">
-    <div><small>${c.role}</small><h1>${c.name}</h1><h2>${c.title}</h2><p>${bios[c.id]}</p>${c.id==='antares' ? '<blockquote>“He was not a knight who has survived the ages. He was something the ages themselves have failed to bury!” <cite>— Anonymous survived explorer</cite></blockquote>' : ''}</div></section>
+    <div><small>${c.role}</small><h1>${c.name}</h1><h2>${c.title}</h2><p>${c.biography ?? bios[c.id]}</p>${c.id==='antares' ? '<blockquote>“He was not a knight who has survived the ages. He was something the ages themselves have failed to bury!” <cite>— Anonymous survived explorer</cite></blockquote>' : ''}</div></section>
     <section class="cd-kit"><h2>Abilities</h2>${['P','Q','W','E','R'].map(slot=>{
       const overview=getAbilityOverview(c.id,slot);
       return `<article><img src="${getAbilityIcon(c.id,slot)}" alt=""><div><small>${slot==='P'?'Passive':slot} · ${overview.targeting}</small>

@@ -4,7 +4,7 @@ import { CIARA_BLADE } from '../../assets/sprites/ciara-blade.js';
 import { chargedRifleFrames } from './reeva-rifle.js';
 import { drawSlaytherClip } from './slayther-clips.js';
 import { drawAnnalitaClip } from './annalita-clips.js';
-import { LESLEY_BARRAGE, LESLEY_ACTIONS, CIARA_THRUSTS, CIARA_CASTS, CIARA_ACTIONS, VEROSA_ACTIONS, BARNARD_ACTIONS, ANTARES_ACTIONS, ARIN_ACTIONS, ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
+import { AZZANN_ACTIONS, LESLEY_BARRAGE, LESLEY_ACTIONS, CIARA_THRUSTS, CIARA_CASTS, CIARA_ACTIONS, VEROSA_ACTIONS, BARNARD_ACTIONS, ANTARES_ACTIONS, ARIN_ACTIONS, ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
 import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
 import { resolveSpriteFacing } from './sprite-direction.js';
 import { hasStatus } from '../engine/status-effects.js';
@@ -15,6 +15,7 @@ import { IDLE_BREATH_PERIOD } from './idle-breathing.js';
 const SHEETS = { annalita: ANNALITA_SHEET, slayther: SLAYTHER_SHEET, reeva: REEVA_SHEET };
 const CAST_ROWS = ACTION_ROWS;
 const SIX_FRAME_CLIPS = {
+  azzann: {sheet:AZZANN_ACTIONS,height:144},
   lesley: {sheet:LESLEY_ACTIONS, height:144},
   arin: {sheet:ARIN_ACTIONS, height:138},
   antares: {sheet:ANTARES_ACTIONS, height:124},
@@ -114,6 +115,12 @@ export class ChampionSprite {
       let sheet = clip.sheet;
       let sheetRow = row;
       let position = looping ? phase / COLUMNS * 6 : Math.min(5, phase * 5 / 9);
+      if(unit.championId==='azzann' && row===ACTION_ROWS.run)
+        position=2.6-1.4*Math.cos(stride/COLUMNS*Math.PI*2);
+      if(unit.championId==='azzann' && (row===ACTION_ROWS.attack || row===CAST_ROWS.Q || row===CAST_ROWS.R) && active)
+        position=event.phase==='windup'?3.5*Math.min(1,age/event.windup):3.5+1.5*Math.min(1,age/event.duration);
+      if(unit.championId==='azzann' && row===CAST_ROWS.W && active)position=5*Math.min(1,age/event.duration);
+      if(unit.championId==='azzann' && row===CAST_ROWS.R && event.emerging)position=5*(1-Math.min(1,age/event.duration));
       if (unit.championId==='lesley' && (row===ACTION_ROWS.attack || row===CAST_ROWS.Q || (row===CAST_ROWS.E && !unit.barrage)) && active) {
         position=event.slot==='R' ? 0 : event.phase==='windup' ? 3*Math.min(1,age/event.windup) : 3+2*Math.min(1,age/event.duration);
       }
@@ -211,10 +218,30 @@ export class ChampionSprite {
       const t=Math.min(1,(world.elapsedTime-unit.ritualMotion.start)/unit.ritualMotion.duration);
       lift+=Math.sin(Math.PI*t)*34;
     }
+    if(unit.championId==='azzann' && unit.alive)lift+=9+2*Math.sin(world.elapsedTime*2.5);
     state.poseLift = lift;
     const scale = getChampionDrawHeight(unit.championId) / neutralHeight;
     ctx.save();
     ctx.translate(unit.x, unit.y - lift);
+    if(unit.controllerId && moving){
+      const jerk=Math.max(0,Math.sin(world.elapsedTime*12))**8;
+      ctx.translate(direction*jerk*1.6,-jerk);ctx.rotate(direction*jerk*.018);
+    }
+    if(unit.championId==='azzann' && unit.alive){
+      const rise=Math.min(1,(world.elapsedTime-(unit.reformedAt ?? -Infinity))/.55);
+      if(rise<1){ctx.translate(0,10*(1-rise));ctx.scale(.58+.42*rise,.18+.82*rise);ctx.globalAlpha*=.25+.75*rise;}
+      if(active && event.emerging && event.origin){
+        const remain=(1-Math.min(1,age/event.duration))**2;
+        ctx.translate((event.origin.x-unit.x)*remain,((event.origin.y-unit.y)*GROUND_Y_SCALE-18)*remain);
+        ctx.globalAlpha*=1-remain*.8;
+      }
+      if(unit.pendingAction?.slot==='Q')ctx.globalAlpha*=1-.78*Math.min(1,age/unit.def.abilities.Q.castTime);
+    }
+    if(unit.possession){
+      const t=Math.min(1,(world.elapsedTime-unit.possession.start)/.2);
+      ctx.translate((unit.possession.entry.x-unit.x)*(1-t),(unit.possession.entry.y-unit.y)*(1-t)*GROUND_Y_SCALE);
+      ctx.globalAlpha*=1-t*t;
+    }
     ctx.scale(direction, 1);
     if (!unit.alive) ctx.globalAlpha = Math.max(0, 1 - Math.max(0, age - 1.4));
     if(unit.championId==='lesley'){

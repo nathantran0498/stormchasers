@@ -2,6 +2,7 @@
  * Data-driven ability validation, casting, skillshots, ground zones, and leaps.
  */
 
+import { castAzzann } from './azzann.js';
 import { castLesley, updateBarrage } from './lesley.js';
 import { releaseCiara } from './ciara.js';
 import { releaseVerosa } from './verosa.js';
@@ -65,6 +66,11 @@ export function getAbilityMaxCooldown(champion, slot) {
 }
 
 export function canCastAbility(world, champion, slot, payload = {}) {
+  if(champion?.controllerId || champion?.possession)return {ok:false,reason:'possessed'};
+  if(champion?.championId==='azzann'){
+    if(slot==='W' && !champion.auraNext && champion.hp<computeUnitStats(champion).maxHp*.15)return {ok:false,reason:'health'};
+    if(slot==='Q' && isImmobilized(champion))return {ok:false,reason:'rooted'};
+  }
   if (champion?.effects.some(e=>e.type==='taunt')) return {ok:false,reason:'taunted'};
   if (world.phase !== 'playing' || !champion || !champion.alive || (isActionLocked(champion) && champion.pendingAction?.kind !== 'attack' && !(champion.championId==='barnard' && slot==='R'))) return { ok: false, reason: 'locked' };
   const rank = champion.ranks[slot];
@@ -154,7 +160,7 @@ export function castAbility(world, champion, slot, payload = {}) {
     }
   }
 
-  if ((champion.championId==='lesley' && ab.castTime===0) || (champion.championId==='barnard' && slot==='R') || (champion.championId==='ciara' && slot==='W')) {
+  if ((champion.championId==='azzann' && slot==='W') || (champion.championId==='lesley' && ab.castTime===0) || (champion.championId==='barnard' && slot==='R') || (champion.championId==='ciara' && slot==='W')) {
     champion.visualEvent={type:'cast',slot,phase:'release',time:world.elapsedTime,duration:.45};
     triggerCastEquipment(world,champion);
     releaseAbility(world,champion,slot,rank,payload);
@@ -202,6 +208,7 @@ function releaseAbility(world, champion, slot, rank, payload) {
   const ab = champion.def.abilities[slot];
   const stats = computeUnitStats(champion);
   const key = `${champion.championId}_${slot}`;
+  if(champion.championId==='azzann')return castAzzann(world,champion,slot,rank,payload);
   if (champion.championId === 'lesley') return castLesley(world,champion,slot,rank,payload);
   if (champion.championId === 'ciara') return releaseCiara(world,champion,slot,rank,payload);
   if (champion.championId === 'verosa') return releaseVerosa(world,champion,slot,rank,payload);

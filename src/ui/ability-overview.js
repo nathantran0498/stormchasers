@@ -1,3 +1,4 @@
+import { AZZANN } from '../data/champions/azzann.js';
 import { LESLEY } from '../data/champions/lesley.js';
 import { CIARA } from '../data/champions/ciara.js';
 import { VEROSA } from '../data/champions/verosa.js';
@@ -7,6 +8,8 @@ import { ARIN } from '../data/champions/arin.js';
 // Qualitative Champion Select copy follows the original English ability text.
 // In-game tooltips retain calculated damage and live combat values.
 const OVERVIEWS = {
+  azzann:Object.fromEntries(Object.entries(AZZANN.abilities).map(([slot,ab],i)=>
+    [slot,[['Self · Revival','Blink · Area','Toggle · Area','Cone · Slow','Single target · Possession'][i],ab.description]])),
   lesley:Object.fromEntries(Object.entries(LESLEY.abilities).map(([slot,ab],i)=>
     [slot,[['Empowered attack','Projectile · Physical damage','Area · Reveal','Directional barrage','Dash · Self buff'][i],ab.description]])),
   ciara:Object.fromEntries(Object.entries(CIARA.abilities).map(([slot,ab],i)=>

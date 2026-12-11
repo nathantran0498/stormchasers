@@ -2,6 +2,7 @@
  * Champion registry. Add new champion data modules here.
  */
 
+import { AZZANN } from './azzann.js';
 import { LESLEY } from './lesley.js';
 import { CIARA } from './ciara.js';
 import { VEROSA } from './verosa.js';
@@ -13,6 +14,7 @@ import { SLAYTHER } from './slayther.js';
 import { REEVA } from './reeva.js';
 
 export const CHAMPIONS = {
+  azzann:AZZANN,
   lesley:LESLEY,
   ciara:CIARA,
   verosa:VEROSA,
@@ -24,7 +26,7 @@ export const CHAMPIONS = {
   reeva: REEVA,
 };
 
-export const CHAMPION_LIST = [ANNALITA, SLAYTHER, REEVA, ARIN, ANTARES, BARNARD, VEROSA, CIARA, LESLEY];
+export const CHAMPION_LIST = [ANNALITA, SLAYTHER, REEVA, ARIN, ANTARES, BARNARD, VEROSA, CIARA, LESLEY, AZZANN];
 
 export function getChampionDef(id) {
   return CHAMPIONS[id] || null;

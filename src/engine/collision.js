@@ -33,7 +33,7 @@ function pushOutside(actor, obstacle, separation, angle) {
 }
 
 export function resolveBodyCollisions(world) {
-  const actors = [...world.champions, ...world.minions].filter(unit => unit.alive && !unit.activeLeap);
+  const actors = [...world.champions, ...world.minions].filter(unit => unit.alive && !unit.possession && !unit.activeLeap);
   const obstacles = [...solidObstacles(world)];
   // Several local passes handle a newly spawned group and contacts beside walls.
   for (let pass = 0; pass < 8; pass++) {
