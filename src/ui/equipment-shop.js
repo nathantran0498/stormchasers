@@ -12,7 +12,7 @@ const filters = [
   ['Attack speed', ['as'], 'M2 2q24 0 20 21l-3-3Q18 7 5 5z M3 5l16 16-1 1L2 6z M4 20L17 7l1 1L5 21z M14 6l6-2-2 6z'],
   ['Crit. chance', ['crit'], 'M13 1l1 7 7-3-4 7 6 2-8 2-3 7-2-7-8 2 5-6-5-4 8 1z'],
   ['Penetration', ['armorPen','magicPen','armorPenPct','magicPenPct'], 'M3 3h11l-5 8 3 1-5 6-4-5z M17 3h4v10l-9 9-3-2 7-10-3-1z'],
-  ['Health & regeneration', ['hp','hpRegen'], 'M8 2h8v6h6v8h-6v6H8v-6H2V8h6z'],
+  ['Health & regeneration', ['hp','hpRegen','lifeSteal'], 'M8 2h8v6h6v8h-6v6H8v-6H2V8h6z'],
   ['Mana & regeneration', ['mp','mpRegen','manaRegenPct'], 'M12 1C10 6 3 12 3 16a9 8 0 0 0 18 0c0-4-7-11-9-15z'],
 ];
 const roman = ['', 'I', 'II', 'III'];
@@ -29,7 +29,7 @@ export function equipmentArt(id) {
   return '<span aria-hidden="true" class="eq-art" style="background-position:'+ (id % 5 * 25) +'% '+ (Math.floor(id / 5) * 25) +'%"></span>';
 }
 export function statAmount(stat, value) {
-  return '+' + value + (['as','crit','armorPenPct','magicPenPct','manaRegenPct'].includes(stat) ? '%' : '');
+  return '+' + value + (['lifeSteal','as','crit','armorPenPct','magicPenPct','manaRegenPct'].includes(stat) ? '%' : '');
 }
 
 function tile(id) {

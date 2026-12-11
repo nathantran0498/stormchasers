@@ -91,6 +91,7 @@ export function computeUnitStats(unit) {
       attackDamage,
       abilityPower,
       armor,
+      lifeSteal: bonus.lifeSteal + (unit.inventory?.includes('bloodhearth') && unit.hp < maxHp / 2 ? 6 : 0),
       critChance: Math.min(100, bonus.crit),
       baseArmor,
       magicResist,

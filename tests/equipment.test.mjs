@@ -205,3 +205,78 @@ test('leaving the fountain clears refunds and a return visit permits sale for ex
   near(p.gold,387.5);
   assert.equal(sellItem(w,0),false);
 });
+
+test('life steal uses physical basic damage to health, including critical and low-health bonuses', () => {
+  for (const [key,critical,ratio] of [['garnetedge',false,.06],['bloodhearth',false,.18],
+      ['sanguinebow',false,.10],['sanguinebow',true,.16]]) {
+    const w=match(), p=w.player, t=w.enemyBot;
+    p.inventory=[key];p.hp=100;
+    dealDamage(w,p,t,20,'physical');
+    assert.equal(p.hp,100);
+    const damage=dealDamage(w,p,t,80,'physical',{basic:true,critical});
+    near(p.hp,100+damage*ratio);
+  }
+});
+
+test('dueling equipment procs grant speed, slow, mana after casting, and a shield on the triggering hit', async () => {
+  const {castAbility,updateAbilityCasts}=await import('../src/engine/ability-system.js');
+  const w=match(),p=w.player,t=w.enemyBot;
+  p.inventory=['twinwake','briarwheel','runewell'];p.ranks.W=1;p.hp=100;p.mana=200;
+  assert.ok(castAbility(w,p,'W').ok);w.elapsedTime=p.pendingAction.releaseAt;updateAbilityCasts(w);
+  const mana=p.mana;
+  dealDamage(w,p,t,10,'physical',{basic:true,critical:true});
+  assert.equal(p.mana,mana+35);
+  near(p.hp,100+.03*computeUnitStats(p).maxHp);
+  assert.ok(p.effects.some(e=>e.tag==='slipstream'));
+  assert.ok(t.effects.some(e=>e.tag==='briarSnare'));
+  dealDamage(w,p,t,10,'physical',{basic:true,critical:true});
+  assert.equal(p.mana,mana+35);
+  t.inventory=['veilwing'];t.hp=100;
+  dealDamage(w,p,t,90,'true');
+  assert.equal(t.hp,100);
+  assert.ok(t.effects.some(e=>e.type==='breakawayShield'));
+  assert.equal(t.breakawayReadyAt,w.elapsedTime+75);
+});
+
+test('Seamfinder uses current armor before penetration and applies the strongest passive once', () => {
+  const w=match('reeva'), p=w.player, t=w.enemyBot;
+  t.inventory=['linen','linen','linen','linen'];
+  const hit = multiplier => {
+    const stats = computeUnitStats(t);
+    near(dealDamage(w,p,t,50,'physical',{basic:true}),
+      calculateMitigatedDamage(50*multiplier,'physical',stats,computeUnitStats(p)));
+  };
+  assert.ok(computeUnitStats(t).armor >= 80);
+  p.inventory=['riftbodkin'];near(computeUnitStats(p).armorPenPct,.12);hit(1.05);
+  p.inventory.push('riftballista');hit(1.10);
+  t.effects.push({type:'armorShred',pct:.5,remaining:3});
+  hit(1);
+});
+
+test('Wardglass penetrates current MR and shares a single cast shield with Amber Ward', async () => {
+  const {castAbility,updateAbilityCasts}=await import('../src/engine/ability-system.js');
+  const w=match('annalita'), p=w.player, t=w.enemyBot;
+  p.inventory=['amberward','wardglass'];t.inventory=['cloak','cloak'];p.ranks.W=1;
+  near(computeUnitStats(p).magicPenPct,.30);
+  near(dealDamage(w,p,t,100,'magic'),10000/(100+.7*computeUnitStats(t).magicResist));
+  assert.ok(castAbility(w,p,'W',{x:p.x,y:p.y}).ok);
+  w.elapsedTime=p.pendingAction.releaseAt;updateAbilityCasts(w);
+  const shields=p.effects.filter(e=>e.tag==='amberVeil');
+  assert.equal(shields.length,1);near(shields[0].amount,65+.15*computeUnitStats(p).abilityPower);
+});
+
+test('Giantfall scales with enemy maximum Health and attack type before armor mitigation', () => {
+  for (const [hero,fraction] of [['reeva',.03],['slayther',.015]]) {
+    const w=match(hero), p=w.player, t=w.enemyBot;
+    p.inventory=['titanstring'];t.inventory=['brace','linen'];
+    const defender=computeUnitStats(t), attacker=computeUnitStats(p);
+    t.hp=defender.maxHp*.55;
+    for (const critical of [false,true]) {
+      const attack=critical ? 180 : 100;
+      const expected=calculateMitigatedDamage(attack+defender.maxHp*fraction,'physical',defender,attacker);
+      near(dealDamage(w,p,t,attack,'physical',{basic:true,critical}),expected);
+    }
+    near(dealDamage(w,p,t,10,'physical'),calculateMitigatedDamage(10,'physical',defender,attacker));
+    near(dealDamage(w,p,createMinion('melee','red'),10,'physical',{basic:true}),10);
+  }
+});

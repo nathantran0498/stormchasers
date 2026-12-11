@@ -1,6 +1,6 @@
 import { canTargetUnit, dealDamage } from './combat.js';
 import { getAbilityValues } from './ability-values.js';
-import { applyTimedEffect, isImmobilized } from './status-effects.js';
+import { empowerBasicAttacks, applyTimedEffect, isImmobilized } from './status-effects.js';
 import { getMovementDestination } from './collision.js';
 import { angleBetween, dist } from './math.js';
 
@@ -45,10 +45,11 @@ export function releaseCiara(world,c,slot,rank,point) {
   }else if(slot==='W') {
     c.effects.push({type:'retorquere',angle:c.facing,remaining:ab.duration});
   }else if(slot==='E'){
-    c.effects.push({type:'frenzy',charges:3,pct:ab.asBonus[rank-1],damage:values.damage,remaining:ab.duration});
+    empowerBasicAttacks(c,{type:'frenzy',charges:3,pct:ab.asBonus[rank-1],damage:values.damage,remaining:ab.duration});
   }else {
-    world.pushVfx({type:'ballroom', x:c.x, y:c.y, radius:ab.radius, lifetime:ab.duration, duration:ab.duration+.38});
-    c.effects.push({type:'duet',x:c.x,y:c.y,radius:ab.radius,inside:ab.inside[rank-1],outside:ab.outside[rank-1],remaining:ab.duration});
+    const duration = ab.duration[rank - 1];
+    world.pushVfx({type:'ballroom', x:c.x, y:c.y, radius:ab.radius, lifetime:duration, duration:duration+.38});
+    c.effects.push({type:'duet',x:c.x,y:c.y,radius:ab.radius,inside:ab.inside[rank-1],outside:ab.outside[rank-1],remaining:duration});
   }
 }
 

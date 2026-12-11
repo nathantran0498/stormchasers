@@ -167,6 +167,27 @@ function triggerSupportItems(world, owner, enemy, ap) {
   }
 }
 
+function triggerDuelingEquipment(world, attacker, target, stats, critical) {
+  const now = world.elapsedTime;
+  const items = attacker.inventory;
+  if (critical && items.includes('twinwake') && now >= (attacker.slipstreamReadyAt ?? 0)) {
+    applyTimedEffect(attacker,{type:'msBonus',tag:'slipstream',pct:.22,remaining:2},attacker);
+    attacker.slipstreamReadyAt = now + 4;
+  }
+  if (items.includes('briarwheel') && target.hp > 0 && now >= (attacker.briarReadyAt ?? 0) &&
+      (critical || target.hp < computeUnitStats(target).maxHp / 2)) {
+    applyTimedEffect(target,{type:'slow',tag:'briarSnare',pct:.25,remaining:1.5},attacker);
+    attacker.briarReadyAt = now + 5;
+  }
+  const glaive = items.includes('runewell');
+  if ((glaive || items.includes('wellhilt')) && attacker.effects.some(e => e.type === 'wellPrimed')) {
+    attacker.effects = attacker.effects.filter(e => e.type !== 'wellPrimed');
+    attacker.mana = Math.min(stats.maxMana,attacker.mana + (glaive ? 35 : 20));
+    if (glaive) healUnit(world,attacker,.03 * stats.maxHp);
+    attacker.wellReadyAt = now + 6;
+  }
+}
+
 function absorbShield(world, attacker, target, shield, damage) {
   const absorbed = Math.min(damage, shield.amount);
   if (target.kind === 'champion' && attacker?.kind === 'champion' && attacker.team !== target.team) {
@@ -189,6 +210,16 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
   const attackerStats = attacker ? computeUnitStats(attacker) : null;
 
   if (options.basic && target.kind === 'minion' && attacker?.inventory?.includes('amore')) rawAmount += 5;
+  if (options.basic && damageType === DAMAGE_TYPES.PHYSICAL && target.kind === 'champion' &&
+      attacker?.team !== target.team && defenderStats.armor >= 80) {
+    if (attacker?.inventory?.includes('riftballista')) rawAmount *= 1.10;
+    else if (attacker?.inventory?.includes('riftbodkin')) rawAmount *= 1.05;
+  }
+  if (options.basic && damageType === DAMAGE_TYPES.PHYSICAL && target.kind === 'champion' &&
+      attacker?.team !== target.team && attacker?.inventory?.includes('titanstring')) {
+    const fraction = attacker.def.attackType === 'ranged' ? .03 : .015;
+    rawAmount += defenderStats.maxHp * fraction;
+  }
   let finalDamage = options.isExecute
     ? rawAmount
     : calculateMitigatedDamage(rawAmount, damageType, defenderStats, attackerStats);
@@ -240,6 +271,18 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
       if (shield.amount <= 0) target.effects = target.effects.filter(e => e !== shield);
     }
   }
+  if (!options.isExecute && finalDamage > 0 && attacker?.kind === 'champion' && attacker.team !== target.team &&
+      target.inventory?.includes('veilwing') && target.hp-finalDamage < defenderStats.maxHp*.35 &&
+      world.elapsedTime >= (target.breakawayReadyAt ?? 0)) {
+    const shield = 140 + .08 * defenderStats.maxHp;
+    const absorbed = Math.min(shield,finalDamage);
+    finalDamage -= absorbed;
+    if (shield > absorbed) applyTimedEffect(target,{
+      type:'breakawayShield',shieldAgainst:'all',amount:shield-absorbed,remaining:3
+    },target);
+    applyTimedEffect(target,{type:'msBonus',tag:'breakaway',pct:.2,remaining:2},target);
+    target.breakawayReadyAt = world.elapsedTime + 75;
+  }
   if (finalDamage <= 0) {
     if (options.basic) basicHitRitual(world,attacker,target);
     return 0;
@@ -279,11 +322,19 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
   if (target.recallEnd != null) target.recallEnd = null;
   if (target.inventory?.includes('shield')) target.shieldHealAt = world.elapsedTime + 8;
   if (attacker?.alive && attacker.inventory?.length) {
+    if (options.basic && damageType === DAMAGE_TYPES.PHYSICAL && attackerStats.lifeSteal > 0 &&
+        attacker.team !== target.team && (target.kind === 'minion' || target.kind === 'champion')) {
+      const criticalBonus = options.critical && attacker.inventory.includes('sanguinebow') ? 6 : 0;
+      healUnit(world,attacker,damageDealt * (attackerStats.lifeSteal + criticalBonus) / 100);
+    }
     if (damageType === DAMAGE_TYPES.PHYSICAL && attacker.inventory.includes('oak')) {
       const ratio = target.kind === 'champion' ? .04 : .02;
       healUnit(world, attacker, damageDealt * ratio * (options.basic && !options.area ? 1 : .33));
     }
     if (target.kind === 'champion') {
+      if (options.basic && damageDealt > 0 && attacker.team !== target.team) {
+        triggerDuelingEquipment(world,attacker,target,attackerStats,options.critical);
+      }
       if (attacker.team !== target.team) triggerSupportItems(world, attacker, target, attackerStats.abilityPower);
       if (attacker.inventory.includes('amore')) attacker.manaRegenUntil = world.elapsedTime + 5;
       if (options.basic && attacker.inventory.includes('bow')) healUnit(world, attacker, 3);
@@ -349,6 +400,16 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
   return finalDamage;
 }
 
+function awardChampionTakedown(world, champion, victim, gold, xp) {
+  champion.gold += gold;
+  const earnsXp = champion.level < LEVELING.MAX_LEVEL;
+  if (earnsXp) grantXp(world, champion, xp);
+  if (champion.isPlayer) {
+    world.pushVfx({type:'floatingText', x:victim.x, y:victim.y-72,
+      text:`+${gold} G` + (earnsXp ? `  +${xp} XP` : ''), color:'#ffe18a', duration:1.35});
+  }
+}
+
 export function handleUnitDeath(world, victim, killer) {
   if (!victim.alive) return;
   cancelPendingAction(victim);
@@ -394,13 +455,6 @@ export function handleUnitDeath(world, victim, killer) {
       if (winner) killer = world.champions.find(c => c.id === winner && c.team !== victim.team) ?? killer;
     }
     victim.championDamage = [];
-    for (const ally of world.champions) {
-      const hitAt = victim.assistHits?.[ally.id];
-      if (ally.team !== victim.team && ally.id !== killer?.id && hitAt != null && world.elapsedTime - hitAt <= 10) {
-        ally.assists = (ally.assists ?? 0) + 1;
-      }
-    }
-    victim.assistHits = {};
     victim.deaths += 1;
     victim.respawnTimer = Math.min(
       RESPAWN.MAX_SECONDS,
@@ -411,18 +465,19 @@ export function handleUnitDeath(world, victim, killer) {
       killer.kills += 1;
       const xp =
         LEVELING.CHAMPION_KILL_BASE_XP + victim.level * LEVELING.CHAMPION_KILL_PER_LEVEL_XP;
-      grantXp(world, killer, xp);
-    } else {
-      // Credit nearby enemy champion if killed by minion/turret
-      const enemyChamp = world.champions.find((c) => c.team !== victim.team && c.alive);
-      if (enemyChamp) {
-        grantXp(
-          world,
-          enemyChamp,
-          Math.round((LEVELING.CHAMPION_KILL_BASE_XP + victim.level * 25) * 0.75)
-        );
+      const gold = LEVELING.CHAMPION_KILL_GOLD;
+      awardChampionTakedown(world, killer, victim, gold, xp);
+      const assistants = world.champions.filter(ally => ally.team === killer.team && ally.id !== killer.id &&
+        world.elapsedTime - (victim.assistHits?.[ally.id] ?? -Infinity) <= 10 + 1e-9);
+      const goldPool = Math.round(gold * LEVELING.CHAMPION_ASSIST_POOL_RATIO);
+      const xpPool = Math.round(xp * LEVELING.CHAMPION_ASSIST_POOL_RATIO);
+      for (const [index, ally] of assistants.entries()) {
+        const share = pool => Math.floor(pool / assistants.length) + Number(index < pool % assistants.length);
+        ally.assists = (ally.assists ?? 0) + 1;
+        awardChampionTakedown(world, ally, victim, share(goldPool), share(xpPool));
       }
     }
+    victim.assistHits = {};
 
     recordChampionDeath(world, victim, killer);
     world.addFeedMessage(

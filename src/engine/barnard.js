@@ -2,7 +2,7 @@ import { createProjectile } from './entities.js';
 import { getAbilityValues } from './ability-values.js';
 import { computeUnitStats } from './stats.js';
 import { dealDamage } from './combat.js';
-import { applyTimedEffect, cleanseControl, hasMagicShield, isImmobilized } from './status-effects.js';
+import { empowerBasicAttacks, applyTimedEffect, cleanseControl, hasMagicShield, isImmobilized } from './status-effects.js';
 import { getMovementDestination } from './collision.js';
 import { dist } from './math.js';
 
@@ -43,7 +43,7 @@ export function releaseBarnard(world,c,slot,rank,point) {
       applyTimedEffect(unit,{type:'wardArmor',beneficial:true,tag:c.id,value:values.armor,remaining:4}, c);
       ritual(world,unit,'W',44,.58);
     }
-  } else applyTimedEffect(c,{type:'reciprocate',tag:c.id,fraction:values.fraction,remaining:3}, c);
+  } else empowerBasicAttacks(c,{type:'reciprocate',tag:c.id,fraction:values.fraction,remaining:3});
 }
 
 export function updateRitualMotion(world) {

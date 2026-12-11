@@ -21,7 +21,7 @@ export const CIARA = {
       cost:[0,0,0,0,0],cooldown:[10,9.5,9,8.5,8],duration:6,asBonus:[.3,.35,.4,.45,.5],baseDamage:[40,60,80,100,120],adRatio:.133,damageType:'physical',slowPct:.3,
       description:'Accelerates her next basic attacks and adds physical damage. The final thrust slows its target.'},
     R:{slot:'R',id:'final_duet',name:'Final Duet',targetType:TARGET_TYPES.SELF,range:0,radius:275,castTime:.55,maxRank:3,
-      cost:[0,0,0],cooldown:[60,60,60],duration:4,inside:[.25,.5,.75],outside:[.4,.7,1],
+      cost:[0,0,0],cooldown:[90,75,60],duration:[6,7,8],inside:[.25,.5,.75],outside:[.4,.7,1],
       description:'Establishes a dueling circle. Inside it, Ciara takes reduced damage, with stronger protection against enemies attacking from outside.'}
   }
 };

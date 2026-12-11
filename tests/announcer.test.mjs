@@ -117,7 +117,9 @@ test('minions/buildings do not award champion streaks, while a champion killed b
   handleUnitDeath(world,minion,world.player);
   assert.equal(events(world).length,0);
   const tower=world.structures.find(unit=>unit.team==='blue'&&unit.structureKind==='turret');
+  const before = [world.player.gold,world.player.xp];
   handleUnitDeath(world,world.enemyBot,tower);
+  assert.deepEqual([world.player.gold,world.player.xp],before);
   assert.equal(world.player.killStreak,0);
   const [death,ace]=events(world);
   assert.equal(death.text,'has been executed!');
@@ -237,6 +239,10 @@ test('turret finish credits the highest ten-second damage total and gives the ot
   dealDamage(w,turret,victim,99999,'true');
   assert.equal(first.kills,1);
   assert.equal(second.assists,1);
+  assert.equal(first.gold,800);
+  assert.equal(first.xp,255);
+  assert.equal(second.gold,650);
+  assert.equal(second.xp,128);
   assert.equal(w.announcer.current.kind,'firstBlood');
 });
 

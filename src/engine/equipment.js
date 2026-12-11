@@ -152,7 +152,7 @@ export function minionGold(type, time) {
 }
 
 export function equipmentBonuses(unit) {
-  const totals = {manaRegenPct:0, ad:0, ap:0, ar:0, mr:0, hp:0, mp:0, as:0, crit:0, armorPen:0, magicPen:0, armorPenPct:0, magicPenPct:0};
+  const totals = {lifeSteal:0, manaRegenPct:0, ad:0, ap:0, ar:0, mr:0, hp:0, mp:0, as:0, crit:0, armorPen:0, magicPen:0, armorPenPct:0, magicPenPct:0};
   for (const key of unit.inventory ?? []) {
     if (key == null) continue;
     for (const [stat, value] of Object.entries(itemsByKey.get(key).stats)) totals[stat] += value;

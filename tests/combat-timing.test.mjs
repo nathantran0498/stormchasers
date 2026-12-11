@@ -310,3 +310,55 @@ test('Annalita Q grazes the lateral edge of the 85-unit strip and misses just ou
     assert.equal(wave.hitIds.has(enemyBot.id), expectedHit);
   }
 });
+
+test('Butchering Leap commits its landing and damage when the marked champion flees', () => {
+  for (const fleeDuringWindup of [true,false]) {
+    const world = setup('slayther',220);
+    const {player,enemyBot:target} = world;
+    const landingX = target.x;
+    target.hp = 9999;
+    assert.ok(castAbility(world,player,'R',{targetId:target.id}).ok);
+    if (fleeDuringWindup) target.x += 600;
+    advance(world,player.def.abilities.R.castTime);
+    assert.ok(player.activeLeap);
+    target.x += 600;
+    const before = target.hp;
+    advance(world,player.def.abilities.R.leapDuration+.05);
+    assert.ok(Math.abs(player.x-landingX)<1);
+    assert.ok(target.hp < before);
+    assert.equal(world.vfx.filter(v=>v.abilityKey==='slayther_R' && v.landing).length,1);
+  }
+});
+
+test('stunning Slayther during R windup cancels both the leap and the hit', () => {
+  const world = setup('slayther',220);
+  const {player,enemyBot:target} = world;
+  const start = player.x, hp = target.hp;
+  assert.ok(castAbility(world,player,'R',{targetId:target.id}).ok);
+  applyTimedEffect(player,{type:'stun',remaining:2},target);
+  advance(world,1);
+  assert.equal(player.x,start);
+  assert.equal(target.hp,hp);
+  assert.equal(player.activeLeap,null);
+});
+
+test('activated basic attack buffs reset the recovery timer only on successful release', () => {
+  for (const [hero,slot] of [['slayther','W'],['reeva','E'],['barnard','E'],['ciara','E']]) {
+    const world = setup(hero,100), c = world.player;
+    const point = {x:c.x+20,y:c.y};
+    c.attackCooldown = 2;
+    assert.ok(castAbility(world,c,slot,point).ok);
+    assert.equal(c.attackCooldown,2);
+    advance(world,c.def.abilities[slot].castTime+.01);
+    assert.equal(c.attackCooldown,0,hero);
+    advance(world,.2);
+    assert.ok(tryBasicAttack(world,c,world.enemyBot),hero);
+    assert.ok(c.pendingAction.releaseAt > world.elapsedTime);
+    const interrupted = setup(hero,100), other = interrupted.player;
+    other.attackCooldown = 2;
+    assert.ok(castAbility(interrupted,other,slot,point).ok);
+    applyTimedEffect(other,{type:'stun',remaining:1},interrupted.enemyBot);
+    advance(interrupted,.5);
+    assert.ok(other.attackCooldown > 1);
+  }
+});

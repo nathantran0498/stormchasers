@@ -23,6 +23,7 @@ import { computeUnitStats } from './stats.js';
 import {
   hasMagicShield,
   applyFrostbite,
+  empowerBasicAttacks,
   applyTimedEffect,
   cancelPendingAction,
   applyToxinStacks,
@@ -98,10 +99,16 @@ export function canCastAbility(world, champion, slot, payload = {}) {
   return { ok: true };
 }
 
-function triggerAmberVeil(world, champion) {
-  if (!champion.inventory?.includes('amberward') || world.elapsedTime < (champion.amberReadyAt ?? 0)) return;
+function triggerCastEquipment(world, champion) {
+  if ((champion.inventory?.includes('wellhilt') || champion.inventory?.includes('runewell')) &&
+      world.elapsedTime >= (champion.wellReadyAt ?? 0)) {
+    applyTimedEffect(champion,{type:'wellPrimed',remaining:4},champion);
+  }
+  const spire = champion.inventory?.includes('wardglass');
+  if ((!spire && !champion.inventory?.includes('amberward')) || world.elapsedTime < (champion.amberReadyAt ?? 0)) return;
+  const ap = computeUnitStats(champion).abilityPower;
   applyTimedEffect(champion, {
-    type:'amberShield', shieldAgainst:'all', tag:'amberVeil', amount:40 + .1 * computeUnitStats(champion).abilityPower, remaining:2
+    type:'amberShield', shieldAgainst:'all', tag:'amberVeil', amount:spire ? 65 + .15 * ap : 40 + .1 * ap, remaining:2
   }, champion);
   champion.amberReadyAt = world.elapsedTime + 16;
 }
@@ -112,7 +119,7 @@ export function castAbility(world, champion, slot, payload = {}) {
   if (champion.championId === 'arin' && slot === 'E' && champion.phantom) {
     cancelPendingAction(champion);
     const result = swapShadow(world,champion);
-    if (result.ok) { triggerAmberVeil(world, champion); trackMission(champion,'casts'); }
+    if (result.ok) { triggerCastEquipment(world, champion); trackMission(champion,'casts'); }
     return result;
   }
   champion.recallEnd = null;
@@ -136,12 +143,16 @@ export function castAbility(world, champion, slot, payload = {}) {
 
   if ((champion.championId==='barnard' && slot==='R') || (champion.championId==='ciara' && slot==='W')) {
     champion.visualEvent={type:'cast',slot,phase:'release',time:world.elapsedTime,duration:.45};
-    triggerAmberVeil(world,champion);
+    triggerCastEquipment(world,champion);
     releaseAbility(world,champion,slot,rank,payload);
     return {ok:true};
   }
   const windup = ab.castTime ?? 0.25;
   const castPayload = { ...payload };
+  if (champion.championId === 'slayther' && slot === 'R') {
+    const target = world.findUnitById(payload.targetId);
+    castPayload.landing = { x: target.x, y: target.y };
+  }
   if (ab.targetType === TARGET_TYPES.POINT) Object.assign(castPayload, clampTargetPoint(champion, payload, ab.range));
   if (!ab.canMoveDuringCast) champion.moveTarget = null;
   champion.pendingAction = {
@@ -159,15 +170,16 @@ export function updateAbilityCasts(world) {
     cancelPendingAction(champion);
     if (!champion.alive || isActionLocked(champion)) continue;
     const ab = champion.def.abilities[action.slot];
-    if (action.payload.targetId) {
+    const butcheringLeap = champion.championId === 'slayther' && action.slot === 'R';
+    if (action.payload.targetId && !butcheringLeap) {
       const target = world.findUnitById(action.payload.targetId);
       if (ab.targetType===TARGET_TYPES.UNIT_ALLY_CHAMPION) {
         if (!validWardTarget(champion,target)) continue;
       } else if (!canTargetUnit(world, champion, target) || dist(champion, target) > ab.range) continue;
     }
-    if (champion.championId === 'slayther' && action.slot === 'R' && isImmobilized(champion)) continue;
+    if (butcheringLeap && isImmobilized(champion)) continue;
     champion.visualEvent = { type: 'cast', slot: action.slot, phase: 'release', time: world.elapsedTime, duration: 0.3 };
-    triggerAmberVeil(world, champion);
+    triggerCastEquipment(world, champion);
     releaseAbility(world, champion, action.slot, action.rank, action.payload);
   }
 }
@@ -222,7 +234,7 @@ function releaseAbility(world, champion, slot, rank, payload) {
       return { ok: true };
   }
 
-  const visualTarget = payload.targetId ? world.findUnitById(payload.targetId)
+  const visualTarget = key === 'slayther_R' && payload.landing ? payload.landing : payload.targetId ? world.findUnitById(payload.targetId)
     : (slot === 'W' ? clampTargetPoint(champion, payload, ab.range ?? 0) : champion);
   world.pushVfx({
     type: 'ability',
@@ -338,16 +350,14 @@ function castSlaytherQ(world, caster, ab, rank, stats) {
 }
 
 function castSlaytherW(world, caster, ab, rank) {
-  applyTimedEffect(caster, {
+  empowerBasicAttacks(caster, {
     type: 'slaytherW',
     tag: 'slayther_w',
     remaining: ab.buffDuration,
     adMultiplier: ab.adMultiplier[rank - 1],
     championHealRatio: ab.championHealRatio,
     nonChampionHealRatio: ab.nonChampionHealRatio,
-  }, caster);
-  // Crisp basic-attack reset
-  caster.attackCooldown = 0;
+  });
 }
 
 function castSlaytherE(world, caster, ab, rank) {
@@ -373,15 +383,16 @@ function castSlaytherE(world, caster, ab, rank) {
 }
 
 function castSlaytherR(world, caster, ab, rank, stats, payload) {
-  const target = world.findUnitById(payload.targetId);
-  if (!target) return;
+  const landing = payload.landing ?? world.findUnitById(payload.targetId);
+  if (!landing) return;
 
   const threshold = getAbilityValues(caster, ab.slot, rank, stats).threshold;
   caster.moveTarget = null;
   caster.activeLeap = {
     startX: caster.x,
     startY: caster.y,
-    targetId: target.id,
+    targetId: payload.targetId,
+    landing: clampTargetPoint(caster, landing, ab.range),
     elapsed: 0,
     startedAt: world.elapsedTime,
     duration: ab.leapDuration,
@@ -442,14 +453,14 @@ function castReevaW(world, caster, ab, payload) {
 }
 
 function castReevaE(world, caster, ab) {
-  applyTimedEffect(caster, {
+  empowerBasicAttacks(caster, {
     type: 'reevaE',
     tag: 'reeva_e',
     remaining: ab.duration,
     pierceLength: ab.pierceLength,
     pierceWidth: ab.pierceWidth,
     secondaryMult: ab.secondaryDamageMultiplier,
-  }, caster);
+  });
 
   world.pushVfx({
     type: 'ring',
@@ -637,20 +648,16 @@ export function updateChampionLeaps(world, dt) {
     leap.elapsed += Math.min(dt, Math.max(0, world.elapsedTime - (leap.startedAt ?? -Infinity)));
     const t = clamp(leap.elapsed / leap.duration, 0, 1);
 
-    if (target && target.alive) {
-      const dir = normalize(target.x - leap.startX, target.y - leap.startY);
-      const stopDist = Math.min(leap.maxRange, Math.max(0, dir.len - (champ.radius + target.radius + 8)));
-      const destX = leap.startX + dir.x * stopDist;
-      const destY = leap.startY + dir.y * stopDist;
-      champ.x = leap.startX + (destX - leap.startX) * t;
-      champ.y = leap.startY + (destY - leap.startY) * t;
-      champ.facing = Math.atan2(dir.y, dir.x);
-    }
+    // Legacy mid-leap saves carry only the target ID. Freeze their endpoint once.
+    leap.landing ??= clampTargetPoint({x:leap.startX,y:leap.startY}, target ?? champ, leap.maxRange);
+    champ.x = leap.startX + (leap.landing.x - leap.startX) * t;
+    champ.y = leap.startY + (leap.landing.y - leap.startY) * t;
+    champ.facing = Math.atan2(leap.landing.y - leap.startY, leap.landing.x - leap.startX);
 
     if (t >= 1) {
       champ.activeLeap = null;
       champ.visualEvent = { type: 'cast', slot: 'R', phase: 'landing', time: world.elapsedTime, duration: .22 };
-      if (target && target.alive && canTargetUnit(world, champ, target) && dist(champ, target) <= computeUnitStats(champ).attackRange + target.radius) {
+      if (target && target.alive && canTargetUnit(world, champ, target)) {
         const shouldExecute = target.hp < leap.threshold;
         if (shouldExecute) {
           dealDamage(world, champ, target, target.hp + 999, DAMAGE_TYPES.TRUE, {

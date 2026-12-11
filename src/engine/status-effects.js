@@ -64,6 +64,11 @@ export function cancelPendingAction(unit) {
   if (unit.visualEvent?.phase === 'windup') unit.visualEvent = null;
 }
 
+export function empowerBasicAttacks(champion, effect) {
+  applyTimedEffect(champion, effect, champion);
+  champion.attackCooldown = 0;
+}
+
 /**
  * Adds or refreshes a timed effect (slow, root, stasis, armorShred, msBonus, etc.).
  */
