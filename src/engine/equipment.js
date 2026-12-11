@@ -7,15 +7,15 @@ export function inventoryFull(inventory) {
   return inventory.length >= INVENTORY_LIMIT && !inventory.includes(null);
 }
 
-export function canOpenShop(world) {
-  if (world?.phase !== 'playing' || !world.player.alive) return false;
-  const p = world.player, f = MAP_CONFIG.fountains[p.team];
+export function canOpenShop(world, champion = world?.player) {
+  if (world?.phase !== 'playing' || !champion?.alive) return false;
+  const p = champion, f = MAP_CONFIG.fountains[p.team];
   return Math.hypot(p.x - f.x, p.y - f.y) <= f.radius;
 }
 
-export function buyItem(world, key) {
-  if (!canOpenShop(world)) return false;
-  const item = itemsByKey.get(key), p = world.player;
+export function buyItem(world, key, p = world?.player) {
+  if (!canOpenShop(world, p)) return false;
+  const item = itemsByKey.get(key);
   if (!item || item.price == null || p.gold < item.price || inventoryFull(p.inventory)) return false;
   p.gold -= item.price;
   const empty = p.inventory.indexOf(null);

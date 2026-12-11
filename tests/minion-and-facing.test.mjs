@@ -50,6 +50,8 @@ test('low-health retreat has a recovery threshold instead of oscillating at 25%'
   const bot = world.enemyBot;
   bot.x = 1600 + MAP_SHIFT; bot.y = 1200 + MAP_SHIFT;
   const maximum = computeUnitStats(bot).maxHp;
+  // A nearby opponent makes retreat on foot necessary.
+  world.player.x = bot.x + 450; world.player.y = bot.y;
   bot.hp = maximum * 0.249;
   updateBotChampionsAI(world, 0.016);
   assert.equal(bot.retreating, true);

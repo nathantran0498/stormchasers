@@ -204,6 +204,7 @@ test('opening, first wave and passive income follow the simulation clock across 
   const advance = steps => { for (let i = 0; i < steps; i++) w.step(.05); };
   advance(200);
   assert.equal(w.announcer.current.text, 'Minions will spawn in 30 seconds!');
+  const openingGold = w.champions.map(c => c.gold);
   advance(599);
   assert.equal(w.minions.length, 0);
   advance(1);
@@ -212,11 +213,11 @@ test('opening, first wave and passive income follow the simulation clock across 
   advance(5);
   w = restoreWorld(createSave(profile,w).match);
   advance(4);
-  assert.ok(w.champions.every(c => c.gold === 500));
+  assert.ok(w.champions.every((c, i) => c.gold === openingGold[i] + 0));
   advance(1);
-  assert.ok(w.champions.every(c => c.gold === 501.5));
+  assert.ok(w.champions.every((c, i) => c.gold === openingGold[i] + 1.5));
   advance(10);
-  assert.ok(w.champions.every(c => c.gold === 503));
+  assert.ok(w.champions.every((c, i) => c.gold === openingGold[i] + 3));
 });
 
 test('turret finish credits the highest ten-second damage total and gives the other contributor an assist', () => {

@@ -3,10 +3,13 @@
  */
 
 import { getMovementDestination, steerAroundStructures } from './collision.js';
-import { TEAMS, turretDamageAtLevel, TURRET_LOCK_SECONDS, MINION_AGGRO_RANGE, LANE_COMBAT_RANGE } from '../data/constants.js';
-import { MAP_CONFIG } from '../data/map-config.js';
+import { turretDamageAtLevel, TURRET_LOCK_SECONDS, MINION_AGGRO_RANGE, LANE_COMBAT_RANGE } from '../data/constants.js';
+import { MAP_CONFIG, lanePoint } from '../data/map-config.js';
 import { angleBetween, constrainToPlayableLane, dist, normalize } from './math.js';
-import { computeUnitStats } from './stats.js';
+import { itemsByKey } from '../data/equipment.js';
+import { buyItem, canOpenShop, inventoryFull } from './equipment.js';
+import { getAbilityValues } from './ability-values.js';
+import { computeUnitStats, calculateMitigatedDamage } from './stats.js';
 import { actionBlocksMovement, cancelPendingAction, isActionLocked, isImmobilized, isUntargetable } from './status-effects.js';
 import { canTargetUnit, tryBasicAttack } from './combat.js';
 import { canCastAbility, canRankUpAbility, castAbility, rankUpAbility } from './ability-system.js';
@@ -89,101 +92,137 @@ export function updateTurretsAI(world, dt) {
   }
 }
 
+const builds = {
+  annalita: ['amore', 'tome', 'orb', 'staff', 'charm'],
+  slayther: ['oak', 'brace', 'cutlass', 'greatsword', 'crossbow'],
+  reeva: ['bow', 'crossbow', 'cutlass', 'dagger', 'greatsword'],
+};
+
+function nextPurchase(bot, rival) {
+  if (inventoryFull(bot.inventory)) return null;
+  const plan = [...builds[bot.championId]];
+  plan.splice(2, 0, rival?.championId === 'annalita' ? 'cloak' : 'linen');
+  return itemsByKey.get(plan.find(key => !bot.inventory.includes(key)));
+}
+
+// Estimate a short finish and the time required to get back outside the turret.
+function viableDive(world, bot, enemy, turret, stats) {
+  if (!enemy || !turret || dist(bot, enemy) > stats.attackRange + 120) return false;
+  const fountain = MAP_CONFIG.fountains[enemy.team];
+  if (dist(enemy, fountain) <= fountain.radius) return false;
+  const defender = computeUnitStats(enemy);
+  const distance = dist(bot, enemy);
+  const basic = calculateMitigatedDamage(stats.attackDamage, 'physical', defender, stats);
+  let finisher = bot.attackCooldown <= .5 && basic >= enemy.hp ? 'attack' : null;
+  for (const slot of ['Q', 'R']) {
+    const ability = bot.def.abilities[slot];
+    if (distance > (ability.range ?? ability.radius) ||
+        !canCastAbility(world, bot, slot, {targetId: enemy.id}).ok) continue;
+    const values = getAbilityValues(bot, slot);
+    const execute = bot.championId === 'slayther' && slot === 'R' && enemy.hp < values.threshold;
+    const raw = values.damage + values.perStackDamage * (enemy.effects.find(e => e.type === 'toxin')?.stacks ?? 0);
+    const damage = calculateMitigatedDamage(raw, bot.championId === 'annalita' ? 'magic' : 'physical', defender, stats);
+    if (execute || damage >= enemy.hp) {
+      finisher = slot;
+      break;
+    }
+  }
+  if (!finisher) return false;
+  const retreatDistance = Math.max(0, turret.attackRange - dist(turret, bot)) + Math.max(0, distance - stats.attackRange);
+  const shots = Math.ceil((.8 + retreatDistance / stats.moveSpeed) * turret.attackSpeed);
+  let incoming = calculateMitigatedDamage(defender.attackDamage, 'physical', stats, defender);
+  for (let i = 0; i < shots; i++) {
+    const streak = turret.lockChampionId === bot.id ? turret.consecutiveShots : 0;
+    incoming += calculateMitigatedDamage(turret.attackDamage * (1 + .35 * Math.min(6, streak + i)), 'physical', stats);
+  }
+  return bot.hp - incoming > stats.maxHp * .22 && finisher;
+}
+
 export function updateBotChampionsAI(world, dt) {
   for (const bot of world.champions) {
-    if (bot.isPlayer || !bot.alive) continue;
-    if (actionBlocksMovement(bot)) continue;
-
+    if (bot.isPlayer || !bot.alive || bot.recallEnd != null || actionBlocksMovement(bot)) continue;
     autoSpendSkillPoints(bot);
+    const enemies = world.getEnemiesOf(bot.team);
+    const rival = closestTo(bot, enemies.filter(e => e.kind === 'champion' && canTargetUnit(world, bot, e)));
+    const purchase = nextPurchase(bot, world.champions.find(c => c.team !== bot.team));
+    const atBase = canOpenShop(world, bot);
+    if (atBase && purchase && purchase.price <= bot.gold) buyItem(world, purchase.key, bot);
 
     const stats = computeUnitStats(bot);
-    const hpRatio = bot.hp / stats.maxHp;
-    const ownFountain = MAP_CONFIG.fountains[bot.team];
+    const hp = bot.hp / stats.maxHp, mana = bot.mana / stats.maxMana;
+    const home = MAP_CONFIG.fountains[bot.team];
+    const towardHome = (unit, offset) => {
+      const dir = normalize(home.x - unit.x, home.y - unit.y);
+      return {x: unit.x + dir.x * offset, y: unit.y + dir.y * offset};
+    };
+    const move = (point, face = null) => {
+      if (!isImmobilized(bot)) moveUnitToward(bot, point.x, point.y, stats.moveSpeed, dt, face, world);
+    };
 
-    // Check turret danger
-    const enemyTurretTargetingMe = world.structures.some(
-      (s) =>
-        s.alive &&
-        s.team !== bot.team &&
-        s.structureKind === 'turret' &&
-        (s.attackTargetId === bot.id ||
-          (dist(s, bot) <= s.attackRange + 35 && !hasAlliedMinionInside(world, bot.team, s)))
-    );
+    const towers = enemies.filter(e => e.structureKind === 'turret');
+    const towerHere = towers.find(t => dist(t, bot) <= t.attackRange + 35);
+    const enemyDistance = rival ? dist(bot, rival) : Infinity;
+    const enemyTower = rival && towers.find(t => dist(t, rival) <= t.attackRange);
+    const dive = viableDive(world, bot, rival, enemyTower ?? towerHere, stats);
+    const threatened = towerHere && (towerHere.attackTargetId === bot.id || !hasAlliedMinionInside(world, bot.team, towerHere));
+    bot.retreating = hp < .25 || (bot.retreating && hp < .55) || Boolean(threatened && !dive);
+    const hostiles = enemies.filter(e => e.kind === 'minion' && canTargetUnit(world,bot,e));
+    const safeRecall = enemyDistance > 680 && !towerHere &&
+      !hostiles.some(m => dist(m, bot) < 420) && !world.projectiles.some(p => p.targetId === bot.id);
 
-    const turretExitIsSafe = world.structures.every((structure) =>
-      !structure.alive || structure.team === bot.team || structure.structureKind !== 'turret'
-      || dist(structure, bot) > structure.attackRange + 150
-      || (hasAlliedMinionInside(world, bot.team, structure) && structure.attackTargetId !== bot.id)
-    );
-    bot.retreating = hpRatio < 0.25 || enemyTurretTargetingMe
-      || (Boolean(bot.retreating) && (hpRatio < 0.55 || !turretExitIsSafe));
-    if (bot.retreating) {
-      bot.attackTargetId = null;
-      if (!isImmobilized(bot)) {
-        moveUnitToward(bot, ownFountain.x, ownFountain.y, stats.moveSpeed, dt, null, world);
+    if (atBase && (hp < .9 || mana < .75)) continue;
+    if (!atBase && (bot.retreating || mana < .14 ||
+        (purchase && bot.gold >= purchase.price && safeRecall))) {
+      if (safeRecall && dist(bot, home) > 550 && world.startRecall(bot)) continue;
+      move(home);
+      continue;
+    }
+
+    const friends = world.minions.filter(m => m.team === bot.team && m.alive);
+    const localFriends = friends.filter(m => dist(m,bot) < 470);
+    const pressure = hostiles.filter(m => dist(m,bot) < 400).length;
+    const overextended = dist(bot,home) > dist(lanePoint(.5),home) + 180 && !localFriends.length;
+    const favorable = rival && (dive || ((!overextended && !enemyTower && !towerHere) &&
+      (enemyDistance <= stats.attackRange || localFriends.length > 0) &&
+      pressure <= localFriends.length + 2 && (hp >= rival.hp / computeUnitStats(rival).maxHp - .16 || hp > .8)));
+    const safeMinions = hostiles.filter(m => dist(m,bot) <= 650 &&
+      !towers.some(t => dist(t,m) <= t.attackRange && !hasAlliedMinionInside(world,bot.team,t)));
+    const killable = safeMinions.filter(m => dist(m,bot) <= stats.attackRange &&
+      m.hp <= calculateMitigatedDamage(stats.attackDamage,'physical',computeUnitStats(m),stats));
+    let target = overextended ? null : closestTo(bot, killable);
+    if (favorable && enemyDistance <= stats.attackRange + 120 && (dive || !target)) {
+      if (dive && dive !== 'attack') {
+        castAbility(world, bot, dive, { targetId: rival.id, x: rival.x, y: rival.y });
+        continue;
+      }
+      if (!dive) tryBotAbilities(world, bot, rival, stats, enemyDistance);
+      if (actionBlocksMovement(bot)) continue;
+      target = rival;
+    }
+    if (!target && !overextended && pressure <= localFriends.length + 2) {
+      target = closestTo(bot, safeMinions) ?? closestTo(bot, enemies.filter(e => e.kind === 'structure' &&
+        dist(e,bot) < 700 && canTargetUnit(world,bot,e) && friends.some(m => dist(m,e) < 380)));
+    }
+    if (target) {
+      const d = dist(bot,target);
+      if (d > stats.attackRange) move(target);
+      else {
+        tryBasicAttack(world, bot, target);
+        if (!actionBlocksMovement(bot) && bot.def.attackType === 'ranged' && rival &&
+            enemyDistance < stats.attackRange * .58 && bot.attackCooldown > .25) {
+          const away = normalize(bot.x-rival.x,bot.y-rival.y);
+          move({x:bot.x+away.x*100,y:bot.y+away.y*100},rival);
+        }
       }
       continue;
     }
 
-    const enemyChamp = world.champions.find(
-      (c) => c.team !== bot.team && canTargetUnit(world, bot, c)
-    );
-    const distToEnemyChamp = enemyChamp ? dist(bot, enemyChamp) : Infinity;
-
-    // Try casting abilities on enemy champion when nearby
-    if (enemyChamp && distToEnemyChamp < 760) {
-      tryBotAbilities(world, bot, enemyChamp, stats, distToEnemyChamp);
-      if (actionBlocksMovement(bot)) continue;
-    }
-
-    // Choose attack target (prioritize low-HP minions for last hitting, or enemy champion if close)
-    const enemies = world.getEnemiesOf(bot.team).filter(
-      (e) => canTargetUnit(world, bot, e) && dist(bot, e) <= 820
-    );
-
-    let target = null;
-    if (enemyChamp && distToEnemyChamp <= Math.max(stats.attackRange + 150, 440)) {
-      target = enemyChamp;
-    } else if (enemies.length > 0) {
-      const minions = enemies.filter((e) => e.kind === 'minion');
-      const structures = enemies.filter((e) => e.kind === 'structure');
-      if (minions.length > 0) {
-        minions.sort((a, b) => a.hp - b.hp || dist(bot, a) - dist(bot, b));
-        target = minions[0];
-      } else if (structures.length > 0) {
-        target = closestTo(bot, structures);
-      } else {
-        target = closestTo(bot, enemies);
-      }
-    }
-
-    if (target) {
-      const d = dist(bot, target);
-      if (d <= stats.attackRange) {
-        tryBasicAttack(world, bot, target);
-        if (actionBlocksMovement(bot)) continue;
-        // Ranged kiting slight step back if melee enemy is too close
-        if (
-          bot.def.attackType === 'ranged' &&
-          target.kind === 'champion' &&
-          d < stats.attackRange * 0.55 &&
-          bot.attackCooldown > 0.25 &&
-          !isImmobilized(bot)
-        ) {
-          const away = normalize(bot.x - target.x, bot.y - target.y);
-          moveUnitToward(bot, bot.x + away.x * 120, bot.y + away.y * 120, stats.moveSpeed, dt, target, world);
-        }
-      } else if (!isImmobilized(bot)) {
-        moveUnitToward(bot, target.x, target.y, stats.moveSpeed, dt, null, world);
-      }
-    } else if (!isImmobilized(bot)) {
-      // Advance safely toward mid / enemy side behind wave
-      const mid = { x: 1400, y: 1400 };
-      const goal = bot.team === TEAMS.RED ? mid : mid;
-      if (dist(bot, goal) > 120) {
-        moveUnitToward(bot, goal.x, goal.y, stats.moveSpeed, dt, null, world);
-      }
-    }
+    // Rally behind the leading allied wave, or defend on our side of mid.
+    const front = friends.reduce((best,m) => !best || dist(home,m)>dist(home,best) ? m : best,null);
+    const goal = towardHome(front ?? lanePoint(.5), bot.def.attackType === 'ranged' ? 165 : 100);
+    const danger = towers.find(t => dist(t,goal) <= t.attackRange+50 && !hasAlliedMinionInside(world,bot.team,t));
+    const anchor = danger ? towardHome(danger,danger.attackRange+110) : goal;
+    if (dist(bot,anchor)>35) move(anchor);
   }
 }
 
@@ -211,7 +250,11 @@ function tryBotAbilities(world, bot, enemyChamp, stats, distToEnemy) {
         return;
       }
     }
-    if (distToEnemy <= bot.def.abilities.W.range && canCastAbility(world, bot, 'W', { x: enemyChamp.x, y: enemyChamp.y }).ok) {
+    if (enemyChamp.effects.some(e => e.type === 'frostbite' && e.isUnstable) && canCastAbility(world, bot, 'E', {targetId: enemyChamp.id}).ok) {
+      castAbility(world, bot, 'E', {targetId: enemyChamp.id});
+      return;
+    }
+    if (distToEnemy < stats.attackRange * .65 && distToEnemy <= bot.def.abilities.W.range && canCastAbility(world, bot, 'W', { x: enemyChamp.x, y: enemyChamp.y }).ok) {
       castAbility(world, bot, 'W', { x: enemyChamp.x, y: enemyChamp.y });
       return;
     }
@@ -228,9 +271,8 @@ function tryBotAbilities(world, bot, enemyChamp, stats, distToEnemy) {
   if (bot.championId === 'slayther') {
     const rRank = bot.ranks.R;
     if (rRank > 0 && canCastAbility(world, bot, 'R', { targetId: enemyChamp.id }).ok) {
-      const abR = bot.def.abilities.R;
-      const threshold = abR.baseThreshold[rRank - 1] + abR.adRatio * stats.attackDamage;
-      if (enemyChamp.hp < threshold * 1.05) {
+      const threshold = getAbilityValues(bot,'R',rRank,stats).threshold;
+      if (enemyChamp.hp < threshold) {
         castAbility(world, bot, 'R', { targetId: enemyChamp.id });
         return;
       }
@@ -252,7 +294,10 @@ function tryBotAbilities(world, bot, enemyChamp, stats, distToEnemy) {
   if (bot.championId === 'reeva') {
     if (distToEnemy <= bot.def.abilities.R.radius && canCastAbility(world, bot, 'R').ok) {
       const toxin = enemyChamp.effects.find((e) => e.type === 'toxin');
-      if ((toxin && toxin.stacks >= 2) || enemyChamp.hp < 320) {
+      const values = getAbilityValues(bot, 'R');
+      const damage = calculateMitigatedDamage(values.damage + (toxin?.stacks ?? 0) * values.perStackDamage,
+        'physical', computeUnitStats(enemyChamp), stats);
+      if ((toxin && toxin.stacks >= 2) || enemyChamp.hp <= damage) {
         castAbility(world, bot, 'R');
         return;
       }

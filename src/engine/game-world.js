@@ -153,10 +153,11 @@ export class GameWorld {
     }
   }
 
-  startRecall() {
-    const p = this.player;
+  startRecall(p = this.player) {
     if (this.phase !== 'playing' || !p.alive || p.recallEnd != null || isActionLocked(p) || isImmobilized(p)) return false;
-    this.stopPlayerActions();
+    cancelPendingAction(p);
+    p.moveTarget = null;
+    p.attackTargetId = null;
     p.recallEnd = this.elapsedTime + 8;
     return true;
   }
@@ -210,15 +211,16 @@ export class GameWorld {
     updateZones(this, clampedDt);
     updateProjectiles(this, clampedDt, onAbilityProjectileHit);
 
-    const p = this.player;
-    if (p.undoSlots?.length && !canOpenShop(this)) p.undoSlots = [];
-    if (this.phase === 'playing' && p.alive && p.recallEnd != null && this.elapsedTime + 1e-9 >= p.recallEnd) {
-      this.pushVfx({type: 'recallDeparture', x: p.x, y: p.y, team: p.team, duration: .65});
-      p.recallEnd = null;
-      p.x = p.spawnX;
-      p.y = p.spawnY;
-      this.pushVfx({type: 'recallArrival', x: p.x, y: p.y, team: p.team, duration: .85});
-      p.fountainElapsed = 0;
+    for (const p of this.champions) {
+      if (p.undoSlots?.length && !canOpenShop(this, p)) p.undoSlots = [];
+      if (this.phase === 'playing' && p.alive && p.recallEnd != null && this.elapsedTime + 1e-9 >= p.recallEnd) {
+        this.pushVfx({type: 'recallDeparture', x: p.x, y: p.y, team: p.team, duration: .65});
+        p.recallEnd = null;
+        p.x = p.spawnX;
+        p.y = p.spawnY;
+        this.pushVfx({type: 'recallArrival', x: p.x, y: p.y, team: p.team, duration: .85});
+        p.fountainElapsed = 0;
+      }
     }
 
     // Keep non-targetable corpses until their death flipbook has finished.
