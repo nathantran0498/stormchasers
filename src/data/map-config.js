@@ -3,7 +3,7 @@
  * World coordinates use Canvas convention: (0, 0) top-left, (WORLD_SIZE, WORLD_SIZE) bottom-right.
  */
 
-import { TEAMS, TURRET_ATTACK_RANGE } from './constants.js';
+import { TEAMS, TURRET_ATTACK_RANGE, TURRET_BASE_DAMAGE, TURRET_ATTACK_SPEED } from './constants.js';
 
 export const ORIGINAL_WORLD_SIZE = 2800;
 export const ORIGINAL_LANE_LENGTH = Math.hypot(2240, 2240);
@@ -34,6 +34,13 @@ export function lanePoint(t) {
 const sunInset = WORLD_SIZE / 2 + (95 / 580 - 0.5) * ORIGINAL_WORLD_SIZE * LANE_LENGTH_SCALE;
 const blueSun = { x: sunInset, y: WORLD_SIZE - sunInset };
 const redSun = { x: WORLD_SIZE - sunInset, y: sunInset };
+
+// Put march targets beside each tower footprint so larger units can reach them.
+function turretBypass(t, side) {
+  const center = lanePoint(t);
+  const offset = side * 145 / Math.SQRT2;
+  return { x: center.x + offset, y: center.y + offset };
+}
 
 export const MAP_CONFIG = {
   name: 'Ancient Ruin',
@@ -72,8 +79,8 @@ export const MAP_CONFIG = {
       ...lanePoint(0.33),
       radius: 44,
       maxHp: 2200,
-      attackDamage: 125,
-      attackSpeed: 0.83,
+      attackDamage: TURRET_BASE_DAMAGE,
+      attackSpeed: TURRET_ATTACK_SPEED,
       attackRange: TURRET_ATTACK_RANGE,
       armor: 40,
       magicResist: 40,
@@ -88,8 +95,8 @@ export const MAP_CONFIG = {
       ...lanePoint(0.16),
       radius: 46,
       maxHp: 2600,
-      attackDamage: 150,
-      attackSpeed: 0.85,
+      attackDamage: TURRET_BASE_DAMAGE,
+      attackSpeed: TURRET_ATTACK_SPEED,
       attackRange: TURRET_ATTACK_RANGE,
       armor: 50,
       magicResist: 50,
@@ -122,8 +129,8 @@ export const MAP_CONFIG = {
       ...lanePoint(0.67),
       radius: 44,
       maxHp: 2200,
-      attackDamage: 125,
-      attackSpeed: 0.83,
+      attackDamage: TURRET_BASE_DAMAGE,
+      attackSpeed: TURRET_ATTACK_SPEED,
       attackRange: TURRET_ATTACK_RANGE,
       armor: 40,
       magicResist: 40,
@@ -138,8 +145,8 @@ export const MAP_CONFIG = {
       ...lanePoint(0.84),
       radius: 46,
       maxHp: 2600,
-      attackDamage: 150,
-      attackSpeed: 0.85,
+      attackDamage: TURRET_BASE_DAMAGE,
+      attackSpeed: TURRET_ATTACK_SPEED,
       attackRange: TURRET_ATTACK_RANGE,
       armor: 50,
       magicResist: 50,
@@ -170,19 +177,19 @@ export const MAP_CONFIG = {
 
   laneWaypoints: {
     [TEAMS.BLUE]: [
-      lanePoint(0.16),
-      lanePoint(0.33),
+      turretBypass(0.16, 1),
+      turretBypass(0.33, 1),
       lanePoint(0.5),
-      lanePoint(0.67),
-      lanePoint(0.84),
+      turretBypass(0.67, 1),
+      turretBypass(0.84, 1),
       redSun,
     ],
     [TEAMS.RED]: [
-      lanePoint(0.84),
-      lanePoint(0.67),
+      turretBypass(0.84, -1),
+      turretBypass(0.67, -1),
       lanePoint(0.5),
-      lanePoint(0.33),
-      lanePoint(0.16),
+      turretBypass(0.33, -1),
+      turretBypass(0.16, -1),
       blueSun,
     ],
   },

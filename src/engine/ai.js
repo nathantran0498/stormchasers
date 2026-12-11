@@ -3,7 +3,7 @@
  */
 
 import { getMovementDestination, steerAroundStructures } from './collision.js';
-import { TEAMS, MINION_AGGRO_RANGE, LANE_COMBAT_RANGE } from '../data/constants.js';
+import { TEAMS, turretDamageAtLevel, TURRET_LOCK_SECONDS, MINION_AGGRO_RANGE, LANE_COMBAT_RANGE } from '../data/constants.js';
 import { MAP_CONFIG } from '../data/map-config.js';
 import { angleBetween, constrainToPlayableLane, dist, normalize } from './math.js';
 import { computeUnitStats } from './stats.js';
@@ -66,44 +66,24 @@ export function updateTurretsAI(world, dt) {
   for (const s of world.structures) {
     if (!s.alive || s.structureKind !== 'turret') continue;
 
-    if (s.forcedTargetTimer > 0) {
-      s.forcedTargetTimer = Math.max(0, s.forcedTargetTimer - dt);
-      if (s.forcedTargetTimer === 0) s.forcedTargetId = null;
-    }
+    const allies = world.champions.filter(c => c.team === s.team);
+    const averageLevel = allies.reduce((sum, c) => sum + c.level, 0) / (allies.length || 1);
+    s.attackDamage = turretDamageAtLevel(averageLevel);
 
-    let target = null;
-    if (s.forcedTargetId) {
-      const forced = world.findUnitById(s.forcedTargetId);
-      if (canTargetUnit(world, s, forced) && dist(s, forced) <= s.attackRange) {
-        target = forced;
-      } else {
-        s.forcedTargetId = null;
-        s.forcedTargetTimer = 0;
-      }
+    const enemies = world.getEnemiesOf(s.team).filter(e =>
+      (e.kind === 'minion' || e.kind === 'champion') && canTargetUnit(world, s, e) && dist(s,e) <= s.attackRange);
+    const forced = enemies.find(e => e.id === s.forcedTargetId);
+    if (!forced) s.forcedTargetId = null;
+    const current = enemies.find(e => e.id === s.attackTargetId);
+    const target = forced ?? current ?? closestTo(s, enemies.filter(e => e.kind === 'minion')) ?? closestTo(s, enemies);
+    const championId = target?.kind === 'champion' ? target.id : null;
+    if (s.lockChampionId !== championId) {
+      s.lockChampionId = championId;
+      s.lockReadyAt = championId ? world.elapsedTime + TURRET_LOCK_SECONDS : 0;
+      s.consecutiveShots = 0;
     }
-
-    if (!target) {
-      // Keep current target if still valid and in range
-      const curr = world.findUnitById(s.attackTargetId);
-      if (canTargetUnit(world, s, curr) && dist(s, curr) <= s.attackRange) {
-        target = curr;
-      } else {
-        const inRange = world.getEnemiesOf(s.team).filter(
-          (e) => canTargetUnit(world, s, e) && dist(s, e) <= s.attackRange
-        );
-        const enemyMinions = inRange.filter((e) => e.kind === 'minion');
-        const enemyChamps = inRange.filter((e) => e.kind === 'champion');
-        target =
-          enemyMinions.length > 0
-            ? closestTo(s, enemyMinions)
-            : enemyChamps.length > 0
-            ? closestTo(s, enemyChamps)
-            : null;
-      }
-    }
-
-    s.attackTargetId = target ? target.id : null;
-    if (target) {
+    s.attackTargetId = target?.id ?? null;
+    if (target && (!championId || world.elapsedTime + 1e-9 >= s.lockReadyAt)) {
       tryBasicAttack(world, s, target);
     }
   }
@@ -298,6 +278,7 @@ function hasAlliedMinionInside(world, team, turret) {
 }
 
 function closestTo(source, list) {
+  if (!list.length) return null;
   let best = list[0];
   let bestDist = dist(source, best);
   for (let i = 1; i < list.length; i += 1) {

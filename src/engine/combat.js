@@ -5,7 +5,6 @@ import { minionGold, removeInventorySlot } from './equipment.js';
  */
 
 import {
-  COMBAT,
   MINION_AGGRO_RANGE,
   MINION_DEATH_DURATION,
   TURRET_DESTRUCTION_DURATION,
@@ -127,9 +126,14 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
   const attackerStats = attacker ? computeUnitStats(attacker) : null;
 
   if (options.basic && target.kind === 'minion' && attacker?.inventory?.includes('amore')) rawAmount += 5;
-  const finalDamage = options.isExecute
+  let finalDamage = options.isExecute
     ? rawAmount
     : calculateMitigatedDamage(rawAmount, damageType, defenderStats, attackerStats);
+
+  if (target.structureKind === 'turret' && !world.minions.some(m =>
+    m.alive && m.team !== target.team && dist(m, target) <= target.attackRange)) {
+    finalDamage *= 0.33;
+  }
 
   if (finalDamage <= 0) return 0;
 
@@ -169,10 +173,9 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
         s.alive &&
         s.structureKind === 'turret' &&
         s.team === target.team &&
-        dist(s, attacker) <= s.attackRange
+        dist(s, attacker) <= s.attackRange && dist(s, target) <= s.attackRange
       ) {
         s.forcedTargetId = attacker.id;
-        s.forcedTargetTimer = COMBAT.TURRET_CHAMPION_AGGRO_DURATION;
       }
     }
   }
@@ -399,6 +402,12 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
         color: attacker.championId === 'annalita' ? '#b9f4ff' : '#ffe4a1', duration: 0.16,
       });
     }
+    let damage = stats.attackDamage;
+    if (attacker.structureKind === 'turret' && target.kind === 'champion') {
+      const shots = attacker.consecutiveShots ?? 0;
+      damage *= 1 + 0.35 * Math.min(6, shots);
+      attacker.consecutiveShots = Math.min(6, shots + 1);
+    }
     world.projectiles.push(
       createProjectile({
         kind: 'basic',
@@ -412,7 +421,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
         y: attacker.y,
         speed: projSpeed,
         radius: attacker.kind === 'structure' ? 12 : 7,
-        damage: stats.attackDamage, critical,
+        damage, critical,
         damageType: DAMAGE_TYPES.PHYSICAL,
         color:
           attacker.kind === 'structure'

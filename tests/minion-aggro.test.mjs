@@ -120,3 +120,49 @@ test('ten-frame champion clips have distinct rows and release stays after windup
   assert.equal(championActionPhase('release', 0, 0.25), 5);
   assert.equal(championActionPhase('release', 0.25, 0.25), 9);
 });
+
+test('turret locks for .75 seconds and consecutive champion shots climb from 100% to 310%', () => {
+  const {world, structure:t} = setup();
+  world.minions = [];
+  updateTurretsAI(world,0);
+  function aim(time) {world.elapsedTime=time;updateTurretsAI(world,0);}
+  t.attackCooldown=0;
+  aim(.749);assert.equal(world.projectiles.length,0);
+  for (let i=0;i<8;i++) {
+    t.attackCooldown=0;
+    aim(.75+i/.833);
+    assert.equal(world.projectiles.length,i+1);
+    const shot=world.projectiles.at(-1);
+    assert.ok(Math.abs(shot.damage - 185*(1+.35*Math.min(6,i)))<1e-7);
+    assert.equal(t.attackCooldown,1/.833);
+  }
+  world.player.x = t.x+401; aim(11);
+  assert.equal(t.lockChampionId,null);
+  world.player.x = t.x+399;t.attackCooldown=0;aim(12);aim(12.749);
+  assert.equal(world.projectiles.length,8);
+  aim(12.75);assert.equal(world.projectiles.at(-1).damage,185);
+});
+
+test('turret defense checks living hostile minions and both champions must be inside to draw aggro', () => {
+  const {world,structure:t,minion} = setup();
+  world.minions=[minion];
+  updateTurretsAI(world,0);
+  assert.equal(t.attackTargetId,minion.id);
+  world.enemyBot.x=t.x+401;
+  dealDamage(world,world.player,world.enemyBot,1,'true');
+  assert.equal(t.forcedTargetId,null);
+  world.enemyBot.x=t.x+400;
+  dealDamage(world,world.player,world.enemyBot,1,'true');
+  updateTurretsAI(world,0);
+  assert.equal(t.lockChampionId,world.player.id);
+  minion.x=t.x+400;minion.y=t.y;
+  assert.equal(dealDamage(world,world.player,t,100,'true'),100);
+  minion.x+=.01;
+  assert.equal(dealDamage(world,world.player,t,100,'true'),33);
+  minion.x=t.x;minion.alive=false;
+  assert.equal(dealDamage(world,world.player,t,100,'true'),33);
+  world.enemyBot.level=18; updateTurretsAI(world,0);
+  assert.equal(t.attackDamage,315);
+  world.champions.push({...world.enemyBot,id:'other',level:1});
+  updateTurretsAI(world,0); assert.equal(t.attackDamage,250);
+});

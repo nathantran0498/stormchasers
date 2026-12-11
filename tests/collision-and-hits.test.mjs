@@ -188,3 +188,16 @@ test('ice pillar displaces both teams, routes ground units around its core, and 
     moveUnitToward(world.player, center.x, center.y, 200, .02, null, world);
   assert.ok(dist(world.player, center) < 3);
 });
+
+test('siege carts march past both allied turrets on each side', () => {
+  for (const team of ['blue','red']) {
+    const world = new GameWorld({playerChampionId:'annalita',enemyChampionId:'reeva'});
+    world.structures = world.structures.filter(s=>s.team===team);
+    world.enemyBot.isPlayer=true;
+    world.nextWaveTime=Infinity;
+    const cart=createMinion('siege',team);
+    world.minions=[cart];
+    for(let i=0;i<260;i++) world.step(.05);
+    assert.ok(cart.waypointIndex>=3,team+' cart must reach and pass lane midpoint');
+  }
+});

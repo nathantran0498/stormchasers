@@ -11,6 +11,14 @@ export const TEAMS = {
 // Minion center-to-center acquisition, protection and disengage range.
 export const MINION_AGGRO_RANGE = 325;
 export const LANE_COMBAT_RANGE = 380;
+export const TURRET_BASE_DAMAGE = 185;
+export const TURRET_ATTACK_SPEED = 0.833;
+export const TURRET_LOCK_SECONDS = 0.75;
+
+export function turretDamageAtLevel(level) {
+  return TURRET_BASE_DAMAGE + (315 - TURRET_BASE_DAMAGE) * (Math.max(1, Math.min(18, level)) - 1) / 17;
+}
+
 export const TURRET_ATTACK_RANGE = 400;
 export const MINION_SIZE_RANGE_SCALE = 1.4;
 export const MINION_DEATH_DURATION = 1.2;
@@ -63,7 +71,6 @@ export const COMBAT = {
   MAX_ATTACK_SPEED: 2.5,
   MIN_MOVE_SPEED: 110,
   GRIEVOUS_DEFAULT_REDUCTION: 0.4,
-  TURRET_CHAMPION_AGGRO_DURATION: 3.0,
 };
 
 /**

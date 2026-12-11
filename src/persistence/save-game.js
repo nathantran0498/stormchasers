@@ -118,6 +118,10 @@ function validateSnapshot(snapshot) {
   for (const unit of [...snapshot.champions, ...snapshot.minions, ...snapshot.structures]) {
     requireValue(finite(unit.attackCooldown) && finite(unit.facing, -1e6, 1e6) && unit.effects.length <= 100);
     for (const effect of unit.effects) requireValue(effect && typeof effect.type === 'string' && finite(effect.remaining, -1));
+    if (unit.structureKind === 'turret') {
+      if (unit.lockChampionId != null) requireValue(snapshot.champions.some(c => c.id === unit.lockChampionId && c.team !== unit.team) && finite(unit.lockReadyAt));
+      if (unit.consecutiveShots !== undefined) requireValue(Number.isInteger(unit.consecutiveShots) && finite(unit.consecutiveShots, 0, 6));
+    }
     if (unit.pendingAction) {
       requireValue(['attack', 'ability'].includes(unit.pendingAction.kind) && finite(unit.pendingAction.releaseAt));
       if (unit.pendingAction.kind === 'ability') {
@@ -226,7 +230,11 @@ export function restoreWorld(snapshot) {
     structure.name = config.name;
     structure.radius = config.radius;
     structure.x = config.x; structure.y = config.y;
-    if (structure.structureKind === 'turret') structure.attackRange = TURRET_ATTACK_RANGE;
+    if (structure.structureKind === 'turret') {
+      structure.attackRange = TURRET_ATTACK_RANGE;
+      structure.attackSpeed = config.attackSpeed;
+      structure.consecutiveShots ??= 0;
+    }
   }
   world.player = world.champions.find(c => c.isPlayer);
   world.enemyBot = world.champions.find(c => !c.isPlayer);

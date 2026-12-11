@@ -143,7 +143,9 @@ export function createStructure(cfg) {
 
     attackTargetId: null,
     forcedTargetId: null,
-    forcedTargetTimer: 0,
+    lockChampionId: null,
+    consecutiveShots: 0,
+    lockReadyAt: 0,
     attackCooldown: 0,
     effects: [],
   };
