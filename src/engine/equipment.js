@@ -14,7 +14,37 @@ export function canOpenShop(world, champion = world?.player) {
   return Math.hypot(p.x - f.x, p.y - f.y) <= f.radius;
 }
 
-export function purchaseQuote(item, inventory) {
+export const POTION_STACK_LIMIT = 5;
+
+export function slotQuantity(champion, slot) {
+  if (!champion.inventory[slot]) return 0;
+  return champion.potionCounts?.[slot] ?? 1;
+}
+
+export function swapInventorySlots(champion, from, to) {
+  const valid = slot => Number.isInteger(slot) && slot >= 0 && slot < INVENTORY_LIMIT;
+  if (!champion || !valid(from) || !valid(to) || from === to || !champion.inventory[from]) return false;
+  const inventory = champion.inventory;
+  while (inventory.length <= to) inventory.push(null);
+  [inventory[from], inventory[to]] = [inventory[to], inventory[from]];
+  while (inventory.at(-1) === null) inventory.pop();
+  const moved = slot => slot === from ? to : slot === to ? from : slot;
+  for (const field of ['potionCounts','recipeUndo']) {
+    if (champion[field]) champion[field] = Object.fromEntries(Object.entries(champion[field]).map(
+      ([slot,value]) => [moved(Number(slot)),value]));
+  }
+  if (champion.undoSlots) champion.undoSlots = champion.undoSlots.map(moved);
+  function moveReceipt(parts) {
+    for (const part of parts) {
+      part.slot = moved(part.slot);
+      if (part.components) moveReceipt(part.components);
+    }
+  }
+  for (const parts of Object.values(champion.recipeUndo ?? {})) moveReceipt(parts);
+  return true;
+}
+
+export function purchaseQuote(item, inventory, potionCounts = {}) {
   const slots = [];
   let cost = item.price;
   for (const id of item.parts ?? []) {
@@ -25,14 +55,16 @@ export function purchaseQuote(item, inventory) {
       cost -= part.price;
     }
   }
-  return {cost, slots, fits: slots.length > 0 || !inventoryFull(inventory)};
+  const stackSlot = item.key === 'potion'
+    ? inventory.findIndex((key,i) => key === 'potion' && (potionCounts[i] ?? 1) < POTION_STACK_LIMIT) : -1;
+  return {cost, slots, stackSlot, fits: stackSlot >= 0 || slots.length > 0 || !inventoryFull(inventory)};
 }
 
 export function buyItem(world, key, p = world?.player) {
   if (!canOpenShop(world, p)) return false;
   const item = itemsByKey.get(key);
   if (item?.price == null) return false;
-  const {cost, slots, fits} = purchaseQuote(item,p.inventory);
+  const {cost, slots, stackSlot, fits} = purchaseQuote(item,p.inventory,p.potionCounts);
   if (!fits || p.gold < cost) return false;
   const components = slots.map(slot => ({
     slot, key:p.inventory[slot], undoIndex:p.undoSlots?.indexOf(slot) ?? -1,
@@ -48,7 +80,8 @@ export function buyItem(world, key, p = world?.player) {
   p.gold -= cost;
   trackMission(p,'spent',cost);
   const empty = p.inventory.indexOf(null);
-  const slot = empty < 0 ? p.inventory.length : empty;
+  const slot = stackSlot >= 0 ? stackSlot : empty < 0 ? p.inventory.length : empty;
+  if (stackSlot >= 0) (p.potionCounts ??= {})[slot] = slotQuantity(p,slot) + 1;
   p.inventory[slot] = key;
   (p.undoSlots ??= []).push(slot);
   if (components.length) (p.recipeUndo ??= {})[slot] = components;
@@ -58,7 +91,16 @@ export function buyItem(world, key, p = world?.player) {
   return true;
 }
 
+export function removeOneItem(player, slot) {
+  const count = slotQuantity(player, slot);
+  if (count <= 1) return removeInventorySlot(player, slot);
+  player.potionCounts[slot] = count - 1;
+  const undoIndex = player.undoSlots?.lastIndexOf(slot) ?? -1;
+  if (undoIndex >= 0) player.undoSlots.splice(undoIndex, 1);
+}
+
 export function removeInventorySlot(player, slot) {
+  if (player.potionCounts) delete player.potionCounts[slot];
   if (player.recipeUndo) delete player.recipeUndo[slot];
   player.inventory[slot] = null;
   while (player.inventory.length && player.inventory.at(-1) === null) player.inventory.pop();
@@ -75,7 +117,7 @@ function returnItem(world, slot, fullRefund) {
   if (!item || item.price == null) return false;
   const parts = fullRefund ? p.recipeUndo?.[slot] ?? [] : [];
   if (fullRefund) trackMission(p,'spent',-(item.price-parts.reduce((sum,part)=>sum+itemsByKey.get(part.key).price,0)));
-  removeInventorySlot(p, slot);
+  removeOneItem(p, slot);
   p.gold += fullRefund ? item.price : saleValue(item);
   let hp = p.hp - (item.stats.hp ?? 0), mana = p.mana - (item.stats.mp ?? 0);
   for (const part of parts.sort((a,b) => a.undoIndex - b.undoIndex)) {

@@ -1,8 +1,9 @@
+import { equipment } from '../src/data/equipment.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameWorld } from '../src/engine/game-world.js';
 import { createMinion } from '../src/engine/entities.js';
-import { buyItem, minionGold, sellItem, undoPurchase } from '../src/engine/equipment.js';
+import { buyItem, slotQuantity, swapInventorySlots, minionGold, sellItem, undoPurchase } from '../src/engine/equipment.js';
 import { calculateMitigatedDamage, computeUnitStats } from '../src/engine/stats.js';
 import { dealDamage, handleUnitDeath, tryBasicAttack, updateBasicAttackWindups, updateEquipmentRecovery, usePotion } from '../src/engine/combat.js';
 import { createSave, restoreWorld } from '../src/persistence/save-game.js';
@@ -77,20 +78,52 @@ test('flat and percent penetration ignore resistance using its current post-shre
   near(stats.armorPenPct,.15);
 });
 
-test('six numbered slots retain their positions when a potion is used and bought again', () => {
+test('every shop item can be bought at full price or assembled from its listed parts', () => {
+  for (const item of equipment) {
+    const w = match(), p = w.player;
+    assert.ok(Number.isInteger(item.price) && item.price > 0, item.key);
+    p.gold = item.price;
+    assert.ok(buyItem(w,item.key),item.key);
+    assert.equal(p.gold,0);
+    assert.ok(undoPurchase(w));
+    p.inventory = (item.parts ?? []).map(id => equipment[id].key);
+    const fee = item.price - (item.parts ?? []).reduce((n,id) => n + equipment[id].price,0);
+    assert.ok(fee >= 0);
+    p.gold = fee;
+    assert.ok(buyItem(w,item.key));
+    assert.equal(p.gold,0);
+    assert.deepEqual(p.inventory,[item.key]);
+  }
+});
+
+test('potion stacks cap at five, move with hotkeys and consume, undo or sell one bottle', () => {
   const w = match(), p = w.player;
-  p.gold = 5000;
-  for (const key of ['oak','potion','bow','potion','shield','amore']) assert.ok(buyItem(w,key));
-  const gold = p.gold;
+  p.gold = 6000;
+  for(let i=0;i<6;i++) assert.ok(buyItem(w,'potion'));
+  assert.deepEqual(p.inventory,['potion','potion']);
+  assert.equal(slotQuantity(p,0),5);
+  assert.ok(swapInventorySlots(p,0,5));
+  assert.equal(slotQuantity(p,5),5);
+  for(const key of ['oak','bow','shield','amore']) assert.ok(buyItem(w,key));
+  for(let i=0;i<4;i++) assert.ok(buyItem(w,'potion'));
   assert.equal(buyItem(w,'potion'),false);
-  assert.equal(p.gold,gold);
-  assert.equal(usePotion(w,0),false);
-  assert.ok(usePotion(w,3));
-  assert.deepEqual(p.inventory,['oak','potion','bow',null,'shield','amore']);
-  const saved = restoreWorld(createSave({name:'Scout',avatar:'reeva'},w).match);
-  assert.deepEqual(saved.player.inventory,p.inventory);
-  assert.ok(buyItem(saved,'brittle'));
-  assert.equal(saved.player.inventory[3],'brittle');
+  assert.ok(swapInventorySlots(p,1,0));
+  const saved=restoreWorld(createSave({name:'Scout',avatar:'reeva'},w).match);
+  assert.ok(undoPurchase(saved));
+  assert.equal(slotQuantity(saved.player,0),4);
+  assert.ok(usePotion(saved,0));
+  assert.equal(slotQuantity(saved.player,0),3);
+  assert.ok(sellItem(saved,0));
+  assert.equal(slotQuantity(saved.player,0),2);
+  assert.equal(slotQuantity(saved.player,5),5);
+});
+
+test('melee and caster minions take unmitigated physical and magic hits', () => {
+  for(const type of ['melee','caster']) {
+    const w=match(), m=createMinion(type,'red');
+    assert.equal(dealDamage(w,w.player,m,50,'physical'),50);
+    assert.equal(dealDamage(w,w.player,m,50,'magic'),50);
+  }
 });
 
 test('recall is interrupted by damage and completes after eight uninterrupted seconds', () => {

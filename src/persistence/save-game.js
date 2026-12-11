@@ -1,4 +1,4 @@
-import { INVENTORY_LIMIT } from '../engine/equipment.js';
+import { INVENTORY_LIMIT, POTION_STACK_LIMIT, slotQuantity } from '../engine/equipment.js';
 import { equipment, itemsByKey } from '../data/equipment.js';
 import { computeUnitStats } from '../engine/stats.js';
 import { GameWorld } from '../engine/game-world.js';
@@ -53,7 +53,7 @@ function validateRecipeUndo(key, parts) {
   const slots = new Set();
   for (const part of parts) {
     requireValue(part && Number.isInteger(part.slot) && part.slot >= 0 && part.slot < INVENTORY_LIMIT &&
-      !slots.has(part.slot) && Number.isInteger(part.undoIndex) && part.undoIndex >= -1 && part.undoIndex < INVENTORY_LIMIT);
+      !slots.has(part.slot) && Number.isInteger(part.undoIndex) && part.undoIndex >= -1 && part.undoIndex < INVENTORY_LIMIT * POTION_STACK_LIMIT);
     slots.add(part.slot);
     const index = recipe.indexOf(part.key);
     requireValue(index >= 0);
@@ -87,11 +87,18 @@ function validateSnapshot(snapshot) {
     if (champion.fountainElapsed !== undefined) {
       requireValue(finite(champion.fountainElapsed) && champion.fountainElapsed < RESPAWN.FOUNTAIN_TICK_SECONDS);
     }
+    if (champion.potionCounts !== undefined) {
+      requireValue(champion.potionCounts && typeof champion.potionCounts === 'object' && !Array.isArray(champion.potionCounts));
+      for (const [slot,count] of Object.entries(champion.potionCounts)) {
+        requireValue(/^[0-5]$/.test(slot) && champion.inventory?.[slot] === 'potion' &&
+          Number.isInteger(count) && count >= 1 && count <= POTION_STACK_LIMIT);
+      }
+    }
     if (champion.undoSlots !== undefined) {
-      requireValue(Array.isArray(champion.undoSlots) && champion.undoSlots.length <= INVENTORY_LIMIT &&
-        new Set(champion.undoSlots).size === champion.undoSlots.length &&
+      requireValue(Array.isArray(champion.undoSlots) && champion.undoSlots.length <= INVENTORY_LIMIT * POTION_STACK_LIMIT &&
         champion.undoSlots.every(slot => Number.isInteger(slot) && slot >= 0 && slot < INVENTORY_LIMIT &&
-          itemsByKey.get(champion.inventory?.[slot])?.price != null));
+          itemsByKey.get(champion.inventory?.[slot])?.price != null &&
+          champion.undoSlots.filter(i => i === slot).length <= slotQuantity(champion,slot)));
     }
     if (champion.recipeUndo !== undefined) {
       requireValue(champion.recipeUndo && typeof champion.recipeUndo === 'object' && !Array.isArray(champion.recipeUndo));
@@ -265,6 +272,8 @@ export function restoreWorld(snapshot) {
     minion.radius = type.radius;
     minion.attackSpeed = type.attackSpeed;
     minion.attackRange = type.attackRange;
+    minion.armor = type.armor;
+    minion.magicResist = type.magicResist;
     minion.xpReward = type.xpReward;
   }
   for (const structure of world.structures) {

@@ -3,7 +3,7 @@ import { ciaraBasicHit, fencingHit } from './ciara.js';
 import { parriesFrom } from './status-effects.js';
 import { basicHitRitual } from './barnard.js';
 import { passiveTier } from '../data/champions/arin.js';
-import { minionGold, removeInventorySlot } from './equipment.js';
+import { minionGold, removeOneItem } from './equipment.js';
 /**
  * Combat system: basic attacks, damage application, healing, XP/leveling,
  * turret aggro switching, projectiles, and death/respawn.
@@ -791,7 +791,7 @@ export function usePotion(world, index = world?.player.inventory.indexOf('potion
   if (world?.phase !== 'playing' || !world.player.alive) return false;
   const p = world.player;
   if (p.inventory[index] !== 'potion' || p.potionUntil > world.elapsedTime) return false;
-  removeInventorySlot(p, index);
+  removeOneItem(p, index);
   healUnit(world, p, 150);
   p.potionUntil = world.elapsedTime + 10;
   return true;

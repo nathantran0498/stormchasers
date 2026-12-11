@@ -1,5 +1,5 @@
 import { equipment, tierOf, statLabels } from '../data/equipment.js';
-import { buyItem, purchaseQuote, undoPurchase, sellItem, saleValue } from '../engine/equipment.js';
+import { buyItem, purchaseQuote, undoPurchase, sellItem, saleValue, slotQuantity } from '../engine/equipment.js';
 
 const filters = [
   ['Potions', ['potion'], 'M9 1h6v3h-1v4l5 7a5 5 0 0 1-4 7H9a5 5 0 0 1-4-7l5-7V4H9z'],
@@ -96,7 +96,7 @@ export class EquipmentShop {
     this.dialog.querySelector('.eq-gold').textContent = this.lastGold + ' G';
     const buy = this.dialog.querySelector('[data-buy]');
     if (buy) {
-      const quote = purchaseQuote(equipment[this.selected],player.inventory);
+      const quote = purchaseQuote(equipment[this.selected],player.inventory,player.potionCounts);
       buy.disabled = player.gold < quote.cost || !quote.fits;
     }
     const sell = this.dialog.querySelector('[data-sell]');
@@ -117,7 +117,7 @@ export class EquipmentShop {
     root.querySelector('.eq-owned').innerHTML = '<strong>Inventory</strong>'+player.inventory.map((key, slot) => {
       if (!key) return '';
       const id = equipment.findIndex(it => it.key === key);
-      return `<button data-owned="${slot}" aria-label="Slot ${slot+1}: ${equipment[id].name}" aria-pressed="${this.ownedSlot === slot}" title="${equipment[id].name}">${equipmentArt(id)}</button>`;
+      return `<button data-owned="${slot}" aria-label="Slot ${slot+1}: ${equipment[id].name}" aria-pressed="${this.ownedSlot === slot}" title="${equipment[id].name}">${equipmentArt(id)}${key === 'potion' ? ' ×'+slotQuantity(player,slot) : ''}</button>`;
     }).join('') + (owned ? '<button data-sell>Sell</button>' : '');
     root.querySelectorAll('[data-filter]').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.filter) === this.filter));
     const catalog = root.querySelector('.eq-catalog');
@@ -133,15 +133,15 @@ export class EquipmentShop {
       this.updateGold();
       return;
     }
-    const quote = item.price != null && purchaseQuote(item,player.inventory);
+    const quote = purchaseQuote(item,player.inventory,player.potionCounts);
     const parts = item.parts ?? [];
-    const combineCost = (item.price ?? item.proposedPrice) - parts.reduce((sum, id) => sum + (equipment[id].price ?? equipment[id].proposedPrice), 0);
+    const combineCost = item.price - parts.reduce((sum, id) => sum + equipment[id].price, 0);
     const upgrades = equipment.flatMap((it,id) => it.parts?.includes(this.selected) ? [id] : []);
     const recipe = (heading, ids) => ids.length ? '<h3>'+heading+'</h3><div class="eq-recipe">'+ids.map(tile).join('')+'</div>' : '';
     root.querySelector('.eq-details').innerHTML = equipmentArt(this.selected)+'<div class="eq-tier">'+(tierOf(item)>0 ? 'Tier '+roman[tierOf(item)] : tiers[tierOf(item)] || 'Consumable')+'</div><h2>'+item.name+'</h2><dl>'+
       Object.entries(item.stats).map(([stat,value]) => '<div><dt>'+statLabels[stat]+'</dt><dd>'+statAmount(stat,value)+'</dd></div>').join('')+
       '</dl>'+(item.passiveName ? '<h3>Passive · '+item.passiveName+'</h3>' : '')+(item.text ? '<p>'+item.text+'</p>' : '')+
-      (item.price == null ? '<p>Design preview · '+item.proposedPrice+' G</p>' : '<button data-buy>'+ (!quote.fits ? 'Inventory full' : 'Buy · '+quote.cost+' G') +'</button>')+
+      ('<button data-buy>'+ (!quote.fits ? 'Inventory full' : 'Buy · '+quote.cost+' G') +'</button>')+
       recipe('Builds from · '+combineCost+' G to combine',parts)+recipe('Builds into',upgrades);
     this.updateGold();
   }

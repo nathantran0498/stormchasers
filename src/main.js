@@ -12,7 +12,7 @@ import { MinimapRenderer } from './render/minimap-renderer.js';
 import { InputController } from './input/input-controller.js';
 import { ChampSelectUI } from './ui/champ-select.js';
 import { usePotion } from './engine/combat.js';
-import { canOpenShop } from './engine/equipment.js';
+import { canOpenShop, swapInventorySlots } from './engine/equipment.js';
 import { EquipmentShop } from './ui/equipment-shop.js';
 import { HudUI } from './ui/hud.js';
 import { TargetPanelUI } from './ui/target-panel.js';
@@ -127,7 +127,27 @@ shop.dialog.addEventListener('close', () => hud.toggleScoreboard(false));
 function recallPlayer() {
   if (world?.startRecall()) uiState.pendingCastSlot = null;
 }
-hudRoot.querySelector('.hud-slots').addEventListener('click', event => {
+const inventoryGrid = hudRoot.querySelector('.hud-slots');
+let draggedSlot = null;
+inventoryGrid.addEventListener('dragstart', event => {
+  const button = event.target.closest('[data-item-slot]');
+  if (!button?.draggable) return;
+  draggedSlot = Number(button.dataset.itemSlot);
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData('text/plain', String(draggedSlot + 1));
+});
+inventoryGrid.addEventListener('dragover', event => {
+  if (draggedSlot !== null && event.target.closest('[data-item-slot]')) event.preventDefault();
+});
+inventoryGrid.addEventListener('drop', event => {
+  const button = event.target.closest('[data-item-slot]');
+  if (draggedSlot === null || !button) return;
+  event.preventDefault();
+  swapInventorySlots(world?.player, draggedSlot, Number(button.dataset.itemSlot));
+  draggedSlot = null;
+});
+inventoryGrid.addEventListener('dragend', () => { draggedSlot = null; });
+inventoryGrid.addEventListener('click', event => {
   const button = event.target.closest('[data-item-slot]');
   if (button) usePotion(world, Number(button.dataset.itemSlot));
 });

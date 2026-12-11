@@ -5,7 +5,7 @@
 
 import { getChampionAsset } from '../../assets/sprites/champions.js';
 import { equipment, statLabels } from '../data/equipment.js';
-import { INVENTORY_LIMIT } from '../engine/equipment.js';
+import { INVENTORY_LIMIT, slotQuantity } from '../engine/equipment.js';
 import { equipmentArt, statAmount } from './equipment-shop.js';
 import { escapeHtml } from './html.js';
 import { BattleAnnouncerUI } from './battle-announcer.js';
@@ -104,7 +104,7 @@ export class HudUI {
         </div>
         <div class="hud-equipment">
           <div class="hud-slots" aria-label="Equipment slots">
-            ${Array.from({length: INVENTORY_LIMIT}, (_, i) => `<div class="hud-item-cell"><button type="button" data-item-slot="${i}"><span class="slot-art"></span><kbd>${i+1}</kbd></button><div class="hud-item-tip" role="tooltip" id="item-tip-${i}"></div></div>`).join('')}
+            ${Array.from({length: INVENTORY_LIMIT}, (_, i) => `<div class="hud-item-cell"><button type="button" data-item-slot="${i}"><span class="slot-art"></span><small class="slot-count"></small><kbd>${i+1}</kbd></button><div class="hud-item-tip" role="tooltip" id="item-tip-${i}"></div></div>`).join('')}
           </div>
           <div class="hud-wallet"><strong id="hud-gold"></strong><button id="hud-recall" title="Recall to your fountain after 8 seconds. Taking damage interrupts Recall.">Recall · B</button></div>
         </div>
@@ -277,7 +277,11 @@ export class HudUI {
           button.removeAttribute('aria-describedby');
         }
       }
-      button.disabled = !key;
+      button.draggable = Boolean(key);
+      const quantity = slotQuantity(player, Number(button.dataset.itemSlot));
+      const countText = key === 'potion' ? String(quantity) : '';
+      const count = button.querySelector('.slot-count');
+      if (count.textContent !== countText) count.textContent = countText;
       button.setAttribute('aria-disabled', key !== 'potion' || !player.alive || player.potionUntil > world.elapsedTime);
     }
     const recall = this.root.querySelector('#hud-recall');

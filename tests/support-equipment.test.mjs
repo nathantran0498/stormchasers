@@ -12,8 +12,8 @@ test('mana regeneration scales with level and upgrades credit owned components e
   const w = match(), p = w.player;
   p.level = 10;
   const regen = computeUnitStats(p).manaRegen;
-  p.gold = 3000;
-  for (const key of ['dewdrop','tome','potion','potion','potion','potion']) assert.ok(buyItem(w,key));
+  p.gold = 5000;
+  for (const key of ['dewdrop','tome','potion','brittle','brace','charm']) assert.ok(buyItem(w,key));
   assert.equal(computeUnitStats(p).manaRegen,regen*1.5);
   const inventory = [...p.inventory], gold = p.gold;
   assert.ok(buyItem(w,'dawncenser'));

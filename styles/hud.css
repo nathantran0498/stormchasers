@@ -560,3 +560,6 @@
 .hud-item-tip p { color: #e0ded7; margin: 5px 0 0; }
 
 .hud-item-tip { transform: scale(calc(1 / var(--deck-scale))); transform-origin: right bottom; }
+
+.hud-slots .slot-count:not(:empty) { position: absolute; right: 1px; bottom: 0; padding: 0 2px; color: white; background: #101518dc; font: bold 10px "Be Vietnam Pro", sans-serif; }
+.hud-slots button[draggable="true"] { cursor: grab; }
