@@ -21,6 +21,7 @@ export function getAbilityValues(champion, slot, rank = Math.max(1, champion.ran
   const threshold = valueAtRank(ability.baseThreshold) + valueAtRank(ability.adRatio) * stats.attackDamage;
   const mainHit = ability.baseAdRatio === undefined ? valueAtRank(ability.adMultiplier) * stats.attackDamage
     : getReevaPenetratingAdMultiplier(champion, stats.attackDamage) * stats.attackDamage;
-  return { shield:valueAtRank(ability.baseShield) + valueAtRank(ability.healthRatio)*stats.maxHp, damage, empoweredDamage, perStackDamage, threshold, mainHit,
+  return { heal:valueAtRank(ability.baseHeal)+valueAtRank(ability.healApRatio)*stats.abilityPower+valueAtRank(ability.healHealthRatio)*stats.maxHp,
+    shield:valueAtRank(ability.baseShield)+valueAtRank(ability.shieldApRatio)*stats.abilityPower + valueAtRank(ability.healthRatio)*stats.maxHp, damage, empoweredDamage, perStackDamage, threshold, mainHit,
     secondaryHit: mainHit * (ability.secondaryDamageMultiplier ?? 0) };
 }

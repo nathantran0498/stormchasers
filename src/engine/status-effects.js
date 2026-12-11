@@ -7,7 +7,7 @@ import { trackMission } from './mission-stats.js';
 import { DAMAGE_TYPES } from '../data/constants.js';
 import { getReevaToxinDpsPerStack } from './stats.js';
 
-export const CONTROL_TYPES = new Set(['stun','stasis','slow','root','airborne','reeled']);
+export const CONTROL_TYPES = new Set(['stun','stasis','slow','root','airborne','reeled','taunt']);
 export function hasStatus(unit, type) {
   return unit.effects?.some((e) => e.type === type) || false;
 }
@@ -59,7 +59,7 @@ export function applyTimedEffect(unit, effect, source) {
   if (unit.kind === 'structure') return; // Structures are immune to CC/debuffs
 
   if (CONTROL_TYPES.has(effect.type) && hasStatus(unit,'ccImmune')) return;
-  if (['stun','stasis','airborne','reeled'].includes(effect.type)) cancelPendingAction(unit);
+  if (['stun','stasis','airborne','reeled','taunt'].includes(effect.type)) cancelPendingAction(unit);
 
   const existing = unit.effects.find(
     (e) => e.type === effect.type && e.tag === effect.tag

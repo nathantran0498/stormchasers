@@ -121,6 +121,7 @@ export class GameWorld {
   }
 
   issuePlayerMove(x, y) {
+    if (this.player.effects.some(e=>e.type==='taunt')) return;
     if (this.phase !== 'playing' || !this.player.alive) return;
     if (this.player.pendingAction?.kind === 'attack') cancelPendingAction(this.player);
     if (actionBlocksMovement(this.player)) return;
@@ -138,6 +139,7 @@ export class GameWorld {
   }
 
   issuePlayerSelectAndAttack(targetUnit) {
+    if (this.player.effects.some(e=>e.type==='taunt')) return;
     if (!targetUnit) {
       this.selectedTargetId = null;
       return;
@@ -157,7 +159,7 @@ export class GameWorld {
   }
 
   startRecall(p = this.player) {
-    if (this.phase !== 'playing' || !p.alive || p.recallEnd != null || isActionLocked(p) || isImmobilized(p)) return false;
+    if (this.phase !== 'playing' || !p.alive || p.effects.some(e=>e.type==='taunt') || p.recallEnd != null || isActionLocked(p) || isImmobilized(p)) return false;
     cancelPendingAction(p);
     p.moveTarget = null;
     p.attackTargetId = null;
@@ -166,7 +168,7 @@ export class GameWorld {
   }
 
   stopPlayerActions() {
-    if (!this.player) return;
+    if (!this.player || this.player.effects.some(e=>e.type==='taunt')) return;
     this.player.recallEnd = null;
     cancelPendingAction(this.player);
     this.player.moveTarget = null;
@@ -344,7 +346,9 @@ export class GameWorld {
       if (actionBlocksMovement(c)) continue;
 
       // Player movement & basic attack target execution
-      if (c.isPlayer) {
+      const taunter=this.findUnitById(c.effects.find(e=>e.type==='taunt')?.sourceId);
+      if (taunter?.alive || c.isPlayer) {
+        if (taunter?.alive) { c.attackTargetId=taunter.id; c.moveTarget=null; c.recallEnd=null; }
         if (c.attackTargetId) {
           const target = this.findUnitById(c.attackTargetId);
           if (!canTargetUnit(this, c, target)) {

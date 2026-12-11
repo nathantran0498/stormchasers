@@ -24,7 +24,8 @@ export function updateMinionsAI(world, dt) {
     const defending = canTargetUnit(world, m, forced) && dist(m, forced) <= MINION_AGGRO_RANGE;
     if (!defending) m.championAggroId = null;
     // Re-evaluate priorities so an arriving minion immediately outranks a champion.
-    const target = defending ? forced : findMinionTarget(world, m, LANE_COMBAT_RANGE);
+    const taunter=world.findUnitById(m.effects.find(e=>e.type==='taunt')?.sourceId);
+    const target = taunter?.alive ? taunter : defending ? forced : findMinionTarget(world, m, LANE_COMBAT_RANGE);
     if (m.pendingAction?.kind === 'attack' && m.pendingAction.targetId !== target?.id) cancelPendingAction(m);
     m.attackTargetId = target?.id ?? null;
     if (isActionLocked(m)) continue;
@@ -94,6 +95,7 @@ export function updateTurretsAI(world, dt) {
 }
 
 const builds = {
+  verosa:['shield','watchplate','oathwall','cloak'],
   barnard:['shield','watchplate','oathwall','dewdrop','dawncenser'],
   antares:['shield','brace','cloak','charm','cutlass','tome'],
   arin: ['amore','tome','orb','staff','brace'],
@@ -148,7 +150,7 @@ function viableDive(world, bot, enemy, turret, stats) {
 
 export function updateBotChampionsAI(world, dt) {
   for (const bot of world.champions) {
-    if (bot.isPlayer || !bot.alive || bot.recallEnd != null) continue;
+    if (bot.effects.some(e=>e.type==='taunt') || bot.isPlayer || !bot.alive || bot.recallEnd != null) continue;
     if (bot.championId==='barnard' && world.champions.some(ally=>ally.alive && ally.team===bot.team &&
         dist(bot,ally)<=bot.def.abilities.R.radius && ally.effects.some(e=>CONTROL_TYPES.has(e.type))) &&
         castAbility(world,bot,'R').ok) continue;
@@ -257,6 +259,13 @@ function autoSpendSkillPoints(bot) {
 }
 
 function tryBotAbilities(world, bot, enemyChamp, stats, distToEnemy) {
+  if (bot.championId === 'verosa') {
+    if (distToEnemy<=155 && castAbility(world,bot,'Q',{targetId:enemyChamp.id}).ok) return;
+    if (distToEnemy<=240 && castAbility(world,bot,'R').ok) return;
+    if (distToEnemy<=225 && castAbility(world,bot,'E',{x:enemyChamp.x,y:enemyChamp.y}).ok) return;
+    if (distToEnemy<=325) castAbility(world,bot,'W');
+    return;
+  }
   if (bot.championId === 'barnard') {
     const allies=world.champions.filter(c=>c.team===bot.team && c.alive && dist(c,bot)<=325);
     const point={x:enemyChamp.x,y:enemyChamp.y};

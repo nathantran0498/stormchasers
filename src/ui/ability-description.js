@@ -15,6 +15,11 @@ export function describeAbility(champion, slot) {
   const damage = formatDamage;
   const percent = formatPercent;
   const descriptions = {
+    verosa_P: () => 'After casting, deflects 35.0% of incoming damage back to attackers as magic damage for 3s.',
+    verosa_Q: () => `Bashes an enemy for ${damage(values.damage)} magic damage and stuns for 1.5s.`,
+    verosa_W: () => `Passively grants ${percent(ability.armorBonus[rankIndex])} bonus Armor. Activate to shield against ${damage(values.shield)} damage for 3.5s.`,
+    verosa_E: () => `Sweeps for ${damage(values.damage)} magic damage and slows by 30.0% for 1.5s. Restores ${damage(values.heal)} Health per champion hit.`,
+    verosa_R: () => `Deals ${damage(values.damage)} magic damage, taunts enemies and grants ${percent(ability.reduction[rankIndex])} damage reduction for 2s.`,
     barnard_P: () => `Every fourth basic attack deals ${damage(values.strike)} bonus magic damage.`,
     barnard_Q: () => `Deals ${damage(values.damage)} magic damage and marks the first enemy champion hit for 3s. An allied champion’s basic attack detonates the mark for ${damage(values.mark)} magic damage.`,
     barnard_W: () => `Leaps to an allied champion and grants both champions ${damage(values.armor)} Armor for 4s.`,

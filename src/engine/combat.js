@@ -194,6 +194,15 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
   if (attacker?.kind === 'champion' && target.kind === 'champion' && attacker.team !== target.team &&
       !options.isExecute && damageType !== DAMAGE_TYPES.TRUE) finalDamage *= 1 - guardReduction(world,target);
 
+  const guard=target.effects?.find(effect=>effect.type==='vanguardGuard');
+  if (guard) finalDamage*=1-guard.pct;
+  const fervor=target.effects?.find(effect=>effect.type==='fervor');
+  if (fervor && !options.reflected && attacker?.alive && attacker.team!==target.team) {
+    const deflected=finalDamage*fervor.pct;
+    finalDamage-=deflected;
+    if (deflected>0) world.pushVfx({type:'radiant',style:'deflect',x:target.x,y:target.y,sourceId:target.id,targetId:attacker.id,duration:.28});
+    dealDamage(world,target,attacker,deflected,DAMAGE_TYPES.MAGIC,{reflected:true});
+  }
   if (damageType === DAMAGE_TYPES.MAGIC) {
     for (const shield of target.effects ?? []) {
       if (finalDamage <= 0) break;
@@ -212,6 +221,9 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
       const absorbed = absorbShield(world, attacker, target, shield, finalDamage);
       finalDamage -= absorbed;
       shield.amount -= absorbed;
+      if (shield.type==='gloryShield' && absorbed>0) world.pushVfx({type:'radiant',
+        style:shield.amount<=0?'break':'crack',direction:Math.cos(target.facing)<0?-1:1,targetId:target.id,x:target.x,y:target.y,
+        angle:attacker ? angleBetween(target,attacker) : target.facing,duration:shield.amount<=0?.48:.32});
       if (shield.amount <= 0) target.effects = target.effects.filter(e => e !== shield);
     }
   }

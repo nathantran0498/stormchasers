@@ -2,6 +2,7 @@
  * Data-driven ability validation, casting, skillshots, ground zones, and leaps.
  */
 
+import { releaseVerosa } from './verosa.js';
 import { trackMission } from './mission-stats.js';
 import { releaseBarnard, validWardTarget, amuletHit } from './barnard.js';
 import { releaseAntares, spearContact } from './antares.js';
@@ -61,6 +62,7 @@ export function getAbilityMaxCooldown(champion, slot) {
 }
 
 export function canCastAbility(world, champion, slot, payload = {}) {
+  if (champion?.effects.some(e=>e.type==='taunt')) return {ok:false,reason:'taunted'};
   if (world.phase !== 'playing' || !champion || !champion.alive || (isActionLocked(champion) && champion.pendingAction?.kind !== 'attack' && !(champion.championId==='barnard' && slot==='R'))) return { ok: false, reason: 'locked' };
   const rank = champion.ranks[slot];
   if (rank <= 0) return { ok: false, reason: 'unlearned' };
@@ -172,6 +174,7 @@ function releaseAbility(world, champion, slot, rank, payload) {
   const ab = champion.def.abilities[slot];
   const stats = computeUnitStats(champion);
   const key = `${champion.championId}_${slot}`;
+  if (champion.championId === 'verosa') return releaseVerosa(world,champion,slot,rank,payload);
   if (champion.championId === 'barnard') return releaseBarnard(world,champion,slot,rank,payload);
   if (champion.championId === 'antares') return releaseAntares(world,champion,slot,rank,payload);
   if (champion.championId === 'arin') return castArin(world,champion,slot,rank,payload);

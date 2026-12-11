@@ -1,3 +1,4 @@
+import { drawSweepGround, drawSolarSeal, drawRadiantStatus, drawRadiantEvent, drawRadiantMark } from './radiant-effects.js';
 import { drawCleanseGround, drawWardStream, drawAmulet, drawBlightMark, drawRitualStatus, drawExorcism } from './exorcist-effects.js';
 import { drawSpearhook, drawTempleGround, drawTempleImpact, drawTempleArmor } from './temple-effects.js';
 import { drawShadowProjectile, drawShadowStatus, drawShadowSlash, drawPhantom } from './shadow-effects.js';
@@ -52,7 +53,12 @@ export class WorldRenderer {
 
     this.drawMapTerrain(ctx, camera, world);
     this.drawZones(ctx, world);
+    for (const c of world.champions) {
+      if (c.alive && c.championId==='verosa' && c.pendingAction?.slot==='R')
+        drawSolarSeal(ctx,c,world.elapsedTime);
+    }
     for (const effect of world.vfx) {
+      if (effect.type==='radiant' && effect.style==='E') drawSweepGround(ctx,effect);
       if (effect.type==='exorcism' && effect.slot==='R') drawCleanseGround(ctx,effect);
       if (effect.type === 'templeImpact') drawTempleGround(ctx,effect);
     }
@@ -85,6 +91,8 @@ export class WorldRenderer {
       else if (u.kind === 'structure') this.drawStructure(ctx, world, u);
       else if (u.kind === 'minion') this.drawMinion(ctx, world, u);
       else if (u.kind === 'champion') this.drawChampion(ctx, world, u);
+      if (u.alive && u.effects?.some(e=>e.type==='taunt' || (e.type==='stun' && world.findUnitById(e.sourceId)?.championId==='verosa')))
+        drawRadiantMark(ctx,u,u.kind==='champion' ? getChampionDrawHeight(u.championId) : 52);
       drawShadowStatus(ctx,world,u,u.kind === 'champion' ? getChampionDrawHeight(u.championId) : 55);
       ctx.restore();
     }
@@ -314,7 +322,15 @@ export class WorldRenderer {
     const toxin = c.alive && c.effects?.find(effect => effect.type === 'toxin');
     const height = getChampionDrawHeight(c.championId);
     if (toxin) drawToxinOrbit(ctx, c, toxin, height, world.elapsedTime, false);
+    ctx.save();
+    if (c.championId==='verosa' && c.pendingAction?.slot==='R') {
+      const progress=1-Math.max(0,c.pendingAction.releaseAt-world.elapsedTime)/c.def.abilities.R.castTime;
+      ctx.translate(c.x,c.y); ctx.scale(1,1-.08*Math.sin(Math.PI*progress)); ctx.translate(-c.x,-c.y);
+      ctx.filter='brightness('+(1+.42*progress)+')';
+    }
     this.championSprite.draw(ctx, world, c);
+    ctx.restore();
+    if (c.alive && c.championId==='verosa') drawRadiantStatus(ctx,c,world.elapsedTime,this.championSprite.states.get(c)?.direction ?? 1);
     drawRitualStatus(ctx,c,height,world.elapsedTime);
     if(c.championId==='antares') drawTempleArmor(ctx,world,c,this.championSprite);
     if (toxin) drawToxinOrbit(ctx, c, toxin, height, world.elapsedTime, true);
@@ -491,12 +507,14 @@ export class WorldRenderer {
 
   drawVfx(ctx, world) {
     for (const v of world.vfx) {
+      if (v.type==='radiant' && v.style==='E') continue;
       const t = Math.min(1, v.elapsed / v.duration);
       const alpha = 1 - t;
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      if (v.type==='wardStream') drawWardStream(ctx,v,t);
+      if (v.type==='radiant') drawRadiantEvent(ctx,world,v,t);
+      else if (v.type==='wardStream') drawWardStream(ctx,v,t);
       else if (v.type === 'exorcism') drawExorcism(ctx,v,t);
       else if (v.type === 'templeImpact') drawTempleImpact(ctx,v,t);
       else if (v.type === 'shadowSlash') drawShadowSlash(ctx,v,t);

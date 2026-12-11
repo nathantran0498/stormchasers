@@ -14,7 +14,7 @@ export function summonerPage(save,avatarSource,avatars) {
   const masteryRows = CHAMPION_LIST.map(({id,name}) => {
     const record = save.mastery[id] ?? {games:0, wins:0};
     return {id, name, points:masteryPoints(record), wins:record.wins};
-  }).sort((a,b) => b.points - a.points || a.name.localeCompare(b.name, 'en'))
+  }).filter(row => row.points > 0).sort((a,b) => b.points - a.points || a.name.localeCompare(b.name, 'en'))
     .map(({id,name,points,wins}) => `<tr><th scope="row"><img src="${getChampionAsset(id).portrait}" alt="">${h(name)}</th><td>${points.toLocaleString('en-US')}</td><td>${wins.toLocaleString('en-US')}</td></tr>`).join('');
   const matches=history.map(row=>{
     const champ=getChampionDef(row.champion);
@@ -38,5 +38,5 @@ export function summonerPage(save,avatarSource,avatars) {
       <dt>Damage taken · 10 pts</dt><dd>Health lost to enemy champions.</dd>
       <dt>Healing · 10 pts</dt><dd>Missing health restored to champions.</dd>
       <dt>Support · 15 pts</dt><dd>Shield damage absorbed, enemy control, allied buffs and successful cleanses.</dd></dl></details>
-      <table aria-label="Champion Mastery"><thead><tr><th scope="col">Champion</th><th scope="col" aria-sort="descending">Mastery points</th><th scope="col">Wins</th></tr></thead><tbody>${masteryRows}</tbody></table></section></main>`;
+      <table aria-label="Champion Mastery"><thead><tr><th scope="col">Champion</th><th scope="col" aria-sort="descending">Mastery points</th><th scope="col">Wins</th></tr></thead><tbody>${masteryRows || '<tr><td colspan="3" class="su-empty">Complete a match to earn your first mastery points.</td></tr>'}</tbody></table></section></main>`;
 }

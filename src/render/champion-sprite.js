@@ -1,7 +1,7 @@
 import { chargedRifleFrames } from './reeva-rifle.js';
 import { drawSlaytherClip } from './slayther-clips.js';
 import { drawAnnalitaClip } from './annalita-clips.js';
-import { BARNARD_ACTIONS, ANTARES_ACTIONS, ARIN_ACTIONS, ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
+import { VEROSA_ACTIONS, BARNARD_ACTIONS, ANTARES_ACTIONS, ARIN_ACTIONS, ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
 import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
 import { resolveSpriteFacing } from './sprite-direction.js';
 import { hasStatus } from '../engine/status-effects.js';
@@ -11,6 +11,12 @@ import { prepareChampionFrames, CHAMPION_SPRITE_SIZE as SIZE, CHAMPION_FOOT_Y } 
 import { IDLE_BREATH_PERIOD } from './idle-breathing.js';
 const SHEETS = { annalita: ANNALITA_SHEET, slayther: SLAYTHER_SHEET, reeva: REEVA_SHEET };
 const CAST_ROWS = ACTION_ROWS;
+const SIX_FRAME_CLIPS = {
+  arin: {sheet:ARIN_ACTIONS, height:138},
+  antares: {sheet:ANTARES_ACTIONS, height:124},
+  barnard: {sheet:BARNARD_ACTIONS, height:164},
+  verosa: {sheet:VEROSA_ACTIONS, height:144}
+};
 
 function unionBounds(a, b) {
   const left = Math.min(a.left, b.left), top = Math.min(a.top, b.top);
@@ -78,8 +84,9 @@ export class ChampionSprite {
       lift = 0;
     }
     let frameBounds, neutralHeight;
-    if (unit.championId === 'arin' || unit.championId === 'antares' || unit.championId === 'barnard') {
-      const sheet = unit.championId === 'arin' ? ARIN_ACTIONS : unit.championId === 'barnard' ? BARNARD_ACTIONS : ANTARES_ACTIONS;
+    const clip = SIX_FRAME_CLIPS[unit.championId];
+    if (clip) {
+      const sheet = clip.sheet;
       let position = looping ? phase / COLUMNS * 6 : Math.min(5, phase * 5 / 9);
       if (unit.championId==='antares' && row===CAST_ROWS.Q && active) {
         position=event.phase==='windup' ? Math.min(3,3*age/event.windup) : 3+2*Math.min(1,age/event.duration);
@@ -98,7 +105,7 @@ export class ChampionSprite {
       }
       ctx.restore();
       frameBounds = {left,top,width:200,height:180};
-      neutralHeight = unit.championId === 'arin' ? 138 : unit.championId === 'barnard' ? 164 : 124;
+      neutralHeight = clip.height;
       lift = 0;
     } else if (unit.championId === 'annalita') {
       frameBounds = drawAnnalitaClip(this.blendContext, state, row, world.elapsedTime, event, stride / COLUMNS);

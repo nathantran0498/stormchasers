@@ -71,7 +71,7 @@ export function computeUnitStats(unit) {
     );
 
     const armorShredPct = getMaxEffectValue(unit, 'armorShred', 'pct');
-    const armor = Math.max(0, baseArmor * (1 - armorShredPct));
+    const armor = Math.max(0, baseArmor * (1 + (unit.def.abilities.W.armorBonus?.[unit.ranks.W-1] ?? 0)) * (1 - armorShredPct));
 
     const slowPct = getMaxEffectValue(unit, 'slow', 'pct');
     const msBonusPct = getMaxEffectValue(unit, 'msBonus', 'pct');

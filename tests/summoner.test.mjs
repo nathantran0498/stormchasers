@@ -76,3 +76,13 @@ test('utility follows the source and target of generic combat effects',async()=>
   assert.equal(cleanseControl(world,source,ally),false);
   assert.equal(source.missionStats.utility,3);
 });
+
+test('mastery table lists only champions with earned points in descending order', async()=>{
+  const {summonerPage}=await import('../src/ui/summoner-page.js');
+  const save=newSummoner(profile);
+  const table=()=>summonerPage(save,()=>'',[]).split('<tbody>')[1].split('</tbody>')[0];
+  assert.match(table(),/Complete a match/);
+  save.mastery={arin:{games:1,wins:0},verosa:{games:0,wins:0},reeva:{games:2,wins:1}};
+  assert.match(table(),/Reeva[\s\S]*Arin/);
+  assert.doesNotMatch(table(),/Verosa|Antares/);
+});
