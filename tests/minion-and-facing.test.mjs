@@ -126,9 +126,9 @@ test('player descriptions retain computed damage while omitting cast timing and 
   assert.match(describeAbility(world.player, 'Q'), /30\.0%/);
 });
 
-test('minion attack rates are reduced, with melee slightly faster than casters', () => {
+test('each minion type uses its configured attack interval', () => {
   const world = new GameWorld({ playerChampionId: 'annalita', enemyChampionId: 'slayther' });
-  for (const [type, speed] of [['melee', 0.6], ['caster', 0.5]]) {
+  for (const [type, speed] of [['melee', 0.73], ['caster', 0.6], ['siege', 0.5]]) {
     const minion = createMinion(type, 'blue');
     minion.x = world.enemyBot.x - 50;
     minion.y = world.enemyBot.y;

@@ -87,6 +87,7 @@ export function canCastAbility(world, champion, slot, payload = {}) {
 export function castAbility(world, champion, slot, payload = {}) {
   const check = canCastAbility(world, champion, slot, payload);
   if (!check.ok) return check;
+  champion.recallEnd = null;
 
   const rank = champion.ranks[slot];
   const ab = champion.def.abilities[slot];

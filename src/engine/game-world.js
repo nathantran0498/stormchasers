@@ -12,7 +12,7 @@ import { MINION_WAVE_CONFIG } from '../data/minions-data.js';
 import { getChampionDef } from '../data/champions/index.js';
 import { dist } from './math.js';
 import { computeUnitStats } from './stats.js';
-import { actionBlocksMovement, cancelPendingAction, isImmobilized, updateUnitEffects } from './status-effects.js';
+import { actionBlocksMovement, cancelPendingAction, isActionLocked, isImmobilized, updateUnitEffects } from './status-effects.js';
 import {
   createChampion,
   createMinion,
@@ -120,6 +120,7 @@ export class GameWorld {
     if (this.player.pendingAction?.kind === 'attack') cancelPendingAction(this.player);
     if (actionBlocksMovement(this.player)) return;
     this.player.attackTargetId = null;
+    this.player.recallEnd = null;
     this.player.moveTarget = { x, y };
     this.pushVfx({
       type: 'moveClick',
@@ -144,13 +145,23 @@ export class GameWorld {
     if (actionBlocksMovement(this.player)) return;
 
     if (canTargetUnit(this, this.player, targetUnit)) {
+      this.player.recallEnd = null;
       this.player.attackTargetId = targetUnit.id;
       this.player.moveTarget = null;
     }
   }
 
+  startRecall() {
+    const p = this.player;
+    if (this.phase !== 'playing' || !p.alive || p.recallEnd != null || isActionLocked(p) || isImmobilized(p)) return false;
+    this.stopPlayerActions();
+    p.recallEnd = this.elapsedTime + 8;
+    return true;
+  }
+
   stopPlayerActions() {
     if (!this.player) return;
+    this.player.recallEnd = null;
     cancelPendingAction(this.player);
     this.player.moveTarget = null;
     this.player.attackTargetId = null;
@@ -189,6 +200,14 @@ export class GameWorld {
     updateZones(this, clampedDt);
     updateProjectiles(this, clampedDt, onAbilityProjectileHit);
 
+    const p = this.player;
+    if (this.phase === 'playing' && p.alive && p.recallEnd != null && this.elapsedTime + 1e-9 >= p.recallEnd) {
+      p.recallEnd = null;
+      p.x = p.spawnX;
+      p.y = p.spawnY;
+      p.fountainElapsed = 0;
+    }
+
     // Keep non-targetable corpses until their death flipbook has finished.
     this.minions = this.minions.filter((m) => m.alive || this.elapsedTime - (m.visualEvent?.time ?? -Infinity) < (m.visualEvent?.duration ?? 0));
     this.updateVfx(clampedDt);
@@ -216,6 +235,12 @@ export class GameWorld {
         });
       }
 
+      if (this.waveCount % MINION_WAVE_CONFIG.siegeEvery === 0) {
+        this.pendingSpawns.push({
+          delay: (MINION_WAVE_CONFIG.meleeCount + MINION_WAVE_CONFIG.casterCount) * MINION_WAVE_CONFIG.spawnStaggerSeconds,
+          type: 'siege', elapsedMin,
+        });
+      }
       if (this.waveCount === 1) {
         this.addFeedMessage('Minions have spawned!', 'normal');
       }

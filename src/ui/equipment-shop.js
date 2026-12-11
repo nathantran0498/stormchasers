@@ -1,5 +1,5 @@
 import { equipment, tierOf, statLabels } from '../data/equipment.js';
-import { buyItem } from '../engine/equipment.js';
+import { buyItem, inventoryFull } from '../engine/equipment.js';
 
 const filters = [
   ['Potions', ['potion'], 'M9 1h6v3h-1v4l5 7a5 5 0 0 1-4 7H9a5 5 0 0 1-4-7l5-7V4H9z'],
@@ -17,7 +17,7 @@ const filters = [
 ];
 const roman = ['', 'I', 'II', 'III'];
 const tiers = ['Starter items', 'Components', 'Upgrades', 'Completed'];
-function art(id) {
+export function equipmentArt(id) {
   const { atlas, cell } = equipment[id];
   if (atlas) {
     const columns = atlas === 'expansion' ? 6 : 3;
@@ -27,7 +27,7 @@ function art(id) {
   return '<span aria-hidden="true" class="eq-art" style="background-position:'+ (id % 5 * 25) +'% '+ (Math.floor(id / 5) * 25) +'%"></span>';
 }
 function tile(id) {
-  return '<button type="button" class="eq-item" data-item="'+id+'">'+art(id)+'<span>'+equipment[id].name+'</span></button>';
+  return '<button type="button" class="eq-item" data-item="'+id+'">'+equipmentArt(id)+'<span>'+equipment[id].name+'</span></button>';
 }
 export class EquipmentShop {
   constructor(dialog) {
@@ -93,11 +93,11 @@ export class EquipmentShop {
     const combineCost = item.proposedPrice - parts.reduce((sum, id) => sum + (equipment[id].price ?? equipment[id].proposedPrice), 0);
     const upgrades = equipment.flatMap((it,id) => it.parts?.includes(this.selected) ? [id] : []);
     const recipe = (heading, ids) => ids.length ? '<h3>'+heading+'</h3><div class="eq-recipe">'+ids.map(tile).join('')+'</div>' : '';
-    root.querySelector('.eq-details').innerHTML = art(this.selected)+'<div class="eq-tier">'+(tierOf(item)>0 ? 'Tier '+roman[tierOf(item)] : tiers[tierOf(item)] || 'Consumable')+'</div><h2>'+item.name+'</h2><dl>'+
+    root.querySelector('.eq-details').innerHTML = equipmentArt(this.selected)+'<div class="eq-tier">'+(tierOf(item)>0 ? 'Tier '+roman[tierOf(item)] : tiers[tierOf(item)] || 'Consumable')+'</div><h2>'+item.name+'</h2><dl>'+
       Object.entries(item.stats).map(([stat,value]) => '<div><dt>'+statLabels[stat]+'</dt><dd>+'+value+(['as','crit','armorPenPct','magicPenPct'].includes(stat) ? '%' : '')+'</dd></div>').join('')+
       '</dl>'+(item.passiveName ? '<h3>Passive · '+item.passiveName+'</h3>' : '')+(item.text ? '<p>'+item.text+'</p>' : '')+
-      (item.price == null ? '<p>Design preview · '+item.proposedPrice+' G</p>' : '<button data-buy '+(this.lastGold < item.price ? 'disabled' : '')+'>Buy · '+item.price+' G</button>')+
-      (this.world.player.inventory.length ? '<h3>Inventory</h3><small>'+[...new Set(this.world.player.inventory)].map(key => equipment.find(it => it.key === key).name+' ×'+this.world.player.inventory.filter(k => k === key).length).join(' · ')+'</small>' : '')+
+      (item.price == null ? '<p>Design preview · '+item.proposedPrice+' G</p>' : '<button data-buy '+(this.lastGold < item.price || inventoryFull(this.world.player.inventory) ? 'disabled' : '')+'>'+ (inventoryFull(this.world.player.inventory) ? 'Inventory full' : 'Buy · '+item.price+' G') +'</button>')+
+      (this.world.player.inventory.length ? '<h3>Inventory</h3><small>'+[...new Set(this.world.player.inventory.filter(Boolean))].map(key => equipment.find(it => it.key === key).name+' ×'+this.world.player.inventory.filter(k => k === key).length).join(' · ')+'</small>' : '')+
       recipe('Builds from · '+combineCost+' G to combine',parts)+recipe('Builds into',upgrades);
   }
 }

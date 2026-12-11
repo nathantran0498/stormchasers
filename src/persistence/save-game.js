@@ -1,3 +1,4 @@
+import { INVENTORY_LIMIT } from '../engine/equipment.js';
 import { itemsByKey } from '../data/equipment.js';
 import { computeUnitStats } from '../engine/stats.js';
 import { GameWorld } from '../engine/game-world.js';
@@ -68,14 +69,21 @@ function validateSnapshot(snapshot) {
     if (champion.fountainElapsed !== undefined) {
       requireValue(finite(champion.fountainElapsed) && champion.fountainElapsed < RESPAWN.FOUNTAIN_TICK_SECONDS);
     }
+    if (champion.assistHits != null) {
+      requireValue(typeof champion.assistHits === 'object' && !Array.isArray(champion.assistHits));
+      for (const [id, time] of Object.entries(champion.assistHits)) {
+        requireValue(snapshot.champions.some(c => c?.id === id && c.team !== champion.team) && finite(time) && time <= snapshot.elapsedTime);
+      }
+    }
+    if (champion.recallEnd != null) requireValue(finite(champion.recallEnd) && champion.recallEnd <= snapshot.elapsedTime + 8.000001);
     if (champion.gold !== undefined) requireValue(finite(champion.gold));
     if (champion.inventory !== undefined) requireValue(Array.isArray(champion.inventory) &&
-      champion.inventory.every(key => itemsByKey.get(key)?.price != null));
+      champion.inventory.every(key => key === null || itemsByKey.get(key)?.price != null));
     for (const key of ['shieldHealAt', 'potionUntil', 'manaRegenUntil']) {
       if (champion[key] !== undefined) requireValue(finite(champion[key]));
     }
     requireValue(typeof champion.isPlayer === 'boolean' && Array.isArray(champion.effects));
-    for (const key of ['killStreak', 'multiKillCount']) {
+    for (const key of ['assists', 'killStreak', 'multiKillCount']) {
       if (champion[key] !== undefined) requireValue(Number.isInteger(champion[key]) && finite(champion[key]));
     }
     if (champion.lastChampionKillAt != null) requireValue(finite(champion.lastChampionKillAt) && champion.lastChampionKillAt <= snapshot.elapsedTime + 1e-9);
@@ -92,7 +100,7 @@ function validateSnapshot(snapshot) {
   requireValue(snapshot.champions.filter(c => !c.isPlayer && c.team === 'red').length === 1);
   for (const unit of [...snapshot.minions, ...snapshot.structures]) {
     requireValue(finite(unit.hp) && finite(unit.maxHp, 1) && finite(unit.radius, 1) && Array.isArray(unit.effects));
-    if (unit.kind === 'minion') requireValue(['melee', 'caster'].includes(unit.minionType));
+    if (unit.kind === 'minion') requireValue(Object.hasOwn(MINION_TYPES, unit.minionType));
     else requireValue(unit.kind === 'structure' && MAP_CONFIG.structures.some(config => config.id === unit.id && config.kind === unit.structureKind && config.team === unit.team));
     for (const key of ['attackDamage', 'attackRange', 'attackSpeed', 'armor', 'magicResist']) requireValue(finite(unit[key]));
   }
@@ -116,7 +124,7 @@ function validateSnapshot(snapshot) {
   }
   for (const zone of snapshot.zones) requireValue(['pillar_of_ice', 'chemical_strand'].includes(zone.kind) && finite(zone.elapsed) && finite(zone.duration, 0.001) && finite(zone.radius));
   for (const item of snapshot.feed) requireValue(typeof item.text === 'string' && typeof item.tone === 'string' && finite(item.time));
-  for (const item of snapshot.pendingSpawns) requireValue(item && ['melee', 'caster'].includes(item.type) && finite(item.delay, -1) && finite(item.elapsedMin));
+  for (const item of snapshot.pendingSpawns) requireValue(item && Object.hasOwn(MINION_TYPES, item.type) && finite(item.delay, -1) && finite(item.elapsedMin));
   for (const effect of snapshot.vfx) {
     requireValue(effect && typeof effect.type === 'string' && finite(effect.duration, 0.001) && finite(effect.elapsed));
     if ('radius' in effect) requireValue(finite(effect.radius));
@@ -171,16 +179,24 @@ export function restoreWorld(snapshot) {
   const enemy = data.champions.find(c => !c.isPlayer);
   const world = new GameWorld({ playerChampionId: player.championId, enemyChampionId: enemy.championId });
   for (const key of WORLD_KEYS) world[key] = data[key];
+  // Older matches used a 4-second opening followed by 26-second intervals.
+  if (world.nextWaveTime === 4 + world.waveCount * 26) {
+    world.nextWaveTime = (Math.floor(world.elapsedTime / 30) + 1) * 30;
+  }
   world.announcer = data.announcer ?? createAnnouncerState();
   for (const champion of world.champions) {
     champion.gold ??= 500;
     champion.inventory ??= [];
+    for (const key of champion.inventory.splice(INVENTORY_LIMIT)) {
+      if (key != null) champion.gold += itemsByKey.get(key).price;
+    }
     champion.def = getChampionDef(champion.championId);
     champion.name = champion.def.name;
     const { maxHp, maxMana } = computeUnitStats(champion);
     champion.hp = Math.min(champion.hp, maxHp);
     champion.mana = Math.min(champion.mana, maxMana);
     champion.xpToNext = getXpForNextLevel(champion.level);
+    champion.assists ??= 0;
     champion.killStreak ??= 0;
     champion.multiKillCount ??= 0;
     champion.lastChampionKillAt ??= null;
@@ -189,6 +205,7 @@ export function restoreWorld(snapshot) {
     const type = MINION_TYPES[minion.minionType];
     minion.name = type.name;
     minion.radius = type.radius;
+    minion.attackSpeed = type.attackSpeed;
     minion.attackRange = type.attackRange;
     minion.xpReward = type.xpReward;
   }

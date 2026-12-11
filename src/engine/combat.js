@@ -6,7 +6,7 @@ import { minionGold } from './equipment.js';
 
 import {
   COMBAT,
-  LANE_COMBAT_RANGE,
+  MINION_AGGRO_RANGE,
   MINION_DEATH_DURATION,
   TURRET_DESTRUCTION_DURATION,
   DAMAGE_TYPES,
@@ -135,6 +135,7 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
 
   const damageDealt = Math.min(target.hp, finalDamage);
   target.hp = Math.max(0, target.hp - finalDamage);
+  if (target.recallEnd != null) target.recallEnd = null;
   if (target.inventory?.includes('shield')) target.shieldHealAt = world.elapsedTime + 8;
   if (attacker?.alive && attacker.inventory?.length) {
     if (damageType === DAMAGE_TYPES.PHYSICAL && attacker.inventory.includes('oak')) {
@@ -158,6 +159,8 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
     target.kind === 'champion' &&
     attacker.team !== target.team
   ) {
+    target.assistHits ??= {};
+    target.assistHits[attacker.id] = world.elapsedTime;
     alertDefendingMinions(world, attacker, target);
     for (const s of world.structures) {
       if (
@@ -225,6 +228,13 @@ export function handleUnitDeath(world, victim, killer) {
   }
 
   if (victim.kind === 'champion') {
+    for (const ally of world.champions) {
+      const hitAt = victim.assistHits?.[ally.id];
+      if (ally.team !== victim.team && ally.id !== killer?.id && hitAt != null && world.elapsedTime - hitAt <= 10) {
+        ally.assists = (ally.assists ?? 0) + 1;
+      }
+    }
+    victim.assistHits = {};
     victim.deaths += 1;
     victim.respawnTimer = Math.min(
       RESPAWN.MAX_SECONDS,
@@ -257,17 +267,19 @@ export function handleUnitDeath(world, victim, killer) {
   }
 
   if (victim.kind === 'minion') {
-    if (killer && killer.kind === 'champion') {
-      killer.cs += 1;
-      killer.gold = Math.round((killer.gold + minionGold(victim.minionType, world.elapsedTime)) * 10) / 10;
-    }
     for (const champ of world.champions) {
-      if (
-        champ.alive &&
-        champ.team !== victim.team &&
-        dist(champ, victim) <= LEVELING.MINION_XP_RANGE
-      ) {
-        grantXp(world, champ, victim.xpReward);
+      if (champ.team === victim.team) continue;
+      const lastHit = champ.id === killer?.id;
+      if (!lastHit && (!champ.alive || dist(champ, victim) > LEVELING.MINION_XP_RANGE)) continue;
+      const fraction = lastHit ? 1 : 0.3;
+      const xp = champ.level < LEVELING.MAX_LEVEL ? victim.xpReward * fraction : 0;
+      const before = Math.floor(champ.gold);
+      champ.gold = Math.round((champ.gold + minionGold(victim.minionType, world.elapsedTime) * fraction) * 1000) / 1000;
+      if (lastHit) champ.cs += 1;
+      grantXp(world, champ, xp);
+      if (champ.isPlayer) {
+        world.pushVfx({ type: 'floatingText', x: victim.x, y: victim.y - 72,
+          text: `+${Math.floor(champ.gold) - before} G  +${xp} XP`, color: '#ffe18a', duration: 1.35 });
       }
     }
     return;
@@ -294,7 +306,7 @@ export function handleUnitDeath(world, victim, killer) {
 function alertDefendingMinions(world, attacker, target) {
   if (attacker?.kind !== 'champion' || target?.kind !== 'champion' || attacker.team === target.team) return;
   for (const minion of world.minions) {
-    if (!minion.alive || minion.team !== target.team || dist(minion, attacker) > LANE_COMBAT_RANGE) continue;
+    if (!minion.alive || minion.team !== target.team || dist(minion, attacker) > MINION_AGGRO_RANGE) continue;
     minion.championAggroId = attacker.id;
     minion.attackTargetId = attacker.id;
     if (minion.pendingAction?.kind === 'attack' && minion.pendingAction.targetId !== attacker.id) {
@@ -366,7 +378,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
   const critical = stats.critChance > 0 && Math.random() * 100 < stats.critChance;
   if (projSpeed > 0) {
     // The flash begins at release, after the attack windup.
-    if (attacker.kind === 'champion' || attacker.minionType === 'caster') {
+    if (attacker.kind === 'champion' || attacker.minionType === 'caster' || attacker.minionType === 'siege') {
       world.pushVfx({
         type: 'muzzle', minionType: attacker.minionType, team: attacker.team, championId: attacker.championId, x: attacker.x, y: attacker.y, angle: attacker.facing,
         color: attacker.championId === 'annalita' ? '#b9f4ff' : '#ffe4a1', duration: 0.16,
@@ -439,7 +451,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
 export function resolveBasicAttackProjectileHit(world, proj, target) {
   const attacker = world.findUnitById(proj.ownerId);
   const style = attacker?.championId ?? proj.minionType ?? attacker?.minionType ?? 'physical';
-  const contact = style === 'caster' ? proj : target;
+  const contact = style === 'caster' || style === 'siege' ? proj : target;
   world.pushVfx({
     type: 'impact', style, team: proj.team, targetKind: target.kind, targetChampion: target.championId,
     x: contact.x, y: contact.y, radius: 30, duration: 0.3,
@@ -581,11 +593,12 @@ export function updateProjectiles(world, dt, onSkillshotHitFn) {
   world.projectiles = next;
 }
 
-export function usePotion(world) {
+export function usePotion(world, index = world?.player.inventory.indexOf('potion')) {
   if (world?.phase !== 'playing' || !world.player.alive) return false;
-  const p = world.player, index = p.inventory.indexOf('potion');
-  if (index < 0 || p.potionUntil > world.elapsedTime) return false;
-  p.inventory.splice(index, 1);
+  const p = world.player;
+  if (p.inventory[index] !== 'potion' || p.potionUntil > world.elapsedTime) return false;
+  p.inventory[index] = null;
+  while (p.inventory.length && p.inventory.at(-1) === null) p.inventory.pop();
   healUnit(world, p, 150);
   p.potionUntil = world.elapsedTime + 10;
   return true;

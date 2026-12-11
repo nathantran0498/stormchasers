@@ -76,3 +76,72 @@ test('flat and percent penetration ignore resistance using its current post-shre
   assert.equal(stats.magicPen,10);
   near(stats.armorPenPct,.15);
 });
+
+test('six numbered slots retain their positions when a potion is used and bought again', () => {
+  const w = match(), p = w.player;
+  p.gold = 5000;
+  for (const key of ['oak','potion','bow','potion','shield','amore']) assert.ok(buyItem(w,key));
+  const gold = p.gold;
+  assert.equal(buyItem(w,'potion'),false);
+  assert.equal(p.gold,gold);
+  assert.equal(usePotion(w,0),false);
+  assert.ok(usePotion(w,3));
+  assert.deepEqual(p.inventory,['oak','potion','bow',null,'shield','amore']);
+  const saved = restoreWorld(createSave({name:'Scout',avatar:'reeva'},w).match);
+  assert.deepEqual(saved.player.inventory,p.inventory);
+  assert.ok(buyItem(saved,'brittle'));
+  assert.equal(saved.player.inventory[3],'brittle');
+});
+
+test('recall is interrupted by damage and completes after eight uninterrupted seconds', () => {
+  const w = match(), p = w.player;
+  p.x += 300;
+  assert.ok(w.startRecall());
+  dealDamage(w,w.enemyBot,p,10,'true');
+  assert.equal(p.recallEnd,null);
+  assert.ok(w.startRecall());
+  for (let i=0;i<159;i++) w.step(.05);
+  assert.notEqual(p.x,p.spawnX);
+  w.step(.05);
+  near(p.x,p.spawnX); near(p.y,p.spawnY);
+  assert.equal(p.recallEnd,null);
+});
+
+test('minion waves start at 30s and every third wave adds one siege unit per side', () => {
+  const w = match();
+  w.elapsedTime = 29.99; w.updateWaveSpawner(0);
+  assert.equal(w.minions.length,0);
+  for (let wave=1; wave<=6; wave++) {
+    w.elapsedTime = wave*30;
+    w.updateWaveSpawner(.05);
+    w.updateWaveSpawner(2);
+    for (const team of ['blue','red']) {
+      const expected = ['melee','caster','caster','caster'];
+      if (wave % 3 === 0) expected.push('siege');
+      assert.deepEqual(w.minions.filter(m=>m.team===team).map(m=>m.minionType),expected);
+    }
+    w.minions=[];
+  }
+});
+
+test('minion rewards pay the last hitter at any distance or a nearby observer exactly once', () => {
+  const w=match(), p=w.player;
+  for (const [distance,killer,type,gold,xp,cs] of [
+    [700,p,'siege',60,90,1], [500,null,'melee',6.3,16.5,0],
+    [501,null,'caster',0,0,0], [300,p,'caster',13,25,1],
+  ]) {
+    const m=createMinion(type,'red');
+    Object.assign(m,{x:p.x+distance,y:p.y});
+    const before=[p.gold,p.xp,p.cs];
+    handleUnitDeath(w,m,killer); handleUnitDeath(w,m,killer);
+    near(p.gold-before[0],gold); near(p.xp-before[1],xp); near(p.cs-before[2],cs);
+  }
+});
+
+test('champion damage within ten seconds earns an assist on an allied minion kill', () => {
+  const w=match(), p=w.player, t=w.enemyBot;
+  dealDamage(w,p,t,1,'true');
+  w.elapsedTime=10;
+  dealDamage(w,createMinion('siege','blue'),t,10000,'true');
+  assert.deepEqual([p.kills,p.assists,t.deaths],[0,1,1]);
+});

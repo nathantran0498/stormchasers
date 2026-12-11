@@ -6,10 +6,11 @@
 import { MINION_SIZE_RANGE_SCALE } from './constants.js';
 
 export const MINION_WAVE_CONFIG = {
-  initialDelay: 4.0,
-  spawnInterval: 26.0,
+  initialDelay: 30,
+  spawnInterval: 30,
   spawnStaggerSeconds: 0.45,
-  meleeCount: 3,
+  siegeEvery: 3,
+  meleeCount: 1,
   casterCount: 3,
 };
 
@@ -22,7 +23,7 @@ export const MINION_TYPES = {
     hpGrowthPerMinute: 22,
     attackDamage: 16,
     adGrowthPerMinute: 1.5,
-    attackSpeed: 0.6,
+    attackSpeed: 0.73,
     attackRange: 130,
     moveSpeed: 235,
     armor: 6,
@@ -30,6 +31,23 @@ export const MINION_TYPES = {
     xpReward: 55,
     attackWindup: 0.22,
     projectileSpeed: 0,
+  },
+  siege: {
+    id: 'siege',
+    name: 'Siege Minion',
+    radius: 31,
+    maxHp: 800,
+    hpGrowthPerMinute: 32,
+    attackDamage: 38,
+    adGrowthPerMinute: 2.5,
+    attackSpeed: 0.5,
+    attackRange: 315,
+    moveSpeed: 210,
+    armor: 12,
+    magicResist: 8,
+    xpReward: 90,
+    attackWindup: 0.42,
+    projectileSpeed: 690,
   },
   caster: {
     id: 'caster',
@@ -39,7 +57,7 @@ export const MINION_TYPES = {
     hpGrowthPerMinute: 14,
     attackDamage: 24,
     adGrowthPerMinute: 2.0,
-    attackSpeed: 0.5,
+    attackSpeed: 0.6,
     attackRange: 300,
     moveSpeed: 225,
     armor: 2,

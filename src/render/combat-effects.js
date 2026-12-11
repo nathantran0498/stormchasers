@@ -1,4 +1,4 @@
-import { staffTip, staffFlash, arcaneBolt, arcaneBurst, swordTrail } from './minion-effects.js';
+import { siegeMuzzle, staffTip, staffFlash, arcaneBolt, arcaneBurst, swordTrail } from './minion-effects.js';
 import { drawChemicalRound, drawGasCloud } from './chemical-effects.js';
 import { drawAxeAbility, drawAxeSweep, drawAxeContact } from './axe-effects.js';
 import { drawIceFacet, frostSocket, frostArt } from './frost-magic.js';
@@ -32,6 +32,7 @@ export function drawCombatProjectile(ctx, world, projectile) {
   const owner = world.findUnitById(projectile.ownerId);
   const target = world.findUnitById(projectile.targetId);
   const caster = (projectile.minionType ?? owner?.minionType) === 'caster';
+  const siege = (projectile.minionType ?? owner?.minionType) === 'siege';
   const ice = owner?.championId === 'annalita';
   const chemical = owner?.championId === 'reeva';
   const dx = target ? target.x - projectile.x : projectile.vx ?? Math.cos(owner?.facing ?? 0);
@@ -40,12 +41,13 @@ export function drawCombatProjectile(ctx, world, projectile) {
   const startX = projectile.startX ?? owner?.x ?? projectile.x;
   const startY = projectile.startY ?? owner?.y ?? projectile.y;
   const distance = target ? Math.hypot(target.x - startX, target.y - startY) : 1;
-  const flightDistance = caster && target ? distance - target.radius - (projectile.radius ?? 0) : distance;
+  const flightDistance = (caster || siege) && target ? distance - target.radius - (projectile.radius ?? 0) : distance;
   const progress = target ? Math.min(1, Math.hypot(projectile.x - startX, projectile.y - startY) / Math.max(1, flightDistance)) : 0;
   const launchHeight = owner?.structureKind === 'turret' ? TURRET_DRAW_HEIGHT * .625 : owner?.kind === 'structure' ? 125 : owner?.kind === 'minion' ? 27 * MINION_SIZE_RANGE_SCALE : getChampionDrawHeight(owner?.championId) * 0.36;
   const socket = ice ? frostSocket(getChampionDrawHeight('annalita'),
     Math.cos(projectile.launchFacing ?? owner.facing) < 0 ? -1 : 1)
-    : chemical ? rifleMuzzle(projectile.launchFacing ?? owner.facing) : caster ? staffTip(projectile.launchFacing ?? owner?.facing ?? 0) : null;
+    : chemical ? rifleMuzzle(projectile.launchFacing ?? owner.facing) : caster ? staffTip(projectile.launchFacing ?? owner?.facing ?? 0) : siege
+      ? siegeMuzzle(projectile.launchFacing ?? 0) : null;
   const targetHeight = hitHeight(target?.kind, target?.championId);
 
   ctx.save();
@@ -59,6 +61,14 @@ export function drawCombatProjectile(ctx, world, projectile) {
   ctx.rotate(angle);
   const radius = projectile.radius ?? 7;
   const traveled = Math.hypot(projectile.x - startX, projectile.y - startY);
+  if (siege) {
+    ctx.fillStyle = '#342e29';
+    ctx.strokeStyle = '#f8c878';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, radius, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    return;
+  }
   if (caster) {
     arcaneBolt(ctx, projectile.team, traveled, world.elapsedTime);
     ctx.restore();
@@ -100,11 +110,31 @@ export function drawCombatProjectile(ctx, world, projectile) {
 export function drawImpact(ctx, effect, progress) {
   ctx.save();
   keepArtworkUpright(ctx, effect.x, effect.y);
-  ctx.translate(effect.x, effect.y - (effect.style === 'caster' ? hitHeight(effect.targetKind, effect.targetChampion) : 25));
+  ctx.translate(effect.x, effect.y - ((effect.style === 'caster' || effect.style === 'siege') ? hitHeight(effect.targetKind, effect.targetChampion) : 25));
   const ice = effect.style === 'annalita';
   const chemical = effect.style === 'reeva';
   const radius = effect.radius ?? 36;
   clipEffectDisk(ctx, 0, 0, radius);
+  if (effect.style === 'siege') {
+    const flash = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+    flash.addColorStop(0, '#fff0bb'); flash.addColorStop(.3, '#ee982e'); flash.addColorStop(1, 'transparent');
+    ctx.globalAlpha *= 1 - progress;
+    ctx.fillStyle = flash;
+    ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+    for (let i = 0; i < 9; i++) {
+      const angle = i * 2.4;
+      const reach = (1 - (1 - progress) ** 2) * radius * (.64 + (i % 3) * .14);
+      ctx.save();
+      ctx.translate(Math.cos(angle) * reach, Math.sin(angle) * reach + progress ** 2 * 5);
+      ctx.rotate(angle + progress * 4);
+      ctx.fillStyle = i % 2 ? '#60564b' : '#424147';
+      ctx.strokeStyle = '#d2a672';
+      ctx.beginPath(); ctx.moveTo(-3,-2); ctx.lineTo(4,-1); ctx.lineTo(1,3); ctx.closePath();
+      ctx.fill(); ctx.stroke(); ctx.restore();
+    }
+    ctx.restore();
+    return;
+  }
   if (effect.style === 'caster') {
     arcaneBurst(ctx, effect.team, progress, radius);
     ctx.restore();
@@ -329,6 +359,18 @@ export function drawMeleeSwing(ctx, effect, progress) {
 export function drawMuzzleFlash(ctx, effect, progress) {
   ctx.save();
   keepArtworkUpright(ctx, effect.x, effect.y);
+  if (effect.minionType === 'siege') {
+    const sign = Math.cos(effect.angle) < 0 ? -1 : 1;
+    const tip = siegeMuzzle(effect.angle);
+    ctx.translate(effect.x + tip.x, effect.y + tip.y);
+    ctx.scale(sign, 1);
+    ctx.globalAlpha *= 1 - progress;
+    ctx.fillStyle = '#ffce72';
+    ctx.beginPath(); ctx.moveTo(0,-4); ctx.lineTo(16,-7); ctx.lineTo(12,-2);
+    ctx.lineTo(26,0); ctx.lineTo(11,4); ctx.lineTo(0,4); ctx.fill();
+    ctx.restore();
+    return;
+  }
   if (effect.minionType === 'caster') {
     const tip = staffTip(effect.angle);
     ctx.translate(effect.x + tip.x, effect.y + tip.y);

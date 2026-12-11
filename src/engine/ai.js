@@ -3,7 +3,7 @@
  */
 
 import { getMovementDestination, steerAroundStructures } from './collision.js';
-import { TEAMS, LANE_COMBAT_RANGE } from '../data/constants.js';
+import { TEAMS, MINION_AGGRO_RANGE, LANE_COMBAT_RANGE } from '../data/constants.js';
 import { MAP_CONFIG } from '../data/map-config.js';
 import { angleBetween, constrainToPlayableLane, dist, normalize } from './math.js';
 import { computeUnitStats } from './stats.js';
@@ -17,7 +17,7 @@ export function updateMinionsAI(world, dt) {
 
     const stats = computeUnitStats(m);
     const forced = world.findUnitById(m.championAggroId);
-    const defending = canTargetUnit(world, m, forced) && dist(m, forced) <= LANE_COMBAT_RANGE;
+    const defending = canTargetUnit(world, m, forced) && dist(m, forced) <= MINION_AGGRO_RANGE;
     if (!defending) m.championAggroId = null;
     // Re-evaluate priorities so an arriving minion immediately outranks a champion.
     const target = defending ? forced : findMinionTarget(world, m, LANE_COMBAT_RANGE);

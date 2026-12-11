@@ -9,6 +9,11 @@ export function staffTip(angle) {
   return { x: 117 * scale * (Math.cos(angle) < 0 ? -1 : 1), y: -97 * scale };
 }
 
+// Front rim on frame 5 of the siege attack, including its recoil pose.
+export function siegeMuzzle(angle) {
+  return { x: 30 * (Math.cos(angle) < 0 ? -1 : 1), y: -55 };
+}
+
 function tint(team) {
   return team === 'red' ? '253,108,129' : '100,203,255';
 }

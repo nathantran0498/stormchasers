@@ -1,4 +1,4 @@
-import { MELEE_MINION_SHEET, CASTER_MINION_SHEET } from '../../assets/sprites/visual-assets.js';
+import { SIEGE_ACTIONS, MELEE_MINION_SHEET, CASTER_MINION_SHEET } from '../../assets/sprites/visual-assets.js';
 import { MINION_DRAW_HEIGHT } from '../../assets/sprites/unit-sizes.js';
 import { MINION_DEATH_DURATION } from '../data/constants.js';
 import { resolveSpriteFacing } from './sprite-direction.js';
@@ -39,6 +39,33 @@ export class MinionSprite {
     this.states.set(minion, { x: minion.x, y: minion.y, stride, direction, offset, phase });
     ctx.save(); ctx.translate(minion.x, minion.y); ctx.scale(direction, 1);
     if (!minion.alive) ctx.globalAlpha *= Math.max(0, Math.min(1, (MINION_DEATH_DURATION - age) / .25));
+    if (minion.minionType === 'siege') {
+      let row = 0, frame = Math.floor(stride) % 8;
+      if (!minion.alive) {
+        row = 2;
+        frame = Math.min(7, Math.floor(age / MINION_DEATH_DURATION * 8));
+      } else if (attacking) {
+        row = 1;
+        const duration = event.phase === 'windup' ? event.windup : event.duration;
+        const step = Math.min(3, Math.floor(age / duration * 4));
+        frame = event.phase === 'windup' ? step : 4 + step;
+      }
+      const image = SIEGE_ACTIONS[minion.team].image;
+      const cw = image.naturalWidth / 8, ch = image.naturalHeight / 3;
+      // Frames share a 210 px standing height and a ground line at y=254.
+      const scale = MINION_DRAW_HEIGHT / 210;
+      if (row === 1) {
+        // Brace over the axle, recoil on the release frame, then settle.
+        const lean = [0, -.018, -.031, -.043, -.075, -.034, .012, 0];
+        const shift = [0, .4, .8, 1.1, -4.5, -2.5, -.5, 0];
+        ctx.translate(shift[frame], 0);
+        ctx.rotate(lean[frame]);
+      }
+      ctx.drawImage(image, frame * cw, row * ch, cw, ch,
+        -cw / 2 * scale, -254 * scale, cw * scale, ch * scale);
+      ctx.restore();
+      return;
+    }
     drawUnitFrames(ctx, this.blendCanvas, prepareMinionFrames(minion.minionType, minion.team), offset, phase, MINION_DRAW_HEIGHT, loop);
     ctx.restore();
   }

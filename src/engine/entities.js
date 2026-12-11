@@ -64,6 +64,7 @@ export function createChampion(def, team, isPlayer = false) {
     activeLeap: null,
 
     effects: [],
+    assists: 0,
     kills: 0,
     killStreak: 0,
     multiKillCount: 0,

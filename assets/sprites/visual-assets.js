@@ -20,6 +20,10 @@ export const CHEMICAL_ART = loadImage('../art/reeva-chemical-vfx.webp');
 export const REEVA_ACTIONS = loadImage('../art/reeva-chemist.webp');
 export const REEVA_SHEET = loadImage('../art/reeva-actions.png');
 export const PORTRAIT_SHEET = loadImage('../art/champion-portraits.png');
+export const SIEGE_ACTIONS = {
+  blue: loadImage('../art/siege-blue-actions.webp'),
+  red: loadImage('../art/siege-red-actions.webp'),
+};
 export const MELEE_MINION_SHEET = loadImage('../art/melee-minion-actions.png');
 export const CASTER_MINION_SHEET = loadImage('../art/caster-minion-actions.png');
 export const TURRET_DESTRUCTION_SHEET = loadImage('../art/turret-destruction.png');
@@ -30,7 +34,7 @@ export const CHEMICAL_POOL_SHEET = loadImage('../art/chemical-pool.png');
 export const UNIT_SHEET = loadImage('../art/units-atlas.png');
 
 export const visualAssetsReady = Promise.all([
-  TERRAIN.ready, RAVINE.ready, ANNALITA_PORTRAIT.ready, ANNALITA_SHEET.ready, ANNALITA_ACTIONS.ready, SLAYTHER_ACTIONS.ready, UNIT_SHEET.ready, SLAYTHER_SHEET.ready, REEVA_SHEET.ready, REEVA_ACTIONS.ready, CHEMICAL_ART.ready, PORTRAIT_SHEET.ready, MELEE_MINION_SHEET.ready, CASTER_MINION_SHEET.ready, TURRET_DESTRUCTION_SHEET.ready, FROST_ART.ready, AXE_ART.ready, VFX_SHEET.ready, CHEMICAL_POOL_SHEET.ready,
+  TERRAIN.ready, RAVINE.ready, ANNALITA_PORTRAIT.ready, ANNALITA_SHEET.ready, ANNALITA_ACTIONS.ready, SLAYTHER_ACTIONS.ready, UNIT_SHEET.ready, SLAYTHER_SHEET.ready, REEVA_SHEET.ready, REEVA_ACTIONS.ready, CHEMICAL_ART.ready, PORTRAIT_SHEET.ready, SIEGE_ACTIONS.blue.ready, SIEGE_ACTIONS.red.ready, MELEE_MINION_SHEET.ready, CASTER_MINION_SHEET.ready, TURRET_DESTRUCTION_SHEET.ready, FROST_ART.ready, AXE_ART.ready, VFX_SHEET.ready, CHEMICAL_POOL_SHEET.ready,
 ]);
 
 export function drawSheetCell(ctx, image, column, row, columns, rows, width, height, anchorY = 0.92) {

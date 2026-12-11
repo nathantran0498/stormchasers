@@ -512,3 +512,38 @@
 }
 
 .stat-pen { grid-column: 1 / -1; white-space: nowrap; }
+
+.hud-equipment { padding-left: 10px; border-left: 1px solid #766747; }
+.hud-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.hud-slots button { position: relative; padding: 0; height: 31px; min-width: 31px; border: 1px solid #80704e; border-radius: 3px; background: linear-gradient(140deg,#182b30,#090e12); overflow: hidden; }
+.hud-slots .eq-art { width: 100%; height: 100%; }
+.hud-slots kbd { position: absolute; left: 1px; bottom: 0; color: #fff3cf; background: #101518dc; padding: 0 3px; font: 700 10px "Be Vietnam Pro", sans-serif; }
+.hud-slots button:enabled:hover, #hud-recall:hover { border-color: #eed49a; }
+.hud-wallet { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-top: 4px; font-size: 11px; color: #ebca78; white-space: nowrap; }
+#hud-recall { font: inherit; font-size: 10px; color: #d4eff0; background: #142c33; border: 1px solid #567079; border-radius: 3px; padding: 3px; }
+@media (max-width: 600px) {
+  .hud-bottom-center { max-width: 99vw; box-sizing: border-box; gap: 4px; padding: 5px; }
+  .hud-equipment { padding-left: 3px; }
+  .hud-slots button { min-width: 22px; height: 24px; }
+  .hud-wallet { flex-wrap: wrap; gap: 1px; }
+}
+
+.match-board { position: fixed; top: 38%; left: 50%; transform: translate(-50%,-50%); z-index: 38; width: min(650px, 94vw); box-sizing: border-box; padding: 15px 20px; border: 1px solid #bba174; border-radius: 10px 3px; box-shadow: 0 10px 40px #0009; background: linear-gradient(135deg,#193137fa,#0c141bf7); color: #f5ead4; }
+.match-board h2 { font-size: 18px; margin: 0 0 12px; color: #ead19d; }
+.match-board table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
+.match-board td, .match-board th { padding: 9px 4px; border-top: 1px solid #75684c70; }
+.match-board thead th { color: #b6ae9d; font-size: 11px; }
+.board-champion, .board-items { display: flex; align-items: center; gap: 5px; }
+.board-champion img { width: 39px; height: 39px; border-radius: 50%; border: 2px solid #62bcde; }
+.red .board-champion img { border-color: #df706e; }
+.board-champion small { display: block; font-size: 10px; font-weight: 500; color: #c4c9c5; }
+.board-items > span { display: block; width: clamp(15px, 3vw, 27px); aspect-ratio: 1; border: 1px solid #766748; border-radius: 3px; background: #0b161c; }
+.board-items .eq-art { width: 100%; }
+@media(max-width: 540px) { .match-board {padding: 10px;} .board-items {gap: 1px;} .board-champion img {width: 26px;height: 26px;} }
+
+.board-team { --team-accent: #78c9fb; border-left: 3px solid var(--team-accent); padding: 0 8px; background: linear-gradient(95deg,#2749698c,transparent); }
+.board-team.red { --team-accent: #ff9c98; background: linear-gradient(95deg,#6832368c,transparent); margin-top: 12px; }
+.board-team h3 { padding: 6px 4px; margin: 0; font-size: 13px; color: var(--team-accent); }
+.board-team table { table-layout: fixed; }
+.board-team thead th:first-child { width: 37%; }
+.board-team thead th:last-child { width: 34%; }

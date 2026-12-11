@@ -9,6 +9,7 @@ export const TEAMS = {
 };
 
 // Minion center-to-center acquisition, protection and disengage range.
+export const MINION_AGGRO_RANGE = 325;
 export const LANE_COMBAT_RANGE = 380;
 export const TURRET_ATTACK_RANGE = 400;
 export const MINION_SIZE_RANGE_SCALE = 1.4;
@@ -38,7 +39,7 @@ export const TARGET_TYPES = {
 export const LEVELING = {
   MAX_LEVEL: 18,
   PASSIVE_XP_PER_SEC: 7,
-  MINION_XP_RANGE: 900,
+  MINION_XP_RANGE: 500,
   BASE_XP_TO_LEVEL: 280,
   XP_STEP_PER_LEVEL: 100,
   CHAMPION_KILL_BASE_XP: 220,

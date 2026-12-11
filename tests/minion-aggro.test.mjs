@@ -25,7 +25,7 @@ function setup(type = 'melee') {
   return { world, minion, enemy, structure };
 }
 
-for (const type of ['melee', 'caster']) {
+for (const type of ['melee', 'caster', 'siege']) {
   test(type + ' prioritizes minions, structures, then champions and switches to arriving higher priorities', () => {
     const { world, minion, enemy, structure } = setup(type);
     updateMinionsAI(world, 0);
@@ -41,9 +41,9 @@ for (const type of ['melee', 'caster']) {
     assert.equal(minion.attackTargetId, enemy.id);
   });
 
-  test(type + ' protects allied champions at 380, clears beyond 380 and does not retain stale aggro on return', () => {
+  test(type + ' protects allied champions at 325, clears beyond 325 and does not retain stale aggro on return', () => {
     const { world, minion, enemy } = setup(type);
-    world.enemyBot.x = minion.x + 380;
+    world.enemyBot.x = minion.x + 325;
     dealDamage(world, world.enemyBot, world.player, 10, 'physical');
     assert.equal(minion.championAggroId, world.enemyBot.id);
     updateMinionsAI(world, 0);

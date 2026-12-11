@@ -4,6 +4,9 @@
  */
 
 import { getChampionAsset } from '../../assets/sprites/champions.js';
+import { equipment } from '../data/equipment.js';
+import { INVENTORY_LIMIT } from '../engine/equipment.js';
+import { equipmentArt } from './equipment-shop.js';
 import { escapeHtml } from './html.js';
 import { BattleAnnouncerUI } from './battle-announcer.js';
 import { getAbilityIcon } from '../../assets/icons/ability-icons.js';
@@ -37,17 +40,23 @@ export class HudUI {
           <span class="sep">vs</span>
           <span class="red-text" id="hud-red-kills">0</span>
           <span class="divider">|</span>
+          <span title="Kills / Deaths / Assists · Hold Tab for scoreboard">KDA <b id="hud-kda">0/0/0</b></span>
           <span>CS <b id="hud-cs">0</b></span>
           <span class="divider">|</span>
-          <span id="hud-gold"></span><span class="divider">|</span>
           <span id="hud-timer">00:00</span>
         </div>
-        <button class="hud-mini-btn" id="hud-potion" title="Drink Small Potion (1)">Potion</button>
         <button class="hud-mini-btn" id="btn-cam-lock" title="Toggle Camera Lock (Y). Free camera: screen edges, left-/middle-drag, arrow keys or minimap.">Cam: Locked</button>
         <button class="hud-mini-btn" id="btn-save-game">Save &amp; download</button>
         <button class="hud-mini-btn" id="btn-quit-match">Home</button>
       </div>
 
+      <section class="match-board hidden" aria-label="Match scoreboard">
+        <h2>Scoreboard</h2>
+        ${['blue', 'red'].map(team => `<section class="board-team ${team}">
+          <h3>${team === 'blue' ? 'Blue Team' : 'Red Team'}</h3>
+          <table><thead><tr><th>Champion</th><th>K/D/A</th><th>CS</th><th>Equipment</th></tr></thead><tbody data-roster="${team}"></tbody></table>
+        </section>`).join('')}
+      </section>
       <div class="battle-announcer hidden" id="battle-announcer" role="status" aria-live="polite" aria-atomic="true"></div>
       <div class="hud-feed" id="hud-feed"></div>
       <div class="hud-respawn hidden" id="hud-respawn"></div>
@@ -92,6 +101,12 @@ export class HudUI {
             </div>
           </div>
         </div>
+        <div class="hud-equipment">
+          <div class="hud-slots" aria-label="Equipment slots">
+            ${Array.from({length: INVENTORY_LIMIT}, (_, i) => `<button type="button" data-item-slot="${i}"><span class="slot-art"></span><kbd>${i+1}</kbd></button>`).join('')}
+          </div>
+          <div class="hud-wallet"><strong id="hud-gold"></strong><button id="hud-recall" title="Recall to your fountain after 8 seconds. Taking damage interrupts Recall.">Recall · B</button></div>
+        </div>
       </div>
     `;
 
@@ -104,11 +119,38 @@ export class HudUI {
     this.root.querySelector('#btn-save-game').addEventListener('click', () => this.onSaveGame());
   }
 
+  toggleScoreboard(show) {
+    this.root.querySelector('.match-board').classList.toggle('hidden', !show);
+  }
+
+  updateScoreboard(world) {
+    const board = this.root.querySelector('.match-board');
+    if (board.classList.contains('hidden')) return;
+    const signature = JSON.stringify(world.champions.map(c =>
+      [c.id, c.championId, c.level, c.kills, c.deaths, c.assists, c.cs, c.inventory, c.alive]));
+    if (signature === this.scoreSignature) return;
+    this.scoreSignature = signature;
+    const championRow = c => {
+      const slots = Array.from({length: INVENTORY_LIMIT}, (_, index) => {
+        const id = equipment.findIndex(item => item.key === c.inventory[index]);
+        return id < 0 ? '<span class="board-empty"></span>' :
+          `<span title="${escapeHtml(equipment[id].name)}" aria-label="${escapeHtml(equipment[id].name)}">${equipmentArt(id)}</span>`;
+      }).join('');
+      return `<tr class="${c.team}"><th scope="row"><div class="board-champion"><img alt="" src="${escapeHtml(getChampionAsset(c.championId).portrait)}">
+        <div>${escapeHtml(c.name)}<small>Lv. ${c.level} · ${escapeHtml(c.def.title)}</small></div></div></th>
+        <td>${c.kills}/${c.deaths}/${c.assists ?? 0}</td><td>${c.cs}</td><td><div class="board-items">${slots}</div></td></tr>`;
+    };
+    for (const roster of board.querySelectorAll('[data-roster]')) {
+      roster.innerHTML = world.champions.filter(c => c.team === roster.dataset.roster).map(championRow).join('');
+    }
+  }
+
   show() {
     this.root.classList.remove('hidden');
   }
 
   hide() {
+    this.toggleScoreboard(false);
     this.root.classList.add('hidden');
   }
 
@@ -214,11 +256,20 @@ export class HudUI {
 
     const stats = computeUnitStats(player);
 
-    const potions = player.inventory.filter(key => key === 'potion').length;
-    const potion = this.root.querySelector('#hud-potion');
-    potion.hidden = !potions;
-    potion.disabled = !player.alive || player.potionUntil > world.elapsedTime;
-    potion.textContent = 'Potion ×'+potions+' [1]';
+    for (const button of this.root.querySelectorAll('[data-item-slot]')) {
+      const key = player.inventory[Number(button.dataset.itemSlot)] ?? '';
+      if (button.dataset.item !== key) {
+        const id = equipment.findIndex(item => item.key === key);
+        button.dataset.item = key;
+        button.querySelector('.slot-art').innerHTML = id >= 0 ? equipmentArt(id) : '';
+        button.title = id >= 0 ? equipment[id].name : 'Empty slot';
+        button.setAttribute('aria-label', 'Slot '+(Number(button.dataset.itemSlot)+1)+' · '+button.title);
+      }
+      button.disabled = key !== 'potion' || !player.alive || player.potionUntil > world.elapsedTime;
+    }
+    const recall = this.root.querySelector('#hud-recall');
+    recall.disabled = !player.alive || player.recallEnd != null;
+    recall.textContent = player.recallEnd == null ? 'Recall · B' : Math.max(0, player.recallEnd - world.elapsedTime).toFixed(1)+' s';
     this.root.querySelector('#hud-gold').textContent = Math.floor(player.gold)+' G';
     this.root.querySelector('#stat-arp').textContent = formatPenetration(stats.armorPen, stats.armorPenPct);
     this.root.querySelector('#stat-mrp').textContent = formatPenetration(stats.magicPen, stats.magicPenPct);
@@ -226,6 +277,8 @@ export class HudUI {
     // Top bar
     this.root.querySelector('#hud-blue-kills').textContent = `${world.player.kills}`;
     this.root.querySelector('#hud-red-kills').textContent = `${world.enemyBot.kills}`;
+    this.root.querySelector('#hud-kda').textContent = `${player.kills}/${player.deaths}/${player.assists ?? 0}`;
+    this.updateScoreboard(world);
     this.root.querySelector('#hud-cs').textContent = `${player.cs}`;
     const mins = Math.floor(world.elapsedTime / 60);
     const secs = Math.floor(world.elapsedTime % 60);

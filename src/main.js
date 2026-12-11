@@ -102,6 +102,7 @@ window.addEventListener('keydown', event => {
   }
   input.resetPointer();
   uiState.pendingCastSlot = null;
+  hud.toggleScoreboard(false);
   shop.open(world);
 });
 shop.dialog.addEventListener('keydown', event => {
@@ -113,9 +114,31 @@ shop.dialog.addEventListener('keydown', event => {
   }
 });
 
-document.getElementById('hud-potion').addEventListener('click', () => usePotion(world));
 window.addEventListener('keydown', event => {
-  if (event.key === '1' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) usePotion(world);
+  if (event.key !== 'Tab' || event.ctrlKey || event.metaKey || event.altKey ||
+      !world || world.phase !== 'playing' || shop.dialog.open) return;
+  event.preventDefault();
+  hud.toggleScoreboard(true);
+});
+window.addEventListener('keyup', event => {
+  if (event.key === 'Tab') hud.toggleScoreboard(false);
+});
+window.addEventListener('blur', () => hud.toggleScoreboard(false));
+shop.dialog.addEventListener('close', () => hud.toggleScoreboard(false));
+
+function recallPlayer() {
+  if (world?.startRecall()) uiState.pendingCastSlot = null;
+}
+hudRoot.querySelector('.hud-slots').addEventListener('click', event => {
+  const button = event.target.closest('[data-item-slot]');
+  if (button) usePotion(world, Number(button.dataset.itemSlot));
+});
+hudRoot.querySelector('#hud-recall').addEventListener('click', recallPlayer);
+window.addEventListener('keydown', event => {
+  if (!world || shop.dialog.open || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
+      event.target.closest?.('input, textarea, [contenteditable="true"]')) return;
+  if (event.key.toLowerCase() === 'b') recallPlayer();
+  else if (/^[1-6]$/.test(event.key)) usePotion(world, Number(event.key) - 1);
 });
 
 function resizeCanvas() {
