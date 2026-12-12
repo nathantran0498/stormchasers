@@ -1,9 +1,11 @@
+import { drawFireball } from './inferno.js';
 import {drawFrontierRound} from './frontier-effects.js';
 import { lesleyMuzzle } from './lesley-rifle.js';
 import { siegeMuzzle, staffTip, staffFlash, arcaneBolt, arcaneBurst, swordTrail } from './minion-effects.js';
-import { drawChemicalRound, drawGasCloud } from './chemical-effects.js';
+import { drawPoisonSplash, drawPoisonousRound, drawChemicalRound, drawGasCloud } from './chemical-effects.js';
 import { drawAxeAbility, drawAxeSweep, drawAxeContact } from './axe-effects.js';
-import { drawIceFacet, frostSocket, frostArt } from './frost-magic.js';
+import { ANNALITA } from '../data/champions/annalita.js';
+import { drawSpikeRidges, drawPrison, drawShatter, drawIceBolt, frostSocket, glowSeal } from './frost-magic.js';
 import { drawVfxTexture, clipEffectDisk, clipEffectStrip } from './fx-textures.js';
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
 import { getChampionDrawHeight, TURRET_DRAW_HEIGHT } from '../../assets/sprites/unit-sizes.js';
@@ -33,6 +35,7 @@ export function drawCombatProjectile(ctx, world, projectile) {
   }
   const owner = world.findUnitById(projectile.ownerId);
   const target = world.findUnitById(projectile.targetId);
+  if (owner?.championId === 'freya') return drawFireball(ctx,world,projectile,target);
   const caster = (projectile.minionType ?? owner?.minionType) === 'caster';
   const siege = (projectile.minionType ?? owner?.minionType) === 'siege';
   const ice = owner?.championId === 'annalita';
@@ -40,11 +43,12 @@ export function drawCombatProjectile(ctx, world, projectile) {
   const chemical = owner?.championId === 'reeva';
   const dx = target ? target.x - projectile.x : projectile.vx ?? Math.cos(owner?.facing ?? 0);
   const dy = target ? target.y - projectile.y : projectile.vy ?? Math.sin(owner?.facing ?? 0);
-  const color = ice ? '#93e9ff' : chemical ? '#ffc76b' : projectile.color ?? '#d8efff';
+  const color = chemical ? '#ffc76b' : projectile.color ?? '#d8efff';
   const startX = projectile.startX ?? owner?.x ?? projectile.x;
   const startY = projectile.startY ?? owner?.y ?? projectile.y;
   const distance = target ? Math.hypot(target.x - startX, target.y - startY) : 1;
-  const flightDistance = (caster || siege || rifle) && target ? distance - target.radius - (projectile.radius ?? 0) : distance;
+  const poison = projectile.abilityKey === 'reeva_Q';
+  const flightDistance = (caster || siege || rifle || ice || poison) && target ? distance - target.radius - (projectile.radius ?? 0) : distance;
   const progress = target ? Math.min(1, Math.hypot(projectile.x - startX, projectile.y - startY) / Math.max(1, flightDistance)) : rifle ? Math.min(1,projectile.traveled/projectile.maxRange) : 0;
   const launchHeight = owner?.structureKind === 'turret' ? TURRET_DRAW_HEIGHT * .625 : owner?.kind === 'structure' ? 125 : owner?.kind === 'minion' ? 27 * MINION_SIZE_RANGE_SCALE : getChampionDrawHeight(owner?.championId) * 0.36;
   const socket = rifle ? lesleyMuzzle(projectile.abilityKey,projectile.launchFacing) : ice ? frostSocket(getChampionDrawHeight('annalita'),
@@ -58,12 +62,22 @@ export function drawCombatProjectile(ctx, world, projectile) {
   ctx.translate(projectile.x + (socket?.x ?? 0) * (1 - progress),
     projectile.y + (socket?.y ?? -launchHeight) * (1 - progress) - targetHeight * progress);
   const remaining = 1 - progress;
-  const angle = (chemical || caster || rifle) && target
+  const angle = (chemical || caster || rifle || ice) && target
     ? Math.atan2(dy * GROUND_Y_SCALE - (socket.y + targetHeight) * remaining, dx - socket.x * remaining)
     : Math.atan2(dy * GROUND_Y_SCALE, dx);
   ctx.rotate(angle);
   const radius = projectile.radius ?? 7;
   const traveled = Math.hypot(projectile.x - startX, projectile.y - startY);
+  if (poison) {
+    drawPoisonousRound(ctx, traveled, world.elapsedTime);
+    ctx.restore();
+    return;
+  }
+  if (ice) {
+    drawIceBolt(ctx,projectile.abilityKey==='annalita_E',traveled,world.elapsedTime);
+    ctx.restore();
+    return;
+  }
   if(rifle){
     drawFrontierRound(ctx,projectile,world.elapsedTime,traveled);
     ctx.restore();return;
@@ -81,7 +95,7 @@ export function drawCombatProjectile(ctx, world, projectile) {
     ctx.restore();
     return;
   }
-  const length = Math.min(traveled, chemical ? (projectile.reevaEActive ? 54 : 32) : ice ? 34 : 24);
+  const length = Math.min(traveled, chemical ? (projectile.reevaEActive ? 54 : 32) : 24);
   ctx.beginPath();
   ctx.rect(-length - radius, -radius, length + radius * 2, radius * 2);
   ctx.clip();
@@ -98,12 +112,7 @@ export function drawCombatProjectile(ctx, world, projectile) {
   ctx.lineTo(6, 0);
   ctx.stroke();
 
-  if (ice) {
-    const shard = projectile.abilityKey === 'annalita_E';
-    const blade = Math.min(length + radius, shard ? 72 : 22);
-    const thickness = Math.min(radius * 1.35, blade * .27);
-    frostArt(ctx, 'shard', radius * .75 - blade, -thickness / 2, blade, thickness);
-  } else if (chemical) {
+  if (chemical) {
     drawChemicalRound(ctx, projectile, length, world.elapsedTime);
   } else {
     ctx.fillStyle = '#eefcff';
@@ -117,11 +126,23 @@ export function drawCombatProjectile(ctx, world, projectile) {
 export function drawImpact(ctx, effect, progress) {
   ctx.save();
   keepArtworkUpright(ctx, effect.x, effect.y);
-  ctx.translate(effect.x, effect.y - ((effect.style === 'caster' || effect.style === 'siege') ? hitHeight(effect.targetKind, effect.targetChampion) : 25));
   const ice = effect.style === 'annalita';
+  const poison = effect.abilityKey === 'reeva_Q';
+  const atTarget = ice || poison || ['caster','siege','slayther'].includes(effect.style);
+  ctx.translate(effect.x, effect.y - (atTarget ? hitHeight(effect.targetKind, effect.targetChampion) : 25));
   const chemical = effect.style === 'reeva';
   const radius = effect.radius ?? 36;
   clipEffectDisk(ctx, 0, 0, radius);
+  if (poison) {
+    drawPoisonSplash(ctx,progress,radius);
+    ctx.restore();
+    return;
+  }
+  if (ice) {
+    drawShatter(ctx,progress,radius,effect.type==='burst'?21:9);
+    ctx.restore();
+    return;
+  }
   if (effect.style === 'siege') {
     const flash = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
     flash.addColorStop(0, '#fff0bb'); flash.addColorStop(.3, '#ee982e'); flash.addColorStop(1, 'transparent');
@@ -154,21 +175,16 @@ export function drawImpact(ctx, effect, progress) {
   }
   const expansion = 0.45 + Math.sin(Math.min(1, progress * 2) * Math.PI / 2) * 0.55;
   const size = radius * 2 * expansion;
-  if (ice) {
-    ctx.save();
-    ctx.rotate(progress * .22);
-    frostArt(ctx, 'shatter', -size/2, -size/2, size, size);
-    ctx.restore();
-  } else drawVfxTexture(ctx, chemical ? 2 : 1, progress, 0, 0, size, size, 0.5);
+  drawVfxTexture(ctx, chemical ? 2 : 1, progress, 0, 0, size, size, 0.5);
   const flash = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 0.7);
-  flash.addColorStop(0, ice ? 'rgba(226,253,255,0.8)' : 'rgba(255,226,153,0.65)');
+  flash.addColorStop(0, 'rgba(255,226,153,0.65)');
   flash.addColorStop(1, 'rgba(255,220,150,0)');
   ctx.save();
   ctx.globalAlpha *= Math.pow(1 - progress, 4);
   ctx.fillStyle = flash;
   ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
   ctx.restore();
-  const color = effect.style === 'lesley' ? '#cc925b' : ice ? '#b6f2ff' : chemical ? '#efc274' : '#ffd3a0';
+  const color = effect.style === 'lesley' ? '#cc925b' : chemical ? '#efc274' : '#ffd3a0';
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
   ctx.shadowColor = color;
@@ -185,7 +201,7 @@ export function drawImpact(ctx, effect, progress) {
       ctx.fill();
     } else {
       ctx.moveTo(x, y);
-      ctx.lineTo(x + Math.cos(angle) * (ice ? 8 : 13), y + Math.sin(angle) * 8);
+      ctx.lineTo(x + Math.cos(angle) * 13, y + Math.sin(angle) * 8);
       ctx.stroke();
     }
   }
@@ -236,35 +252,17 @@ export function drawChampionBuffs(ctx, world, champion) {
       const progress = Math.min(0.4, (2 - effect.remaining) * 2);
       const height = getChampionDrawHeight(champion.championId) + 40;
       const thaw = Math.min(1, Math.max(0, effect.remaining / .32));
-      ctx.globalAlpha *= thaw;
       if (effect.tag === 'annalita_r_stasis') {
-        const shell = height * (.72 + .28 * Math.min(1, progress / .4));
-        frostArt(ctx, 'prison', -height*.32, 9-shell, height*.64, shell);
-      } else drawVfxTexture(ctx, 3, Math.max(0, progress), 0, 9, height * 112 / 143, height);
-      if (effect.tag === 'annalita_r_stasis') {
-        const grow = Math.min(1, Math.max(0, (2 - effect.remaining) / .23));
-        for (let i = 0; i < 7; i++) {
-          const a = i * TAU / 7;
-          drawIceFacet(ctx, Math.cos(a) * height * .22, -height * (.28 + .30 * grow) + 8 * Math.sin(a),
-            height * .31 * grow, 3.5, -Math.PI / 2 + .26 * Math.cos(a));
-        }
+        drawPrison(ctx,height-27,effect.remaining,ANNALITA.abilities.R.stasisDuration);
+      } else {
+        ctx.globalAlpha *= thaw;
+        drawVfxTexture(ctx, 3, Math.max(0, progress), 0, 9, height * 112 / 143, height);
       }
-    } else if (effect.type === 'slaytherW') {
-      ctx.strokeStyle = '#ffb47e';
-      ctx.shadowColor = ctx.strokeStyle;
-      ctx.shadowBlur = 12;
-      ctx.lineWidth = 2;
-      ctx.globalAlpha = 0.55 + Math.sin(time * 7) * 0.2;
-      ctx.beginPath();
-      ctx.ellipse(0, -33, 40, 22, Math.sin(time) * 0.2, -Math.PI * 0.9, Math.PI * 0.7);
-      ctx.stroke();
     } else if (effect.type === 'frostbite') {
-      for (let i = 0; i < 6; i++) {
-        const angle = time * 1.4 + i * TAU / 6;
-        const x = Math.cos(angle) * 25, y = -40 + Math.sin(angle) * 25;
-        const size = effect.isUnstable ? 12 : 7;
-        frostArt(ctx, 'flake', x-size/2, y-size/2, size, size);
-      }
+      const unstable=effect.isUnstable;
+      const height=getChampionDrawHeight(champion.championId);
+      const size=unstable ? 29+3*Math.sin(time*8) : 18;
+      glowSeal(ctx,-height*.29,-height*.64,size,time);
     }
     ctx.restore();
   }
@@ -277,29 +275,10 @@ function drawFrostWave(ctx, projectile) {
   const length = Math.hypot(dx, dy);
   if (length < 0.01) { ctx.restore(); return; }
   clipEffectStrip(ctx, projectile.startX, projectile.startY, projectile.x, projectile.y, projectile.radius);
-  const gradient = ctx.createLinearGradient(projectile.startX, projectile.startY, projectile.x + 0.01, projectile.y + 0.01);
-  gradient.addColorStop(0, 'rgba(100,216,255,0)');
-  gradient.addColorStop(1, 'rgba(148,234,255,0.42)');
-  ctx.strokeStyle = gradient;
-  ctx.lineWidth = projectile.radius * 2;
-  ctx.lineCap = 'butt';
-  ctx.beginPath();
-  ctx.moveTo(projectile.startX, projectile.startY);
-  ctx.lineTo(projectile.x, projectile.y);
-  ctx.stroke();
-  ctx.save();
   // The crest stays behind the leading hit plane, inside the swept strip.
   ctx.translate(projectile.x, projectile.y);
   ctx.rotate(Math.atan2(dy, dx));
-  for (let i = 0; i < 12; i++) {
-    const trail = Math.min(length, 5 + i * 4.7);
-    drawIceFacet(ctx, -trail, Math.sin(i * 2.4) * projectile.radius * .65,
-      12 + (i % 3) * 4, 2.7, Math.sin(i * 1.8) * .45);
-  }
-  const crest = Math.min(length, projectile.radius * 2.9);
-  frostArt(ctx, 'crest', -crest, -projectile.radius, crest, projectile.radius * 2);
-  ctx.restore();
-
+  drawSpikeRidges(ctx,length,projectile.radius);
   ctx.restore();
 }
 
@@ -309,7 +288,12 @@ export function drawWindup(ctx, world, champion) {
   if (!action || !event?.windup) return;
   const progress = Math.min(1, (world.elapsedTime - event.time) / event.windup);
   const side = Math.cos(champion.facing) < 0 ? -1 : 1;
-  const color = champion.championId === 'annalita' ? '#8cddff' : champion.championId === 'reeva' ? '#e7bb65' : '#f3aa73';
+  if (champion.championId==='annalita') {
+    const palm=frostSocket(getChampionDrawHeight('annalita'),side);
+    glowSeal(ctx,champion.x+palm.x,champion.y+palm.y,8+22*progress,world.elapsedTime*3);
+    return;
+  }
+  const color = champion.championId === 'reeva' ? '#e7bb65' : '#f3aa73';
   ctx.save();
   ctx.translate(champion.x + side * 16, champion.y - getChampionDrawHeight(champion.championId) * 0.42);
   clipEffectDisk(ctx, 0, 0, 28);
@@ -341,13 +325,17 @@ export function drawMeleeSwing(ctx, effect, progress) {
     ctx.restore();
     return;
   }
-  clipEffectDisk(ctx, effect.x, effect.y, effect.radius);
-  ctx.translate(effect.x, effect.y);
   if (effect.style === 'slayther') {
-    drawAxeSweep(ctx, effect.radius, (effect.angle ?? 0) - .9 + 1.55 * progress, effect.empowered);
+    ctx.translate(effect.x, effect.y - getChampionDrawHeight('slayther') * .48 / GROUND_Y_SCALE);
+    clipEffectDisk(ctx, 0, 0, effect.radius);
+    const angle = effect.angle ?? 0;
+    const side = Math.cos(angle) < 0 ? -1 : 1;
+    drawAxeSweep(ctx, effect.radius, angle + side * (-.45 + 1.15 * progress), effect.empowered);
     ctx.restore();
     return;
   }
+  clipEffectDisk(ctx, effect.x, effect.y, effect.radius);
+  ctx.translate(effect.x, effect.y);
   const angle = effect.angle - 0.8 + progress * 1.2;
   ctx.strokeStyle = effect.color;
   ctx.shadowColor = effect.color;

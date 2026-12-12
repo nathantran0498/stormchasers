@@ -245,6 +245,14 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
   }
   const guard=target.effects?.find(effect=>effect.type==='vanguardGuard');
   if (guard) finalDamage*=1-guard.pct;
+  if (damageType === DAMAGE_TYPES.MAGIC) {
+    const mantle = target.effects?.find(e => e.type === 'moltenShield');
+    if (mantle && finalDamage > 0) {
+      finalDamage *= 1 - mantle.pct;
+      world.pushVfx({type:'inferno',style:'scatter',x:target.x,y:target.y,targetId:target.id,
+        side:attacker?.x < target.x ? -1 : 1,duration:.38});
+    }
+  }
   const fervor=target.effects?.find(effect=>effect.type==='fervor');
   if (fervor && !options.reflected && attacker?.alive && attacker.team!==target.team) {
     const deflected=finalDamage*fervor.pct;
@@ -303,7 +311,9 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
     if ((attacker.embraceReadyAt ?? 0) <= world.elapsedTime) {
       const tier = passiveTier(attacker.level);
       const heal = 15 + 5*(attacker.level-1) + (.03+.01*tier)*(attackerStats.maxHp-attacker.hp);
-      healUnit(world,attacker,heal);
+      if (healUnit(world,attacker,heal) > 0) {
+        world.pushVfx({type:'shadowSlash',style:'embrace',unitId:attacker.id,x:attacker.x,y:attacker.y,duration:.66});
+      }
       attacker.embraceReadyAt = world.elapsedTime + attacker.def.abilities.P.cooldown[tier];
     }
     kunaiMark = target.effects?.find(e => e.type === 'kunaiMark' && e.tag === attacker.id);
@@ -672,7 +682,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
   const critical = stats.critChance > 0 && Math.random() * 100 < stats.critChance;
   if (projSpeed > 0) {
     // The flash begins at release, after the attack windup.
-    if (attacker.kind === 'champion' || attacker.minionType === 'caster' || attacker.minionType === 'siege') {
+    if ((attacker.kind === 'champion' && attacker.championId !== 'freya') || attacker.minionType === 'caster' || attacker.minionType === 'siege') {
       world.pushVfx({
         type: 'muzzle', minionType: attacker.minionType, team: attacker.team, championId: attacker.championId, x: attacker.x, y: attacker.y, angle: attacker.facing,
         color: attacker.championId === 'annalita' ? '#b9f4ff' : '#ffe4a1', duration: 0.16,
@@ -729,7 +739,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
 
   if (attacker.championId === 'ciara') {
     fencingHit(world,attacker,target,'thrust',attacker.visualEvent?.beat);
-  } else if(attacker.championId!=='azzann') {
+  } else if (!['azzann','arin','barnard'].includes(attacker.championId)) {
     world.pushVfx({
     type: 'slash',
     style: attacker.championId ?? attacker.minionType,
@@ -738,14 +748,24 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
     y: attacker.y,
     angle: attacker.facing,
     radius: stats.attackRange * 0.85,
-    color: attacker.championId === 'arin' ? '#d5a4ff' : slaytherW ? '#ffd27a' : '#ff906e',
+    color: slaytherW ? '#ffd27a' : '#ff906e',
     duration: 0.22,
   });
 
-  world.pushVfx({ type: 'impact', style: attacker.championId ?? 'physical', empowered: Boolean(slaytherW), angle: attacker.facing, x: target.x, y: target.y, radius: 36, duration: 0.3 });
+  const axe = attacker.championId === 'slayther';
+  world.pushVfx({
+    type: 'impact', style: attacker.championId ?? 'physical', empowered: Boolean(slaytherW),
+    angle: attacker.facing, x: target.x, y: target.y,
+    targetKind: target.kind, targetChampion: target.championId,
+    radius: axe ? (slaytherW ? 69 : 55) : 36, duration: axe ? .38 : .3,
+  });
   }
   const postDamage = dealDamage(world, attacker, target, rawDmg * (critical ? 1.8 : 1), DAMAGE_TYPES.PHYSICAL, {basic:true, critical,slot:slaytherW?"W":"AA"});
 
+  if (attacker.championId==='arin' && postDamage>0) {
+    world.pushVfx({type:'shadowSlash',style:'claw',x:target.x,y:target.y,side:target.x<attacker.x?-1:1,
+      height:target.kind==='champion'?49:27,duration:.31});
+  }
   if(attacker.championId==='azzann' && postDamage>0)voidWound(world,target,'claw');
   if (attacker.championId==='ciara') ciaraBasicHit(world,attacker,target);
   if (slaytherW && postDamage > 0) {
@@ -860,7 +880,9 @@ export function updateProjectiles(world, dt, onSkillshotHitFn) {
 
     if (p.kind === 'skillshot' || p.kind === 'frostWave') {
       if (p.abilityKey==='lesley_Q') steerSeekingRound(world,p,projectileDt);
-      const step = Math.min(p.speed * projectileDt, p.maxRange - p.traveled);
+      // Snap the last fractional step so roundoff cannot extend a wave by a frame.
+      const remaining = p.maxRange - p.traveled;
+      const step = p.speed * projectileDt + 1e-9 >= remaining ? remaining : p.speed * projectileDt;
       const previous = { x: p.x, y: p.y };
       p.x += p.vx * step;
       p.y += p.vy * step;

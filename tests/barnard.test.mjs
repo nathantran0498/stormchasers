@@ -78,3 +78,24 @@ test('Innate Strength locks an ally in range even if they move away before relea
   updateAbilityCasts(world);
   assert.ok(ally.effects.some(e=>e.type==='wardArmor'));
 });
+
+test('Barnard shows one contact with distinct basic, fourth, dash and combined visuals',()=>{
+  for(const [hits,dash,slot] of [[0,false,'AA'],[3,false,'P'],[0,true,'E'],[3,true,'E']]){
+    const {world,c,target}=setup();
+    c.fortifiedHits=hits;
+    if(dash){
+      assert.ok(castAbility(world,c,'E',target).ok);
+      world.elapsedTime+=.11;
+      updateAbilityCasts(world);
+      assert.ok(c.effects.some(e=>e.type==='reciprocate'));
+    }
+    dealDamage(world,c,target,1,'true',{basic:true});
+    const contacts=world.vfx.filter(v=>v.type==='exorcism');
+    assert.equal(contacts.length,1);
+    const [hit]=contacts;
+    assert.equal(hit.slot,slot);
+    assert.equal(hit.fortified,hits===3);
+    assert.deepEqual([hit.x,hit.y],[target.x,target.y]);
+    assert.equal(c.effects.some(e=>e.type==='reciprocate'),false);
+  }
+});

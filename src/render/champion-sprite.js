@@ -1,10 +1,12 @@
+import { drawRitualFist } from './exorcist-effects.js';
+import { drawFreya } from './inferno.js';
 import { drawRifleCharge } from './lesley-rifle.js';
 import { GROUND_Y_SCALE } from './projection.js';
 import { CIARA_BLADE } from '../../assets/sprites/ciara-blade.js';
 import { chargedRifleFrames } from './reeva-rifle.js';
 import { drawSlaytherClip } from './slayther-clips.js';
 import { drawAnnalitaClip } from './annalita-clips.js';
-import { AZZANN_ACTIONS, LESLEY_BARRAGE, LESLEY_ACTIONS, CIARA_THRUSTS, CIARA_CASTS, CIARA_ACTIONS, VEROSA_ACTIONS, BARNARD_ACTIONS, ANTARES_ACTIONS, ARIN_ACTIONS, ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
+import { FREYA_ACTIONS, AZZANN_ACTIONS, LESLEY_BARRAGE, LESLEY_ACTIONS, CIARA_RUN, CIARA_THRUSTS, CIARA_CASTS, CIARA_ACTIONS, VEROSA_ACTIONS, BARNARD_ACTIONS, ANTARES_ACTIONS, ARIN_ACTIONS, ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
 import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
 import { resolveSpriteFacing } from './sprite-direction.js';
 import { hasStatus } from '../engine/status-effects.js';
@@ -15,6 +17,7 @@ import { IDLE_BREATH_PERIOD } from './idle-breathing.js';
 const SHEETS = { annalita: ANNALITA_SHEET, slayther: SLAYTHER_SHEET, reeva: REEVA_SHEET };
 const CAST_ROWS = ACTION_ROWS;
 const SIX_FRAME_CLIPS = {
+  freya: {sheet:FREYA_ACTIONS,height:155},
   azzann: {sheet:AZZANN_ACTIONS,height:144},
   lesley: {sheet:LESLEY_ACTIONS, height:144},
   arin: {sheet:ARIN_ACTIONS, height:138},
@@ -46,7 +49,7 @@ export class ChampionSprite {
     const stepX=previous ? unit.x-previous.x : 0, stepY=previous ? unit.y-previous.y : 0;
     const tempo=unit.championId==='lesley' && unit.effects.some(e=>e.type==='tempoSpeed');
     const moving = distance > 0.05 && !unit.activeLeap;
-    const strideLength = unit.championId === 'reeva' ? 90 : 138;
+    const strideLength = unit.championId === 'reeva' ? 90 : unit.championId === 'ciara' ? 148 : 138;
     const stride = (previous?.stride ?? 0) + distance / strideLength * COLUMNS;
     const event = unit.visualEvent;
     const age = event ? world.elapsedTime - event.time : Infinity;
@@ -110,11 +113,17 @@ export class ChampionSprite {
       lift = 0;
     }
     let frameBounds, neutralHeight;
+    let advance = 0;
     const clip = SIX_FRAME_CLIPS[unit.championId];
     if (clip) {
       let sheet = clip.sheet;
       let sheetRow = row;
       let position = looping ? phase / COLUMNS * 6 : Math.min(5, phase * 5 / 9);
+      if (unit.championId==='freya' && active && row >= ACTION_ROWS.attack && row <= CAST_ROWS.R) {
+        const release = row === CAST_ROWS.W || row === CAST_ROWS.R ? 4 : 3;
+        position = event.phase === 'windup' ? release * Math.min(1,age/event.windup)
+          : release + (5-release) * Math.min(1,age/event.duration);
+      }
       if(unit.championId==='azzann' && row===ACTION_ROWS.run)
         position=2.6-1.4*Math.cos(stride/COLUMNS*Math.PI*2);
       if(unit.championId==='azzann' && (row===ACTION_ROWS.attack || row===CAST_ROWS.Q || row===CAST_ROWS.R) && active)
@@ -127,18 +136,47 @@ export class ChampionSprite {
       if (unit.championId==='antares' && row===CAST_ROWS.Q && active) {
         position=event.phase==='windup' ? Math.min(3,3*age/event.windup) : 3+2*Math.min(1,age/event.duration);
       }
+      const runningCiara = unit.championId === 'ciara' && row === ACTION_ROWS.run;
+      if (runningCiara) {
+        sheet = CIARA_RUN;
+        sheetRow = 0;
+        position = phase / COLUMNS * 8;
+      }
       if (unit.championId === 'ciara' && row >= ACTION_ROWS.attack && row <= CAST_ROWS.R) {
         if (row === ACTION_ROWS.attack) {
           sheet = CIARA_THRUSTS;
           sheetRow = event.variant ?? 0;
           const progress = Math.min(1,age/(event.phase==='windup' ? event.windup : event.duration));
-          position = event.phase==='windup' ? 3*progress : 3+2*progress;
+          if (event.beat) {
+            position = event.phase==='windup' ? 3*progress : 3+2*progress;
+          } else {
+            // Anticipation, fast extension, brief contact hold and recovery.
+            const reach = [14,12,14,21][sheetRow];
+            if (event.phase==='windup') {
+              const push = Math.max(0,(progress-.56)/.44);
+              position = Math.min(1,progress/.56)+2*push*push;
+              advance = -5*Math.sin(Math.PI*progress)+reach*push*push;
+            } else {
+              const recover = Math.max(0,(progress-.29)/.71);
+              const ease = recover*recover*(3-2*recover);
+              position = 3+2*ease;
+              advance = reach*(1-ease);
+            }
+          }
         } else {
           sheet = CIARA_CASTS;
           sheetRow = row - CAST_ROWS.Q;
+          if (row === CAST_ROWS.Q) {
+            position = event.phase==='windup' ? 1.5*Math.min(1,age/event.windup)
+              : age<.18 ? 1.5+1.5*age/.18 : 3+2*Math.min(1,(age-.18)/.12);
+          }
           if (row === CAST_ROWS.W) {
             const sinceBlock = world.elapsedTime - (unit.parryBeatAt ?? -Infinity);
-            if (active && event.retort) position = 3 + 2*Math.min(1,age/event.duration);
+            if (active && event.retort) {
+              const t=Math.min(1,age/event.duration);
+              position=3+Math.min(1,t*5)+Math.max(0,(t-.55)/.45);
+              advance=16*Math.sin(Math.PI*Math.sqrt(t));
+            }
             else if (sinceBlock < .18) position = 2+Math.sin(Math.PI*sinceBlock/.18);
             else position = 2*Math.min(1, (.75-(parry?.remaining ?? 0))/.13);
           }
@@ -158,14 +196,14 @@ export class ChampionSprite {
       if(unit.championId==='lesley' && row===CAST_ROWS.R && active)position=Math.min(5,age/event.duration*5);
       state.arinFrame = position;
       const frame = Math.floor(position);
-      const next = looping ? (frame + 1) % 6 : Math.min(5,frame + 1);
+      const next = looping ? (frame + 1) % (runningCiara ? 8 : 6) : Math.min(5,frame + 1);
       if (unit.championId === 'ciara') {
         const offsets = sheet === CIARA_THRUSTS ? CIARA_BLADE.thrusts : sheet === CIARA_CASTS ? CIARA_BLADE.casts : null;
         const ratio = getChampionDrawHeight('ciara') / clip.height;
         const mix = position-frame;
         const before = offsets?.[sheetRow][frame], after = offsets?.[sheetRow][next];
         state.blade = before ? {
-          x:direction*ratio*(before[0]+(after[0]-before[0])*mix),
+          x:direction*advance+direction*ratio*(before[0]+(after[0]-before[0])*mix),
           y:ratio*(before[1]+(after[1]-before[1])*mix)
         } : {x:direction*54,y:-66};
         state.thrustTrail = sheet === CIARA_THRUSTS && position >= 1.5 && position <= 3.65;
@@ -177,9 +215,33 @@ export class ChampionSprite {
       for (const [index, alpha] of [[frame,1-position+frame],[next,position-frame]]) {
         ctx.globalAlpha = alpha;
         ctx.globalCompositeOperation = 'lighter';
-        ctx.drawImage(sheet.image,index*200,sheetRow*180,200,180,left,top,200,180);
+        // Arin's original throw poses include flying blades. Keep the wrist, but
+        // let the projectile renderer own the blade once it leaves her hand.
+        const throwing = sheet===ARIN_ACTIONS && event?.phase==='release' &&
+          (row===CAST_ROWS.Q || row===CAST_ROWS.W);
+        if (throwing) {
+          const kunai = row===CAST_ROWS.Q;
+          const edge = kunai ? [200,200,200,144,134,200][index] : [200,200,138,132,125,144][index];
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(left,top,edge,180);
+          if (kunai) ctx.rect(left,top+114,200,66);
+          // The previous pose's hook spills into the top left of W frame five.
+          if (!kunai && index===4) ctx.rect(left,top,49,86);
+          ctx.clip(kunai?'nonzero':'evenodd');
+        }
+        // The Q atlas already contains a detached paper in the release poses.
+        const thrownPaper = sheet===BARNARD_ACTIONS && row===CAST_ROWS.Q && event.phase==='release';
+        const width = thrownPaper ? [200,200,154,164,147,200][index] : 200;
+        // The end of the flying paper also overlaps the next cell's left gutter.
+        const inset = thrownPaper && index===5 ? 13 : 0;
+        ctx.drawImage(sheet.image,index*200+inset,sheetRow*180,width-inset,180,left+inset,top,width-inset,180);
+        if (throwing) ctx.restore();
       }
       ctx.restore();
+      if (sheet===BARNARD_ACTIONS && unit.alive) {
+        drawRitualFist(ctx,unit,world.elapsedTime,left,top,row,frame,next,position-frame);
+      }
       if(tempo && moving && row===ACTION_ROWS.run){
         const cloth=this.coatCanvas.getContext('2d');
         const x=SIZE/2-90,y=CHAMPION_FOOT_Y-92;
@@ -192,8 +254,8 @@ export class ChampionSprite {
         }
       }
       frameBounds = {left,top,width:200,height:180};
-      neutralHeight = clip.height;
-      lift = 0;
+      neutralHeight = runningCiara ? 146 : clip.height;
+      lift = runningCiara ? 2*Math.sin(position*Math.PI/4)**2 : 0;
     } else if (unit.championId === 'annalita') {
       frameBounds = drawAnnalitaClip(this.blendContext, state, row, world.elapsedTime, event, stride / COLUMNS);
       neutralHeight = 192;
@@ -222,7 +284,7 @@ export class ChampionSprite {
     state.poseLift = lift;
     const scale = getChampionDrawHeight(unit.championId) / neutralHeight;
     ctx.save();
-    ctx.translate(unit.x, unit.y - lift);
+    ctx.translate(unit.x + direction*advance, unit.y - lift);
     if(unit.controllerId && moving){
       const jerk=Math.max(0,Math.sin(world.elapsedTime*12))**8;
       ctx.translate(direction*jerk*1.6,-jerk);ctx.rotate(direction*jerk*.018);
@@ -279,6 +341,7 @@ export class ChampionSprite {
     ctx.drawImage(this.blendCanvas, bounds.left, bounds.top, bounds.width, bounds.height,
       (bounds.left - SIZE / 2) * scale, (bounds.top - CHAMPION_FOOT_Y) * scale,
       bounds.width * scale, bounds.height * scale);
+    if(unit.alive && unit.championId==='freya') drawFreya(ctx,unit,state,world.elapsedTime,this.blendCanvas,scale,CHAMPION_FOOT_Y);
     if(unit.alive && unit.championId==='lesley'){
       const pos=state.arinFrame,frame=Math.floor(pos);
       ctx.scale(scale,scale);

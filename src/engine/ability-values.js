@@ -12,7 +12,7 @@ export function getAbilityValues(champion, slot, rank = Math.max(1, champion.ran
     armor:20+10*(rank-1)+.15*stats.armor,
     fraction:.06+.005*(rank-1)
   };
-  const damage = valueAtRank(ability.baseDamage)
+  const damage = valueAtRank(ability.baseDamage) + (ability.perLevel ?? 0) * (champion.level - 1)
     + valueAtRank(ability.adRatio) * stats.attackDamage
     + valueAtRank(ability.mrRatio) * stats.magicResist
     + valueAtRank(ability.apRatio) * stats.abilityPower;

@@ -69,7 +69,8 @@ export function castArin(world, unit, slot, rank, payload) {
     const end = getMovementDestination(world,unit,unit.x+dir.x*ab.dashDistance,unit.y+dir.y*ab.dashDistance);
     slash(world,unit,end,'ultimate');
     Object.assign(unit,end);
-    dealDamage(world,unit,target,values.damage+.2*(computeUnitStats(target).maxHp-target.hp),'magic',{slot:'R'});
+    const damage = dealDamage(world,unit,target,values.damage+.2*(computeUnitStats(target).maxHp-target.hp),'magic',{slot:'R'});
+    if (damage > 0) slash(world,target,target,'strike');
     if (!target.alive) slash(world,target,target,'finish');
   }
 }
@@ -85,7 +86,8 @@ export function arinProjectileHit(world, projectile, target, owner) {
     if (blocked || target.effects?.some(e=>e.type==='ccImmune') || parryControl(target,owner)) return;
     const dir = normalize(owner.x-target.x,owner.y-target.y);
     const length = Math.max(0,Math.min(100,dist(owner,target)-owner.radius-target.radius));
-    target.chainPull = {x:target.x+dir.x*length,y:target.y+dir.y*length,remaining:.16};
+    target.chainPull = {sourceId:owner.id,x:target.x+dir.x*length,y:target.y+dir.y*length,remaining:.16};
+    world.pushVfx({type:'shadowSlash',style:'hook',unitId:target.id,x:target.x,y:target.y,duration:.42});
     applyTimedEffect(target,{type:'slow',tag:'kama',remaining:1,pct:.3}, owner);
   }
 }

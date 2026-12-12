@@ -68,11 +68,16 @@ export function basicHitRitual(world,attacker,target) {
     attacker.fortifiedHits=((attacker.fortifiedHits??0)+1)%4;
     const e=attacker.effects.find(buff=>buff.type==='reciprocate');
     if (e) attacker.effects=attacker.effects.filter(buff=>buff!==e);
-    if (target.alive && (e || !attacker.fortifiedHits)) {
+    const fortified = attacker.fortifiedHits===0;
+    world.pushVfx({
+      type:'exorcism', slot:e?'E':fortified?'P':'AA', fortified,
+      x:target.x, y:target.y, targetKind:target.kind, targetChampion:target.championId,
+      radius:e?52:fortified?40:26, duration:(e || fortified) ? .48 : .27,
+    });
+    if (target.alive && (e || fortified)) {
       const blocked=hasMagicShield(target);
       const bonus=(e ? e.fraction*computeUnitStats(target).maxHp : 0)+
-        (!attacker.fortifiedHits ? getAbilityValues(attacker,'P').strike : 0);
-      ritual(world,target,e?'E':'P',e?46:30,.46);
+        (fortified ? getAbilityValues(attacker,'P').strike : 0);
       dealDamage(world,attacker,target,bonus,'magic',{slot:e?'E':'P'});
       if (e && !blocked) applyTimedEffect(target,{type:'stun',tag:'reciprocate',remaining:1.5}, attacker);
     }

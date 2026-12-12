@@ -15,7 +15,7 @@ import { MINION_DRAW_HEIGHT, MINION_DRAW_WIDTH } from '../assets/sprites/unit-si
 
 const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-9,`${actual} != ${expected}`);
 const expectedGeometry={
-  annalita:{Q:{range:375,width:85},W:{range:300,radius:150,coreRadius:32*300/325,auraRadius:150},E:{range:310,projectileRadius:38*300/325},R:{range:300}},
+  annalita:{Q:{range:400,width:95},W:{range:300,radius:150,coreRadius:32*300/325,auraRadius:150},E:{range:310,projectileRadius:38*300/325},R:{range:300}},
   slayther:{Q:{radius:275},W:{attackRange:170},E:{radius:300},R:{range:225}},
   reeva:{Q:{range:325},W:{range:325,radius:135},E:{pierceLength:175,pierceWidth:55},R:{radius:375}},
 };

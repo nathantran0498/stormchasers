@@ -33,7 +33,7 @@ function advance(world, seconds) {
 }
 
 test('basic attacks emit only after their configured windups', () => {
-  for (const [id, delay, speed] of [['annalita', 0.35, 725], ['slayther', 0.28, 0], ['reeva', 0.27, 1180]]) {
+  for (const [id, delay, speed] of [['annalita', 0.25, 725], ['slayther', 0.28, 0], ['reeva', 0.27, 1180]]) {
     const world = setup(id, 100);
     const target = world.enemyBot;
     assert.equal(tryBasicAttack(world, world.player, target), true);
@@ -99,9 +99,9 @@ test('Annalita Q travels its fixed distance over 0.785 seconds and hits progress
   advance(world, 0.01);
   const wave = world.projectiles[0];
   assert.equal(wave.kind, 'frostWave');
-  assert.equal(wave.maxRange, 375);
-  assert.equal(wave.speed, 375 / .785);
-  assert.equal(wave.radius * 2, 85);
+  assert.equal(wave.maxRange, 400);
+  assert.equal(wave.speed, 400 / .785);
+  assert.equal(wave.radius * 2, 95);
   advance(world, 0.2);
   assert.equal(world.enemyBot.hp, world.enemyBot.def.stats.maxHp);
   advance(world, 0.15);
@@ -113,7 +113,7 @@ test('Annalita Q travels its fixed distance over 0.785 seconds and hits progress
   assert.ok(world.projectiles.includes(wave));
   world.step(.001);
   assert.equal(world.projectiles.length, 0);
-  assert.ok(Math.abs(wave.traveled - 375) < 1e-8);
+  assert.ok(Math.abs(wave.traveled - 400) < 1e-8);
   assert.ok(world.enemyBot.hp >= hp);
 });
 
@@ -304,12 +304,12 @@ test('Slayther can continue and redirect movement during Q and E, then hits from
   }
 });
 
-test('Annalita Q grazes the lateral edge of the 85-unit strip and misses just outside it', () => {
+test('Annalita Q grazes the lateral edge of the 95-unit strip and misses just outside it', () => {
   for (const [offset, expectedHit] of [[-.01, true],[.01, false]]) {
-    const world = setup('annalita', 340);
+    const world = setup('annalita', 390);
     const {player, enemyBot} = world;
-    enemyBot.y = player.y + 42.5 + enemyBot.radius + offset;
-    assert.ok(castAbility(world, player, 'Q', {x:player.x+375, y:player.y}).ok);
+    enemyBot.y = player.y + 47.5 + enemyBot.radius + offset;
+    assert.ok(castAbility(world, player, 'Q', {x:player.x+400, y:player.y}).ok);
     advance(world, .3);
     const wave = world.projectiles[0];
     advance(world, .79);
@@ -407,5 +407,44 @@ test('minions finish a committed attack after losing sight and aggro', () => {
     advance(world, 1.6);
     assert.ok(world.enemyBot.hp < hp, type);
     assert.equal(minion.attackTargetId, null);
+  }
+});
+
+test('Icicle Shard shatters once on contact and carries the target height reference', () => {
+  const world = setup('annalita', 310);
+  const target = world.enemyBot;
+  const bursts = () => world.vfx.filter(v => v.type === 'burst' && v.style === 'annalita');
+  assert.ok(castAbility(world, world.player, 'E', {targetId:target.id}).ok);
+  advance(world, .46);
+  assert.equal(bursts().length, 0);
+  advance(world, .16);
+  assert.equal(bursts().length, 1);
+  const [burst] = bursts();
+  assert.equal(burst.targetKind, target.kind);
+  assert.equal(burst.targetChampion, target.championId);
+  assert.equal(burst.x, target.x);
+  assert.equal(burst.y, target.y);
+});
+
+test('Slayther axe impact tracks the victim and consumes Iron Discipline on contact', () => {
+  for (const empowered of [false,true]) {
+    const world = setup('slayther',135);
+    const {player,enemyBot} = world;
+    if (empowered) {
+      assert.ok(castAbility(world,player,'W').ok);
+      advance(world,.1);
+    }
+    assert.ok(tryBasicAttack(world,player,enemyBot));
+    const impacts = () => world.vfx.filter(v => v.type==='impact' && v.style==='slayther');
+    advance(world,.27);
+    assert.equal(impacts().length,0);
+    assert.equal(hasStatus(player,'slaytherW'),empowered);
+    advance(world,.01);
+    assert.equal(impacts().length,1);
+    const [cut] = impacts();
+    assert.equal(cut.empowered,empowered);
+    assert.equal(cut.targetChampion,enemyBot.championId);
+    assert.deepEqual([cut.x,cut.y],[enemyBot.x,enemyBot.y]);
+    assert.equal(hasStatus(player,'slaytherW'),false);
   }
 });

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {GameWorld} from '../src/engine/game-world.js';
 import {castAbility,updateAbilityCasts} from '../src/engine/ability-system.js';
 import {ciaraBasicHit,updateFencing} from '../src/engine/ciara.js';
-import {dealDamage} from '../src/engine/combat.js';
+import {dealDamage,tryBasicAttack,updateBasicAttackWindups} from '../src/engine/combat.js';
 import {applyTimedEffect,updateUnitEffects} from '../src/engine/status-effects.js';
 import {computeUnitStats} from '../src/engine/stats.js';
 import {lanePoint} from '../src/data/map-config.js';
@@ -93,4 +93,67 @@ test('fencing feedback distinguishes a block, hard control, retort and the two D
   updateFencing(world);
   assert.deepEqual(styles().slice(-2),['inside','outside']);
   assert.equal(world.vfx.filter(v=>v.type==='duetCrossing').length,1);
+});
+
+test('normal attacks cue four alternating cuts only at release; frenzy keeps its three beats',()=>{
+  const {world,c,enemy}=duel();
+  const attack=()=>{
+    c.attackCooldown=0;
+    assert.ok(tryBasicAttack(world,c,enemy));
+    const before=world.vfx.length;
+    world.elapsedTime=c.pendingAction.releaseAt-.01;
+    updateBasicAttackWindups(world);
+    assert.equal(world.vfx.length,before);
+    world.elapsedTime+=.01;
+    updateBasicAttackWindups(world);
+    const cut=world.vfx.slice(before).find(v=>v.style==='thrust');
+    assert.equal(cut.targetId,enemy.id);
+    return cut;
+  };
+  assert.deepEqual(Array.from({length:4},()=>attack().variant),[0,1,2,3]);
+  cast(world,c,'E');
+  assert.deepEqual(Array.from({length:3},()=>attack().beat),[1,2,3]);
+});
+
+test('dash leaves a silver hit cue only for the selected enemy',()=>{
+  for(const hit of [false,true]){
+    const {world,c,enemy}=duel();
+    enemy.x=c.x+(hit?300:500);
+    cast(world,c,'Q',{x:c.x+240,y:c.y});
+    world.elapsedTime+=.19;
+    updateFencing(world);
+    assert.deepEqual(world.vfx.filter(v=>v.style==='pierce').map(v=>v.targetId),hit?[enemy.id]:[]);
+  }
+});
+
+test('guard feedback distinguishes a miss, a block, ranged control and a melee counter',()=>{
+  const {world,c,enemy}=duel();
+  const active=()=>world.vfx.filter(v=>v.type==='parryResult'&&v.elapsed<v.duration).map(v=>v.style);
+  cast(world,c,'W',{x:enemy.x,y:enemy.y});
+  enemy.x=c.x-90;
+  dealDamage(world,enemy,c,30,'physical');
+  assert.deepEqual(active(),[]);
+  enemy.x=c.x+225;
+  dealDamage(world,enemy,c,30,'physical');
+  assert.deepEqual(active(),['block']);
+  applyTimedEffect(c,{type:'stun',remaining:1},enemy);
+  updateFencing(world);
+  assert.deepEqual(active(),['guardRing']);
+  enemy.x=c.x+110;
+  applyTimedEffect(c,{type:'stun',remaining:1},enemy);
+  updateFencing(world);
+  assert.deepEqual(active(),['riposte']);
+});
+
+test('blocked Crystallize never displays a false stasis message',()=>{
+  const world=new GameWorld({playerChampionId:'ciara',enemyChampionId:'annalita'});
+  const c=world.player,enemy=world.enemyBot;
+  Object.assign(c,lanePoint(.5),{ranks:{W:1}});
+  Object.assign(enemy,{x:c.x+240,y:c.y,ranks:{R:1},mana:500});
+  cast(world,c,'W',{x:enemy.x,y:enemy.y});
+  cast(world,enemy,'R',{targetId:c.id});
+  updateFencing(world);
+  assert.ok(!c.effects.some(e=>e.type==='stasis'));
+  assert.ok(!world.vfx.some(e=>e.text==='STASIS'));
+  assert.ok(world.vfx.some(e=>e.type==='parryResult'&&e.style==='guardRing'));
 });

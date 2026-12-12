@@ -1,3 +1,5 @@
+import { CIARA_BLADE } from '../../assets/sprites/ciara-blade.js';
+import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
 import { CIARA_ORNAMENTS, CIARA_BALLROOM } from '../../assets/sprites/visual-assets.js';
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
 
@@ -49,6 +51,66 @@ function foil(ctx,from,to,bend,width,accent) {
   ctx.fillStyle=ink;ctx.fill();
 }
 
+// Keep the cut at the point of contact, independent of Ciara's recovery.
+function drawCut(ctx,e,t,x,y) {
+  const dash=e.style==='pierce', counter=e.style==='riposte';
+  const side=Math.cos(e.direction)<0?-1:1;
+  const tilt=dash?-.83:counter?-.58:[-.55,.75,-.96,.42][e.variant];
+  const radius=(dash?67:counter?61:49)*(e.targetKind==='minion'?.7:1);
+  const sweep=1-Math.pow(1-Math.min(1,t/.28),3);
+  const left=radius*(-1+.68*t*t), right=radius*(.18+.82*sweep);
+  const color=dash?'#86d9ff':counter?'#ff174b':'#ff6681';
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(side,1);
+  ctx.rotate(tilt);
+  ctx.shadowBlur=9;ctx.shadowColor=color;
+  const bend=dash?0:8;
+  foil(ctx,left,right,bend,12*(1-t),'#391528c9');
+  foil(ctx,left,right,bend,8*(1-t),color);
+  ctx.shadowBlur=0;
+  foil(ctx,left,right,bend,4.5*(1-t),'#ffffff');
+  if (dash || counter) {
+    ctx.save();
+    ctx.translate(0,6);
+    foil(ctx,left*.78,right*.9,-2,1.9,color);
+    ctx.restore();
+  }
+  glint(ctx,0,0,(dash?29:20)*(1-t));
+  for(let i=0;i<10;i++){
+    const a=i*2.4, d=(16+7*(i%4))*Math.sqrt(t);
+    ctx.save();ctx.rotate(a);
+    foil(ctx,d,d+11*(1-t),0,2,i%2?color:silver);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawParryResult(ctx,world,c) {
+  if (world.player.id!==c.id) return;
+  const result=world.vfx.find(e=>e.type==='parryResult' && e.sourceId===c.id && e.elapsed<e.duration);
+  if (!result) return;
+  const t=result.elapsed/result.duration;
+  const counter=result.style==='riposte';
+  const label=counter?'RIPOSTE!':result.style==='guardRing'?'CC BLOCKED':'BLOCKED';
+  ctx.save();
+  ctx.translate(c.x,c.y+26-5*t);
+  ctx.globalAlpha=Math.min(1,(1-t)*4);
+  ctx.font='bold 12px "Be Vietnam Pro", sans-serif';
+  ctx.textAlign='center';
+  ctx.lineJoin='round';
+  const w=ctx.measureText(label).width/2+8;
+  const ink=ctx.createLinearGradient(-w-10,0,w+10,0);
+  const base=counter?'#720b2cee':'#10223dee';
+  ink.addColorStop(0,'transparent');ink.addColorStop(.18,base);
+  ink.addColorStop(.82,base);ink.addColorStop(1,'transparent');
+  ctx.fillStyle=ink;ctx.fillRect(-w-10,-14,2*w+20,20);
+  ctx.fillStyle=counter?'#ffe6b6':'#e5fbff';
+  ctx.fillText(label,0,0);
+  foil(ctx,-w,w,8,1.4,counter?rose:'#abdfff');
+  ctx.restore();
+}
+
 export function drawFencingEvent(ctx,e,t) {
   const dx=e.endX-e.x, dy=(e.endY-e.y)*GROUND_Y_SCALE;
   const angle=Math.atan2(dy,dx);
@@ -59,11 +121,28 @@ export function drawFencingEvent(ctx,e,t) {
   const contact=['thrust','riposte','pierce'].includes(e.style);
   if (contact) {
     const ey=dy+57-height, length=Math.hypot(dx,ey);
+    if (!e.beat) {
+      drawCut(ctx,e,t,dx,ey);
+      ctx.shadowColor=e.style==='riposte'?'#ec1246':'#bbdaff';
+      ctx.shadowBlur=6;
+    }
+    if (e.style==='thrust' && !e.beat) {
+      const [bx,by]=CIARA_BLADE.thrusts[e.variant][3];
+      const scale=getChampionDrawHeight('ciara')/144;
+      const side=Math.cos(e.direction)<0?-1:1;
+      const x=side*Math.min(Math.abs(dx)*.62,bx*scale);
+      const y=57+by*scale;
+      ctx.translate(x,y);
+      ctx.rotate(Math.atan2(ey-y,dx-x));
+      const reach=Math.hypot(dx-x,ey-y);
+      foil(ctx,-18+t*reach*.6,reach+8,0,4,'#c3e6ff');
+      return;
+    }
     ctx.rotate(Math.atan2(ey,dx));
     const from=Math.min(length*.55,52)+t*length*.28;
     const bend=e.beat===2?10:0;
     for(let i=0;i<(e.beat===2?2:1);i++) {
-      foil(ctx,from,length,(i?-1:1)*bend,e.beat || e.style==='riposte'?4:2,
+      foil(ctx,from,length,(i?-1:1)*bend,e.beat || e.style==='riposte'?4:4.6,
         e.beat || e.style==='riposte'?'#c42b59':'#c6ccde');
 
     }
@@ -90,12 +169,17 @@ export function drawFencingEvent(ctx,e,t) {
     glint(ctx,75-49*t,0,5*(1-t));return;
   }
   if (e.style==='guardRing') {
-    arc(ctx,30,0,4+9*t,0,tau,silver,1.5);return;
+    arc(ctx,30,0,6+19*t,0,tau,'#87d8ff',4);
+    arc(ctx,30,0,4+19*t,0,tau,silver,2);
+    glint(ctx,30,0,20*(1-t));return;
   }
   if (e.style==='block') {
-    glint(ctx,43,0,15*(1-t));
+    ctx.shadowBlur=7;ctx.shadowColor='#7acaef';
+    arc(ctx,0,0,48+10*t,-1.08,1.08,'#98d7ff',7*(1-t));
+    arc(ctx,0,0,49+10*t,-1.03,1.03,'#fff',3*(1-t));
+    glint(ctx,48,0,30*(1-t));
     for(let i=0;i<7;i++){
-      const a=(i-3)*.46+.15*Math.sin(i*9), r=3+(15+i%3*7)*t;
+      const a=(i-3)*.46+.15*Math.sin(i*9), r=3+(27+i%3*10)*t;
       ctx.beginPath();ctx.moveTo(43+r*Math.cos(a),r*Math.sin(a));
       ctx.lineTo(43+(r+6)*Math.cos(a),(r+6)*Math.sin(a));stroke(ctx,silver,1.4);
     }
@@ -109,6 +193,7 @@ export function drawFencingEvent(ctx,e,t) {
 
 export function drawFencingStance(ctx,world,c,pose) {
   if (!c.alive) return;
+  drawParryResult(ctx,world,c);
   const guard=c.effects.find(e=>e.type==='retorquere');
   const dash=c.fencingDash;
   const action=c.pendingAction;
@@ -121,7 +206,9 @@ export function drawFencingStance(ctx,world,c,pose) {
     sheen.addColorStop(.53,'#fff7ef');sheen.addColorStop(.8,'#e2ccd7aa');sheen.addColorStop(1,'#cab3c000');
     ctx.beginPath();ctx.arc(0,0,49,-1.22,1.22);ctx.arc(0,0,46,1.22,-1.22,true);
     ctx.fillStyle=sheen;ctx.fill();
-    const theta=(.5-guard.remaining/.75)*1.8;
+    const theta=(.5-guard.remaining/c.def.abilities.W.duration)*1.8;
+    arc(ctx,0,0,53,-1.09,1.09,'#ccedffb0',1.2);
+    arc(ctx,0,0,48,theta-.28,theta+.28,'#fff',3);
     glint(ctx,48*Math.cos(theta),48*Math.sin(theta),6);
   }
   if (dash) {

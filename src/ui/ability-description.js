@@ -15,6 +15,11 @@ export function describeAbility(champion, slot) {
   const damage = formatDamage;
   const percent = formatPercent;
   const descriptions = {
+    freya_P: () => `Spells burn enemies for ${damage(values.damage)} magic damage per second for 4s. Further hits refresh the duration.`,
+    freya_Q: () => `Deals ${damage(values.damage)} magic damage to the first enemy hit. If burning, nearby enemies within ${ability.blastRadius} units take the same damage.`,
+    freya_W: () => `Deals ${damage(values.damage)} magic damage within ${ability.radius} units of the eruption. Burning enemies are slowed by ${percent(ability.slowPct)} for 1.5s.`,
+    freya_E: () => `Reduces incoming magic damage by ${percent(ability.reduction[rankIndex])} for 3s.`,
+    freya_R: () => `Deals ${damage(values.damage)} magic damage per second for 5s. Each strike grants Freya a stacking ${damage(values.shield)} shield for 3s if she is inside.`,
     azzann_P: () => `Champion kills and assists restore ${percent(ability.takedownHeal[passiveTier(champion.level)])} of missing health. Leaves a void stone with 67.0% maximum health on death. If it survives 6s, revive at the stone with 67.0% maximum health. Revival cooldown 150s.`,
     azzann_Q: () => `Blinks up to 275 units, dealing ${damage(values.damage)} magic damage within 215 units of arrival.`,
     azzann_W: () => `Every second, lose 1.0% maximum health and deal ${damage(values.damage)} plus ${percent(ability.healthRatio[rankIndex]+computeUnitStats(champion).abilityPower*.00005)} of each nearby enemy’s maximum health as magic damage. Turns off below 15.0% health.`,

@@ -9,14 +9,13 @@ function stamp(ctx, tile, x, y, width, height) {
 
 export function drawChemicalRound(ctx, projectile, length, time) {
   const piercing = projectile.reevaEActive;
-  const toxic = piercing || projectile.abilityKey === 'reeva_Q';
   ctx.shadowBlur = 0;
-  if (toxic && length > 0) {
+  if (piercing && length > 0) {
     const wave = Math.sin(time * 32);
-    stamp(ctx, 1, -length / 2, wave, length, piercing ? 9 : 5);
-    if (piercing) stamp(ctx, 1, -length * .42, -wave * 2, length * .82, 5);
+    stamp(ctx, 1, -length / 2, wave, length, 9);
+    stamp(ctx, 1, -length * .42, -wave * 2, length * .82, 5);
   }
-  stamp(ctx, toxic ? 3 : 2, -1, 0, piercing ? 23 : 16, toxic ? 6 : 5);
+  stamp(ctx, piercing ? 3 : 2, -1, 0, piercing ? 23 : 16, piercing ? 6 : 5);
 }
 
 export function drawChemicalPierce(ctx, effect, t) {
@@ -70,41 +69,126 @@ export function drawGasCloud(ctx, effect, t) {
   }
 }
 
-// Split the ellipse at eye level so the head occludes its far half.
-export function drawToxinOrbit(ctx, unit, toxin, height, time, front) {
-  const radius = height * .17;
-  const depth = radius * .31;
-  const bead = Math.max(2.1, height * .027);
+// Local coordinates follow the muzzle-to-contact vector from drawCombatProjectile.
+export function drawPoisonousRound(ctx, traveled, time) {
+  const length = Math.min(104, traveled);
   ctx.save();
-  ctx.translate(unit.x, unit.y - height * .88);
+  if (length > 0) {
+    const vapor = ctx.createLinearGradient(-length, 0, 0, 0);
+    vapor.addColorStop(0,'#71db1900');
+    vapor.addColorStop(.62,'#76ed26b0');
+    vapor.addColorStop(1,'#f1ff99');
+    ctx.fillStyle = vapor;
+    for (const side of [-1,1]) {
+      ctx.beginPath();
+      ctx.moveTo(-length,0);
+      ctx.bezierCurveTo(-length*.6,side*14,-length*.4,-side*4,0,side*8);
+      ctx.lineTo(0,0);
+      ctx.fill();
+    }
+    ctx.strokeStyle = vapor;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(-length,0); ctx.lineTo(0,0); ctx.stroke();
+    for (let i=0;i<9;i++) {
+      const f = (i*.38+time*3)%1;
+      ctx.beginPath();
+      ctx.arc(-length*f,Math.sin(i*4+f*5)*9,2*(1-f),0,Math.PI*2);
+      ctx.fill();
+    }
+  }
+  // Brass collar, luminous reagent and a pointed glass nose.
+  ctx.scale(Math.min(1,.42+traveled/32),1);
+  const glass = ctx.createLinearGradient(0,-7,0,7);
+  glass.addColorStop(0,'#98ff35');
+  glass.addColorStop(.33,'#faffcf');
+  glass.addColorStop(.68,'#b1ff13');
+  glass.addColorStop(1,'#348500');
+  ctx.fillStyle = glass;
+  ctx.strokeStyle='#243409';
+  ctx.lineWidth=1.6;
+  ctx.shadowColor='#a3ff22'; ctx.shadowBlur=9;
   ctx.beginPath();
-  ctx.rect(-radius - bead - 1, front ? 0 : -depth - bead - 1,
-    2 * (radius + bead + 1), depth + bead + 1);
-  ctx.clip();
-  ctx.globalAlpha *= Math.min(1, toxin.remaining / .35) * (front ? 1 : .76);
-  ctx.lineCap = 'round';
-  for (let i = 0; i < toxin.stacks; i++) {
-    const angle = time * 2.25 + i * Math.PI * 2 / toxin.stacks;
-    const x = Math.cos(angle) * radius, y = Math.sin(angle) * depth;
-    const trail = ctx.createLinearGradient(Math.cos(angle - .72) * radius,
-      Math.sin(angle - .72) * depth, x, y);
-    trail.addColorStop(0, 'rgba(116,182,51,0)');
-    trail.addColorStop(.6, 'rgba(130,209,57,.55)');
-    trail.addColorStop(1, '#d5f681');
-    ctx.strokeStyle = trail;
-    ctx.lineWidth = bead * .92;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, radius, depth, 0, angle - .72, angle);
-    ctx.stroke();
-    const glass = ctx.createRadialGradient(x - bead * .36, y - bead * .42, 0, x, y, bead);
-    glass.addColorStop(0, '#f6ffcd');
-    glass.addColorStop(.4, '#c5ef62');
-    glass.addColorStop(.78, '#75b138');
-    glass.addColorStop(1, '#435f29');
-    ctx.fillStyle = glass;
-    ctx.beginPath();
-    ctx.arc(x, y, bead, 0, Math.PI * 2);
-    ctx.fill();
+  ctx.moveTo(-18,-7);ctx.lineTo(0,-7);
+  ctx.quadraticCurveTo(7,-6,12,0);
+  ctx.quadraticCurveTo(7,6,0,7);
+  ctx.lineTo(-18,7);ctx.closePath();
+  ctx.fill();ctx.stroke();
+  ctx.shadowBlur=0;
+  for (const x of [-18,-4]) {
+    ctx.fillStyle='#6b380c';ctx.fillRect(x,-7,4,14);
+    ctx.fillStyle='#ffd476';ctx.fillRect(x+1,-7,2,11);
+    ctx.fillStyle='#fff9cb';ctx.fillRect(x+1,-5,2,3);
   }
   ctx.restore();
+}
+
+function drawToxinSkull(ctx,x,y,size) {
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(size/8,size/8);
+  ctx.lineJoin='round';
+  ctx.strokeStyle='#152800';
+  ctx.lineWidth=1.65;
+  const bone=ctx.createLinearGradient(0,-8,0,8);
+  bone.addColorStop(0,'#ffffdc');
+  bone.addColorStop(.55,'#cdff62');
+  bone.addColorStop(1,'#8bdb25');
+  ctx.fillStyle=bone;
+  ctx.beginPath();
+  ctx.moveTo(-4,4);
+  ctx.bezierCurveTo(-11,2,-9,-8,0,-8);
+  ctx.bezierCurveTo(9,-8,11,2,4,4);
+  ctx.lineTo(4,7);ctx.lineTo(-4,7);ctx.closePath();
+  ctx.fill();ctx.stroke();
+  ctx.fillStyle='#132401';
+  for(const side of [-1,1]){
+    ctx.beginPath();
+    ctx.ellipse(side*3.4,-.5,2.6,2.1,-side*.36,0,Math.PI*2);
+    ctx.fill();
+    ctx.fillRect(side*1.4-.55,5,1.1,2.4);
+  }
+  ctx.beginPath();ctx.moveTo(0,1);ctx.lineTo(-1.45,3.8);ctx.lineTo(1.45,3.8);ctx.fill();
+  ctx.restore();
+}
+
+// Draw each skull whole in the near or far pass so the orbit never clips its face.
+export function drawToxinOrbit(ctx, unit, toxin, height, time, front) {
+  const radius = Math.max(15,height*.235);
+  const depth = radius*.29;
+  const size = Math.max(5.6,height*.067);
+  ctx.save();
+  ctx.translate(unit.x,unit.y-height*.832);
+  ctx.globalAlpha *= Math.min(1,toxin.remaining/.35)*(front?1:.83);
+  for(let i=0;i<toxin.stacks;i++){
+    const angle=time*2.25+i*2*Math.PI/toxin.stacks;
+    if((Math.sin(angle)>=0)!==front) continue;
+    const x=Math.cos(angle)*radius, y=Math.sin(angle)*depth;
+    const trail=ctx.createLinearGradient(Math.cos(angle-.9)*radius,Math.sin(angle-.9)*depth,x,y);
+    trail.addColorStop(0,'#9cea2800');
+    trail.addColorStop(1,'#dfff6d');
+    ctx.strokeStyle=trail;
+    ctx.lineWidth=2;
+    ctx.beginPath();ctx.ellipse(0,0,radius,depth,0,angle-.9,angle);ctx.stroke();
+    drawToxinSkull(ctx,x,y,size*(1+.10*Math.sin(angle)));
+  }
+  ctx.restore();
+}
+
+export function drawPoisonSplash(ctx,progress,radius) {
+  const spread = 1-(1-progress)**3;
+  const glow = ctx.createRadialGradient(0,0,0,0,0,radius);
+  glow.addColorStop(0,'#f7ffb2');
+  glow.addColorStop(.45,'#aaff24aa');
+  glow.addColorStop(1,'#71db1900');
+  ctx.fillStyle=glow;
+  ctx.fillRect(-radius,-radius,radius*2,radius*2);
+  for(let i=0;i<12;i++){
+    const angle=i*2.4;
+    const d=radius*spread*(.5+.34*(i%3)/2);
+    ctx.fillStyle=i%2?'#dcff64':'#88dd12';
+    ctx.beginPath();
+    ctx.ellipse(Math.cos(angle)*d,Math.sin(angle)*d+progress**2*4,
+      5-3*progress,2.1,angle,0,Math.PI*2);
+    ctx.fill();
+  }
 }

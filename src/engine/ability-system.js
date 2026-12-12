@@ -3,6 +3,7 @@ import { visibleTo } from '../engine/vision.js';
  * Data-driven ability validation, casting, skillshots, ground zones, and leaps.
  */
 
+import { castFreya, fireboltHit, tickField } from './freya.js';
 import { castAzzann } from './azzann.js';
 import { castLesley, updateBarrage } from './lesley.js';
 import { releaseCiara } from './ciara.js';
@@ -213,6 +214,7 @@ function releaseAbility(world, champion, slot, rank, payload) {
   const ab = champion.def.abilities[slot];
   const stats = computeUnitStats(champion);
   const key = `${champion.championId}_${slot}`;
+  if (champion.championId==='freya') return castFreya(world,champion,slot,rank,payload);
   if(champion.championId==='azzann')return castAzzann(world,champion,slot,rank,payload);
   if (champion.championId === 'lesley') return castLesley(world,champion,slot,rank,payload);
   if (champion.championId === 'ciara') return releaseCiara(world,champion,slot,rank,payload);
@@ -239,7 +241,8 @@ function releaseAbility(world, champion, slot, rank, payload) {
       break;
     case 'slayther_W':
       castSlaytherW(world, champion, ab, rank);
-      break;
+      // The grip effect follows the active buff in the sprite renderer.
+      return { ok: true };
     case 'slayther_E':
       castSlaytherE(world, champion, ab, rank);
       break;
@@ -343,7 +346,7 @@ function castAnnalitaR(world, caster, ab, rank, stats, payload) {
     target.moveTarget = null;
     target.attackTargetId = null;
 
-    world.pushVfx({
+    if (target.effects.some(e=>e.tag==='annalita_r_stasis')) world.pushVfx({
       type: 'floatingText',
       x: target.x,
       y: target.y - target.radius - 26,
@@ -522,6 +525,7 @@ function castReevaR(world, caster, ab, rank, stats) {
 
 export function onAbilityProjectileHit(world, proj, target, owner) {
   if (!owner) return;
+  if (proj.abilityKey==='freya_Q') return fireboltHit(world,owner,target,proj.damage);
   if (proj.abilityKey?.startsWith('lesley_')) {
     dealDamage(world,owner,target,proj.damage,DAMAGE_TYPES.PHYSICAL,{slot:proj.abilityKey.slice(-1)});
     if (proj.abilityKey==='lesley_Q' && target.alive) {
@@ -562,12 +566,12 @@ export function onAbilityProjectileHit(world, proj, target, owner) {
 
     world.pushVfx({
       type: 'burst',
-      style: 'annalita',
+      style: 'annalita', targetKind: target.kind, targetChampion: target.championId,
       x: target.x,
       y: target.y,
-      radius: empowered ? 54 : 34,
+      radius: empowered ? 68 : 53,
       color: empowered ? '#ffffff' : '#7ae8ff',
-      duration: 0.3,
+      duration: 0.46,
     });
     return;
   }
@@ -577,7 +581,7 @@ export function onAbilityProjectileHit(world, proj, target, owner) {
     applyToxinStacks(target, owner, proj.toxinStacks);
     world.pushVfx({
       type: 'burst',
-      style: 'reeva',
+      style: 'reeva', abilityKey: 'reeva_Q', targetKind: target.kind, targetChampion: target.championId,
       x: target.x,
       y: target.y,
       radius: 30,
@@ -594,6 +598,14 @@ export function updateZones(world, dt) {
     const zoneDt = Math.min(dt, Math.max(0, world.elapsedTime - (z.spawnedAt ?? -Infinity)));
     z.elapsed += zoneDt;
     z.tickAccum += zoneDt;
+    if (z.kind === 'pyromanic_field') {
+      while (z.tickAccum >= 1 - 1e-9) {
+        tickField(world, z);
+        z.tickAccum -= 1;
+      }
+      if (z.elapsed < z.duration - 1e-9) nextZones.push(z);
+      continue;
+    }
     const owner = world.findUnitById(z.ownerId);
 
     if (z.kind === 'pillar_of_ice') {

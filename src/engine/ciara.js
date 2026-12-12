@@ -1,12 +1,27 @@
 import { canTargetUnit, dealDamage } from './combat.js';
 import { getAbilityValues } from './ability-values.js';
-import { empowerBasicAttacks, applyTimedEffect, isImmobilized } from './status-effects.js';
+import { empowerBasicAttacks, applyTimedEffect, isImmobilized, parriesFrom } from './status-effects.js';
 import { getMovementDestination } from './collision.js';
 import { angleBetween, dist } from './math.js';
 
 export function fencingHit(world, c, target, style, beat = 0) {
+  const normal = style==='thrust' && !beat;
+  const contact = normal || style==='pierce' || style==='riposte';
+  if (contact && parriesFrom(target,c)) return;
+  const duration = normal ? .32 : style==='pierce' || style==='riposte' ? .38 :
+    style==='refund' || style==='block' || style==='guardRing' ? .32 : .23;
   world.pushVfx({type:'fencing', style, beat, x:c.x, y:c.y, endX:target.x, endY:target.y,
-    targetKind:target.kind, direction:c.facing, duration:style === 'refund' ? .32 : .23});
+    sourceId:c.id, targetId:target.id, variant:c.visualEvent?.variant ?? 0,
+    targetKind:target.kind, direction:c.facing, duration});
+  if (['block','guardRing','riposte'].includes(style)) {
+    const recent = world.vfx.find(v=>v.type==='parryResult' && v.sourceId===c.id);
+    if (recent && recent.elapsed<.1 && recent.style==='riposte') return;
+    if (recent) {
+      Object.assign(recent,{style,x:c.x,y:c.y,elapsed:0,startedAt:world.elapsedTime});
+      return;
+    }
+    world.pushVfx({type:'parryResult',sourceId:c.id,x:c.x,y:c.y,style,duration:.72});
+  }
 }
 
 function addFlourish(world,c,target) {

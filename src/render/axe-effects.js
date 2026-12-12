@@ -16,12 +16,75 @@ export function drawAxeSweep(ctx, radius, angle, empowered) {
   ctx.restore();
 }
 
+function radiance(ctx, radius, color) {
+  const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+  glow.addColorStop(0, '#fffbdc');
+  glow.addColorStop(.23, color);
+  glow.addColorStop(1, 'transparent');
+  ctx.fillStyle = glow;
+  ctx.fillRect(-radius, -radius, radius*2, radius*2);
+}
+
+export function drawIronGrip(ctx, x, y, age) {
+  const ignite = Math.max(0, 1-age/.38);
+  const pulse = Math.sin(age*7);
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.globalCompositeOperation = 'lighter';
+  radiance(ctx, 29 + 9*ignite + 3*pulse, '#ff6a0bba');
+  if (ignite > 0) stamp(ctx,'sparks',0,0,74*ignite);
+  ctx.lineCap='round';
+  for (let i=0;i<3;i++) {
+    const angle = age*4 + TAU*i/3;
+    ctx.strokeStyle = i===0 ? '#fff4a6' : '#ffae39';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0,0,15+ignite*5,10+ignite*4,-.65,angle,angle+1.24);
+    ctx.stroke();
+  }
+  for(let i=0;i<8;i++){
+    const f=(age*1.6+i*.37)%1;
+    const x=Math.sin(i*7+f*2)*15;
+    ctx.fillStyle=i%2?'#ffb139':'#fff5bc';
+    ctx.beginPath();
+    ctx.ellipse(x,5-f*37,1.6*(1-f),3*(1-f),.35,0,TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function drawAxeContact(ctx, effect, t) {
-  const r = effect.radius ?? 36;
-  ctx.rotate(effect.angle ?? 0);
-  const size = r * (1.1 + .8 * Math.sin(t * Math.PI / 2));
-  stamp(ctx, 'sparks', 0, 0, size);
-  if (effect.empowered) stamp(ctx, 'gold', r * .15, 0, size * .57, size * .8);
+  const gold = effect.empowered;
+  const r = effect.radius;
+  const sweep = 1 - (1-t)**4;
+  ctx.save();
+  ctx.scale(Math.cos(effect.angle ?? 0)<0 ? -1 : 1,1);
+  ctx.rotate(.84 + .25*sweep);
+  // The cutting edge crosses the victim before the thinner scar fades.
+  const reach = r*(.62+.35*sweep);
+  const width = (gold?17:12)*(1-t);
+  for (const [ink, thickness] of [['#391609b0',1.27],[gold?'#ff8d16':'#b8cdde',1],['#fffbee',.38]]) {
+    ctx.beginPath();
+    ctx.moveTo(-reach, -r*.24);
+    ctx.quadraticCurveTo(-r*.17,r*.24+width*thickness,reach,-r*.24);
+    ctx.quadraticCurveTo(r*.14,r*.24-width*thickness,-reach,-r*.24);
+    ctx.fillStyle=ink;
+    ctx.fill();
+  }
+  ctx.globalCompositeOperation='lighter';
+  ctx.globalAlpha *= .55;
+  stamp(ctx,'sparks',0,0,r*(.8+sweep));
+  radiance(ctx,r*(.42-.33*t),gold?'#ffac25':'#b1d8ff');
+  for(let i=0;i<(gold?17:10);i++){
+    const angle=i*2.4;
+    const d=r*(.14+sweep*(.35+.44*Math.sin(i*13)**2));
+    ctx.save();
+    ctx.rotate(angle);
+    ctx.fillStyle=i%3===0?'#fff7d2':gold?'#ff8c17':'#ffa54a';
+    ctx.beginPath();ctx.moveTo(d,0);ctx.lineTo(d*.64,1.5*(1-t));
+    ctx.lineTo(d*.38,0);ctx.fill();ctx.restore();
+  }
+  ctx.restore();
 }
 
 export function drawAxeAbility(ctx, effect, t) {
@@ -38,10 +101,6 @@ export function drawAxeAbility(ctx, effect, t) {
       drawAxeSweep(ctx, r, turn, false);
       break;
     }
-    case 'slayther_W':
-      stamp(ctx, 'sparks', Math.cos(effect.angle ?? 0) * r * .38, -r * .46,
-        r * (.32 + .56 * Math.sin(t * Math.PI)));
-      break;
     case 'slayther_E':
       // Two pressure fronts lift grit in succession and dissipate at the shout's edge.
       for (const delay of [0, .23]) {

@@ -1,3 +1,4 @@
+import { FREYA } from '../data/champions/freya.js';
 import { AZZANN } from '../data/champions/azzann.js';
 import { LESLEY } from '../data/champions/lesley.js';
 import { CIARA } from '../data/champions/ciara.js';
@@ -8,6 +9,8 @@ import { ARIN } from '../data/champions/arin.js';
 // Qualitative Champion Select copy follows the original English ability text.
 // In-game tooltips retain calculated damage and live combat values.
 const OVERVIEWS = {
+  freya:Object.fromEntries(Object.entries(FREYA.abilities).map(([slot,ab],i)=>
+    [slot,[['Passive · Burn','Projectile · Blast','Area · Slow','Self · Magic defense','Area · Shield'][i],ab.description]])),
   azzann:Object.fromEntries(Object.entries(AZZANN.abilities).map(([slot,ab],i)=>
     [slot,[['Self · Revival','Blink · Area','Toggle · Area','Cone · Slow','Single target · Possession'][i],ab.description]])),
   lesley:Object.fromEntries(Object.entries(LESLEY.abilities).map(([slot,ab],i)=>

@@ -209,7 +209,19 @@ export function updateUnitEffects(world, unit, dt, applyDamageFn) {
 
   const nextEffects = [];
   for (const eff of unit.effects) {
+    if (eff.type === 'infernalBlaze') {
+      eff.tickAccum += Math.min(eff.remaining, dt);
+      while (eff.tickAccum >= 1 - 1e-9 && unit.alive) {
+        eff.tickAccum -= 1;
+        applyDamageFn(world,world.findUnitById(eff.sourceId),unit,eff.damage,DAMAGE_TYPES.MAGIC,
+          {isDoT:true,slot:'P',label:'Infernal Blaze'});
+      }
+    }
     eff.remaining -= dt;
+    if (eff.remaining <= 1e-9 && (eff.type === 'infernalBlaze' || eff.type === 'moltenShield')) {
+      world.pushVfx({type:'inferno',style:eff.type === 'moltenShield' ? 'unravel' : 'smoke',
+        x:unit.x,y:unit.y,targetId:unit.id,duration:.42});
+    }
 
     if (eff.type === 'frostbite') {
       eff.elapsed += dt;

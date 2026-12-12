@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameWorld } from '../src/engine/game-world.js';
 import { castAbility, updateAbilityCasts, onAbilityProjectileHit } from '../src/engine/ability-system.js';
-import { dealDamage, updateProjectiles } from '../src/engine/combat.js';
+import { dealDamage, updateProjectiles, tryBasicAttack } from '../src/engine/combat.js';
 import { updateArinShadows } from '../src/engine/arin.js';
 import { computeUnitStats } from '../src/engine/stats.js';
 import { lanePoint } from '../src/data/map-config.js';
@@ -66,6 +66,44 @@ test('Imminent Peril travels 315 and emits a finisher only on a lethal strike',(
     release(w,'R');
     assert.equal(w.player.x,x+315);
     assert.equal(!w.enemyBot.alive,lethal);
+    assert.ok(w.vfx.some(v=>v.style==='strike' && v.x===w.enemyBot.x && v.y===w.enemyBot.y));
     assert.equal(w.vfx.some(v=>v.style==='finish'),lethal);
   }
+});
+
+test('Darkness’s Embrace only flashes when health is restored',()=>{
+  for(const missing of [0,100]){
+    const w=setup();
+    w.player.hp-=missing;
+    for(let i=0;i<2;i++) dealDamage(w,w.player,w.enemyBot,10,'true',{basic:true});
+    const flashes=w.vfx.filter(v=>v.style==='embrace');
+    assert.equal(flashes.length,missing?1:0);
+    if(missing) assert.equal(flashes[0].unitId,w.player.id);
+  }
+});
+
+test('Kama Chain attaches the hook to the pulled unit only when control succeeds',()=>{
+  for(const immune of [false,true]){
+    const w=setup(), target=w.enemyBot;
+    if(immune) target.effects.push({type:'ccImmune',remaining:2});
+    release(w,'W');
+    w.elapsedTime+=.3;
+    updateProjectiles(w,.3,onAbilityProjectileHit);
+    assert.equal(target.chainPull?.sourceId,immune?undefined:w.player.id);
+    assert.equal(w.vfx.find(v=>v.style==='hook')?.unitId,immune?undefined:target.id);
+    updateArinShadows(w,.17);
+    assert.equal(target.chainPull,undefined);
+  }
+});
+
+test('Arin basic slash appears on the victim after windup',()=>{
+  const w=setup(), enemy=w.enemyBot;
+  enemy.x=w.player.x+105;
+  enemy.isPlayer=true;
+  assert.ok(tryBasicAttack(w,w.player,enemy));
+  assert.ok(!w.vfx.some(v=>v.style==='claw'));
+  for(let i=0;i<30;i++) w.step(.01);
+  const cut=w.vfx.find(v=>v.type==='shadowSlash' && v.style==='claw');
+  assert.equal(cut.x,enemy.x);
+  assert.equal(cut.y,enemy.y);
 });

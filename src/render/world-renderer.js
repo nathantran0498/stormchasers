@@ -1,3 +1,4 @@
+import { drawBlaze, drawInfernoEvent, drawInfernoGround } from './inferno.js';
 import { drawFog } from './fog.js';
 import { visibleTo, visionSources } from '../engine/vision.js';
 import {drawVoidGround,drawVoidGroundEvent,drawVoidBody,drawIncubation,drawVoidBurst} from './void-effects.js';
@@ -6,7 +7,7 @@ import { drawFrenzyPetals, drawFlourishEmblem, drawCrescendoSlow, drawBallroom, 
 import { drawSweepGround, drawSolarSeal, drawRadiantStatus, drawRadiantEvent, drawRadiantMark } from './radiant-effects.js';
 import { drawCleanseGround, drawWardStream, drawAmulet, drawBlightMark, drawRitualStatus, drawExorcism } from './exorcist-effects.js';
 import { drawSpearhook, drawTempleGround, drawTempleImpact, drawTempleArmor } from './temple-effects.js';
-import { drawShadowProjectile, drawShadowStatus, drawShadowSlash, drawPhantom } from './shadow-effects.js';
+import { drawKamaPull, drawShadowProjectile, drawShadowStatus, drawShadowSlash, drawPhantom } from './shadow-effects.js';
 import { drawRecallAura, drawRecallCircle, drawRecallTransit } from './recall-effects.js';
 import { drawChemicalPierce, drawToxinOrbit } from './chemical-effects.js';
 /**
@@ -108,7 +109,7 @@ export class WorldRenderer {
         (world.elapsedTime - c.visualEvent?.time < 2.4))),
     ].sort((a, b) => a.y - b.y);
 
-    for (const c of world.champions) if (c.alive && c.phantom) drawPhantom(ctx,c);
+    for (const c of world.champions) if (c.alive && c.phantom) drawPhantom(ctx,c,world.elapsedTime);
     for (const u of units) {
       if (u.id === world.selectedTargetId) {
         this.drawSelectionRing(ctx, u);
@@ -128,6 +129,7 @@ export class WorldRenderer {
         drawRadiantMark(ctx,u,u.kind==='champion' ? getChampionDrawHeight(u.championId) : 52);
       const slowed = u.alive && u.effects?.find(e => e.type === 'slow' && e.crescendo);
       if (slowed) drawCrescendoSlow(ctx,u,slowed,world.elapsedTime);
+      if (u.alive) drawBlaze(ctx,u,this.championSprite.states.get(u),world.elapsedTime);
       drawSurveyMarker(ctx,u,world);
       drawShadowStatus(ctx,world,u,u.kind === 'champion' ? getChampionDrawHeight(u.championId) : 55);
       ctx.restore();
@@ -213,19 +215,12 @@ export class WorldRenderer {
   }
 
   drawZones(ctx, world) {
+    drawInfernoGround(ctx,world);
     for (const z of world.zones) {
       ctx.save();
 
       if (z.kind === 'pillar_of_ice') {
         clipEffectDisk(ctx, z.x, z.y, z.radius);
-        ctx.fillStyle = 'rgba(92, 218, 255, 0.08)';
-        ctx.strokeStyle = 'rgba(130, 236, 255, 0.3)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
         drawRime(ctx, z);
       } else if (z.kind === 'chemical_strand') {
         drawChemicalPool(ctx, z);
@@ -403,7 +398,7 @@ export class WorldRenderer {
     if (toxin) drawToxinOrbit(ctx, c, toxin, height, world.elapsedTime, true);
     drawChampionBuffs(ctx, world, c);
     if (c.championId === 'ciara') drawFencingStance(ctx, world, c, this.championSprite.states.get(c));
-    else drawWindup(ctx, world, c);
+    else if (c.championId!=='freya') drawWindup(ctx, world, c);
     if (rooted) {
       ctx.strokeStyle = '#ffd266';
       ctx.lineWidth = 2;
@@ -451,7 +446,7 @@ export class WorldRenderer {
     const w = 84;
     const x = c.x - w / 2;
     const height = getChampionDrawHeight(c.championId);
-    const y = c.y - height - 12;
+    const y = c.y - height - (c.championId === 'freya' ? 24 : 12);
 
     const action = c.pendingAction;
     if (action && c.visualEvent?.windup) {
@@ -495,9 +490,10 @@ export class WorldRenderer {
 
     const frenzy = c.championId === 'ciara' && c.effects.find(effect => effect.type === 'frenzy');
     if (frenzy) drawFrenzyPetals(ctx, x + w, y + 16, frenzy.charges);
-    if (c.effects.some(e => e.type === 'blight')) {
+    const blight = c.effects.find(e => e.type === 'blight');
+    if (blight) {
       const petalWidth = frenzy ? frenzy.charges * 12 / ctx.getTransform().a : 0;
-      drawBlightMark(ctx, x + w - 4 - petalWidth, y + 25, world.elapsedTime);
+      drawBlightMark(ctx, x + w - 7 - petalWidth, y + 32, blight.remaining);
     }
 
     if(c.championId==='lesley' && c.ranks.R>0)drawTempoPlate(ctx,world,c,x+w,y+1);
@@ -572,11 +568,16 @@ export class WorldRenderer {
       }
       ctx.restore();
     }
+    for (const target of [...world.champions,...world.minions]) {
+      if (!target.chainPull) continue;
+      const owner = world.champions.find(c => c.id === target.chainPull.sourceId);
+      if (owner?.alive) drawKamaPull(ctx,owner,target,this.championSprite.states.get(owner));
+    }
     for (const projectile of world.projectiles) {
       if(projectile.abilityKey==='lesley_Q')drawSeekingTrail(ctx,projectile);
       if (projectile.abilityKey==='barnard_Q') drawAmulet(ctx,projectile);
       else if (projectile.abilityKey==='antares_Q') drawSpearhook(ctx,projectile);
-      else if (projectile.abilityKey?.startsWith('arin_')) drawShadowProjectile(ctx,world,projectile,this.championSprite.states.get(world.findUnitById(projectile.ownerId)));
+      else if (projectile.abilityKey?.startsWith('arin_')) drawShadowProjectile(ctx,world,projectile,this.championSprite.states.get(world.champions.find(c=>c.id===projectile.ownerId)));
       else drawCombatProjectile(ctx, world, projectile);
     }
   }
@@ -589,14 +590,15 @@ export class WorldRenderer {
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      if(v.type==='void')drawVoidBurst(ctx,world,v,t);
+      if (v.type==='inferno' || (v.type==='impact' && v.style==='freya')) drawInfernoEvent(ctx,world,v,t);
+      else if(v.type==='void')drawVoidBurst(ctx,world,v,t);
       else if (v.type==='frontier') drawFrontierEvent(ctx,v,t);
       else if (v.type === 'fencing') drawFencingEvent(ctx,v,t);
       else if (v.type==='radiant') drawRadiantEvent(ctx,world,v,t);
       else if (v.type==='wardStream') drawWardStream(ctx,v,t);
       else if (v.type === 'exorcism') drawExorcism(ctx,v,t);
       else if (v.type === 'templeImpact') drawTempleImpact(ctx,v,t);
-      else if (v.type === 'shadowSlash') drawShadowSlash(ctx,v,t);
+      else if (v.type === 'shadowSlash') drawShadowSlash(ctx,v,t,world);
       else if (v.type === 'recallDeparture' || v.type === 'recallArrival') {
         drawRecallTransit(ctx, v, t);
       } else if (v.type === 'ability') {
