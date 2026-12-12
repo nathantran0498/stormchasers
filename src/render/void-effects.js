@@ -1,3 +1,4 @@
+import { AZZANN_HEIGHT } from './azzann-motion.js';
 import { AZZANN_ACTIONS, VOID_FX, VOID_STONE } from '../../assets/sprites/visual-assets.js';
 import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
 import { keepArtworkUpright, GROUND_Y_SCALE } from './projection.js';
@@ -108,6 +109,33 @@ export function drawVoidGroundEvent(ctx,v,t){
   ctx.restore();
 }
 
+// A short stream of wisps, released progressively higher as the body
+// dissolves. All three paths narrow into the stone's central fissure.
+function drawSoulMist(ctx, age) {
+  if (age < 0 || age > 1.25) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 3; i++) {
+    const phase = i * 2.1;
+    for (let j = 0; j < 18; j++) {
+      const birth = j / 40 + i * .025;
+      const t = (age - birth) / (.53 + .07 * i);
+      if (t <= 0 || t >= 1) continue;
+      const remaining = 1 - t;
+      const curl = phase + 5.6*t + birth*4;
+      const x = remaining * (Math.cos(curl)*22 + 12*Math.sin(phase + birth*6));
+      const y = -27 - remaining * (14 + 180*birth + 22*Math.sin(Math.PI*t));
+      const size = 8 + 23*remaining;
+      const weight = Math.sin(Math.PI*t) * (.55 + birth);
+      art(ctx,MIST,x,y,size*1.35,size*1.9,curl,.135*weight);
+      art(ctx,STREAM,x,y,size*1.5,size*.43,Math.PI/2+.65*Math.sin(curl),.14*weight);
+    }
+  }
+  const pulse = Math.sin(Math.PI*clamp((age-.47)/.76));
+  art(ctx,CORE,0,-27,23,29,age*2,.68*pulse);
+  ctx.restore();
+}
+
 export function drawIncubation(ctx,stone,time){
   const p=clamp((time-stone.start)/(stone.hatch-stone.start));
   const beat=Math.max(0,Math.sin((time-stone.start)*(6+2*p)))**5;
@@ -116,8 +144,12 @@ export function drawIncubation(ctx,stone,time){
   ctx.scale(1+.036*beat,1+.045*beat);
   ctx.drawImage(VOID_STONE.image,Math.min(5,Math.floor(6*p))*96,0,96,120,-23,-54,46,54);
   art(ctx,CRACK,0,-27,28,37,.07,.12+.62*p+.22*beat);
+  drawSoulMist(ctx,time-stone.start);
   ctx.restore();
 }
+
+// Palm meeting points in E windup frames, measured from the hover anchor.
+const focus = [[14,77],[15,76],[15,69],[13,65],[7,65],[7,69],[7,70],[10,71],[17,71],[33,70]];
 
 export function drawVoidBody(ctx,c,world,state){
   if(!c.alive)return;
@@ -128,7 +160,10 @@ export function drawVoidBody(ctx,c,world,state){
     const h=getChampionDrawHeight(c.championId);
     art(ctx,MIST,0,-h*.42,84,h*1.05,0,.72);
     ctx.save();ctx.globalAlpha*=.18+.07*Math.cos(now*5);ctx.scale(dir,1);
-    ctx.drawImage(AZZANN_ACTIONS.image,0,0,200,180,-h*.64,-h*1.12,h*1.24,h*1.12);ctx.restore();
+    const tile = Math.floor(now / .3) % 8;
+    const scale = h / AZZANN_HEIGHT;
+    ctx.drawImage(AZZANN_ACTIONS.image,tile*320,0,320,208,-160*scale,-192*scale,320*scale,208*scale);
+    ctx.restore();
     art(ctx,CRACK,0,-h*.55,33,45,.2*dir,.8);
     ctx.shadowColor='#993aff';ctx.shadowBlur=6;ctx.fillStyle='#e2abff';
     for(const eye of [2,7]){ctx.beginPath();ctx.ellipse(eye*dir,-h*.86,2.2,1.1,-.16*dir,0,TAU);ctx.fill();}
@@ -136,9 +171,12 @@ export function drawVoidBody(ctx,c,world,state){
   if(c.championId==='azzann' && (action?.slot==='Q'||action?.slot==='E')){
     const slot=action.slot,p=clamp(1-(action.releaseAt-now)/c.def.abilities[slot].castTime);
     if(slot==='E'){
-      art(ctx,STREAM,dir*(12+6*p),-70,34,12,dir===1?-.17:Math.PI+.17,.45+p*.5);
+      const [x,y] = focus[state?.voidTile - 90] ?? focus[0];
+      const scale = getChampionDrawHeight(c.championId) / AZZANN_HEIGHT;
+      const cx = dir*x*scale, cy = -y*scale - (state?.poseLift ?? 0);
+      art(ctx,STREAM,cx*.7,cy,34,12,dir===1?-.17:Math.PI+.17,.45+p*.5);
       const size=35-14*p;
-      art(ctx,CORE,dir*31,-72,size,size,now*6,.5+p*.5);
+      art(ctx,CORE,cx,cy,size,size,now*6,.5+p*.5);
     }else{
       for(let i=0;i<3;i++)art(ctx,STREAM,-dir*(10+i*3)*p,-41-i*18,36+50*p,12+i*3,dir===1?-.3:Math.PI+.3,p);
     }

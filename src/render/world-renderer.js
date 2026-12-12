@@ -7,7 +7,7 @@ import {drawLockOn,drawTempoBuff,drawTempoPlate,drawSurveyMarker,drawFrontierEve
 import { drawFrenzyPetals, drawFlourishEmblem, drawCrescendoSlow, drawBallroom, drawFencingEvent, drawFencingStance } from './fencing-effects.js';
 import { drawSweepGround, drawSolarSeal, drawRadiantStatus, drawRadiantEvent, drawRadiantMark } from './radiant-effects.js';
 import { drawCleanseGround, drawWardStream, drawAmulet, drawBlightMark, drawRitualStatus, drawExorcism } from './exorcist-effects.js';
-import { drawSpearhook, drawTempleGround, drawTempleImpact, drawTempleArmor } from './temple-effects.js';
+import { drawReel, drawHookContact, drawSpearhook, drawTempleGround, drawTempleImpact, drawTempleArmor } from './temple-effects.js';
 import { drawKamaPull, drawShadowProjectile, drawShadowStatus, drawShadowSlash, drawPhantom } from './shadow-effects.js';
 import { drawRecallAura, drawRecallCircle, drawRecallTransit } from './recall-effects.js';
 import { drawChemicalPierce, drawToxinOrbit } from './chemical-effects.js';
@@ -567,24 +567,10 @@ export class WorldRenderer {
 
   drawProjectiles(ctx, world) {
     for (const caster of world.champions) {
-      const target=caster.spearLink && world.findUnitById(caster.spearLink.targetId);
-      if (!target) continue;
-      const ax=caster.x, ay=caster.y-72/GROUND_Y_SCALE;
-      const bx=target.x, by=target.y-42/GROUND_Y_SCALE;
-      const tension=Math.min(1,(world.elapsedTime-caster.spearLink.start)*8);
-      const slack=(1-tension)*16;
-      ctx.save();
-      const strand=ctx.createLinearGradient(ax,ay,bx+.01,by);
-      strand.addColorStop(0,'#648975');strand.addColorStop(.38,'#d2efdb');strand.addColorStop(.58,'#42877c');strand.addColorStop(1,'#a1d6ce');
-      ctx.strokeStyle=strand;ctx.shadowColor='#6ad8b6';ctx.shadowBlur=3;
-      for (let i=0;i<3;i++) {
-        ctx.lineWidth=i===0?2.5:.85;ctx.globalAlpha=i===0?.80:.35;
-        ctx.beginPath();ctx.moveTo(ax,ay);
-        ctx.bezierCurveTo(ax+(bx-ax)*.32,ay+(by-ay)*.32+slack+i*3,
-          ax+(bx-ax)*.72,ay+(by-ay)*.72+slack-i*3,bx,by);
-        ctx.stroke();
-      }
-      ctx.restore();
+      if (!caster.spearLink) continue;
+      const visibleTarget = u => u.id === caster.spearLink.targetId;
+      const target = world.champions.find(visibleTarget) ?? world.minions.find(visibleTarget);
+      if (target) drawReel(ctx,caster,target,world.elapsedTime);
     }
     for (const target of [...world.champions,...world.minions]) {
       if (!target.chainPull) continue;
@@ -595,7 +581,7 @@ export class WorldRenderer {
       if(projectile.abilityKey==='lesley_Q')drawSeekingTrail(ctx,projectile);
       if (projectile.abilityKey==='lucius_E') drawGoldClaw(ctx,projectile);
       else if (projectile.abilityKey==='barnard_Q') drawAmulet(ctx,projectile);
-      else if (projectile.abilityKey==='antares_Q') drawSpearhook(ctx,projectile);
+      else if (projectile.abilityKey==='antares_Q') drawSpearhook(ctx,projectile,world.champions.find(c=>c.id===projectile.ownerId),world.elapsedTime);
       else if (projectile.abilityKey?.startsWith('arin_')) drawShadowProjectile(ctx,world,projectile,this.championSprite.states.get(world.champions.find(c=>c.id===projectile.ownerId)));
       else drawCombatProjectile(ctx, world, projectile);
     }
@@ -617,7 +603,11 @@ export class WorldRenderer {
       else if (v.type==='radiant') drawRadiantEvent(ctx,world,v,t);
       else if (v.type==='wardStream') drawWardStream(ctx,v,t);
       else if (v.type === 'exorcism') drawExorcism(ctx,v,t);
-      else if (v.type === 'templeImpact') drawTempleImpact(ctx,v,t);
+      else if (v.type === 'hookContact') drawHookContact(ctx,v,t,world);
+      else if (v.type === 'templeImpact') {
+        drawTempleImpact(ctx,v,t);
+        if (v.slot==='Q') drawHookContact(ctx,v,t,world);
+      }
       else if (v.type === 'shadowSlash') drawShadowSlash(ctx,v,t,world);
       else if (v.type === 'recallDeparture' || v.type === 'recallArrival') {
         drawRecallTransit(ctx, v, t);

@@ -40,7 +40,8 @@ export function swapShadow(world, unit) {
   unit.recallEnd = null;
   unit.moveTarget = null;
   Object.assign(unit,end);
-  unit.visualEvent = {type:'cast',slot:'E',phase:'release',time:world.elapsedTime,duration:.3};
+  unit.visualEvent = {type:'cast',slot:'E',phase:'release',time:world.elapsedTime,duration:.3,
+    swap:true,shotFacing:Math.atan2(end.y-start.y,end.x-start.x)};
   slash(world,start,end,'swap');
   for (const enemy of world.getEnemiesOf(unit.team)) {
     if (canTargetUnit(world,unit,enemy) && projectPointOntoSegment(enemy.x,enemy.y,start.x,start.y,end.x,end.y).dist <= enemy.radius + 15)
@@ -68,6 +69,7 @@ export function castArin(world, unit, slot, rank, payload) {
   } else if (!isImmobilized(unit)) {
     const end = getMovementDestination(world,unit,unit.x+dir.x*ab.dashDistance,unit.y+dir.y*ab.dashDistance);
     slash(world,unit,end,'ultimate');
+    unit.visualEvent.dashOrigin = {x:unit.x,y:unit.y};
     Object.assign(unit,end);
     const damage = dealDamage(world,unit,target,values.damage+.2*(computeUnitStats(target).maxHp-target.hp),'magic',{slot:'R'});
     if (damage > 0) slash(world,target,target,'strike');

@@ -449,9 +449,10 @@ export function handleUnitDeath(world, victim, killer) {
   victim.alive = false;
   delete victim.contractReady;
   if(victim.kind==='voidStone')return;
-  if(victim.championId==='azzann')leaveStone(world,victim);
+  const voidwalker = victim.championId === 'azzann' && leaveStone(world,victim);
   if (victim.championId==='lesley') Object.assign(victim,{markedTarget:null,tempoShot:false,dashUntil:0});
   victim.visualEvent = { type: 'death', time: world.elapsedTime, duration: victim.kind === 'minion' ? MINION_DEATH_DURATION : victim.kind === 'structure' ? TURRET_DESTRUCTION_DURATION : 2.4 };
+  if (voidwalker) victim.visualEvent.voidwalker = true;
   victim.hp = 0;
   victim.attackTargetId = null;
   victim.moveTarget = null;
@@ -466,7 +467,7 @@ export function handleUnitDeath(world, victim, killer) {
   delete victim.fortifiedHits;
   victim.effects = [];
 
-  if (victim.kind !== 'minion') {
+  if (victim.kind !== 'minion' && !voidwalker) {
     world.pushVfx({
       type: 'burst',
       style: victim.championId ?? 'physical',

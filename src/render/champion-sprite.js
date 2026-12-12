@@ -1,3 +1,6 @@
+import { AZZANN_HEIGHT, azzannTile, dissolveSpectre, REFORM_DURATION } from './azzann-motion.js';
+import { ARIN_HEIGHT, arinTile } from './arin-motion.js';
+import { ANTARES_HEIGHT, antaresTile } from './antares-motion.js';
 import { LUCIUS_ACTIONS, LUCIUS_MOTION } from '../../assets/sprites/visual-assets.js';
 import { clausePose } from './lucius-motion.js';
 import { drawRitualFist } from './exorcist-effects.js';
@@ -18,13 +21,15 @@ import { prepareChampionFrames, CHAMPION_SPRITE_SIZE as SIZE, CHAMPION_FOOT_Y } 
 import { IDLE_BREATH_PERIOD } from './idle-breathing.js';
 const SHEETS = { annalita: ANNALITA_SHEET, slayther: SLAYTHER_SHEET, reeva: REEVA_SHEET };
 const CAST_ROWS = ACTION_ROWS;
+const FULL_BODY_CLIPS = {
+  azzann: {sheet:AZZANN_ACTIONS, height:AZZANN_HEIGHT, select:azzannTile},
+  arin: {sheet:ARIN_ACTIONS, height:ARIN_HEIGHT, select:arinTile},
+  antares: {sheet:ANTARES_ACTIONS, height:ANTARES_HEIGHT, select:antaresTile},
+};
 const SIX_FRAME_CLIPS = {
   lucius:{sheet:LUCIUS_ACTIONS,height:234},
   freya: {sheet:FREYA_ACTIONS,height:155},
-  azzann: {sheet:AZZANN_ACTIONS,height:144},
   lesley: {sheet:LESLEY_ACTIONS, height:144},
-  arin: {sheet:ARIN_ACTIONS, height:138},
-  antares: {sheet:ANTARES_ACTIONS, height:124},
   barnard: {sheet:BARNARD_ACTIONS, height:164},
   ciara: {sheet:CIARA_ACTIONS, height:144},
   verosa: {sheet:VEROSA_ACTIONS, height:144}
@@ -47,14 +52,18 @@ export class ChampionSprite {
   }
 
   draw(ctx, world, unit) {
+    const dissolving = !unit.alive && unit.visualEvent?.voidwalker;
+    if (dissolving && world.elapsedTime - unit.visualEvent.time >= .5) return;
     const previous = this.states.get(unit);
     const distance = previous ? Math.hypot(unit.x - previous.x, unit.y - previous.y) : 0;
     const stepX=previous ? unit.x-previous.x : 0, stepY=previous ? unit.y-previous.y : 0;
     const tempo=unit.championId==='lesley' && unit.effects.some(e=>e.type==='tempoSpeed');
     const moving = distance > 0.05 && !unit.activeLeap;
     // Barnard's planted foot travels about 84 world units over each half-cycle.
-    const strideLength = {reeva:90, ciara:148, barnard:168, lucius:164}[unit.championId] ?? 138;
-    const propelled = unit.ritualMotion || unit.fencingDash || (tempo && world.elapsedTime-unit.tempoDash?.start<.16);
+    const strideLength = {arin:168, antares:176, annalita:168, reeva:90, ciara:148, barnard:168, lucius:164}[unit.championId] ?? 138;
+    const shadowTravel = unit.championId === 'arin' && previous?.travel !== unit.visualEvent &&
+      (unit.visualEvent?.swap || unit.visualEvent?.dashOrigin);
+    const propelled = shadowTravel || unit.templeLeap || unit.spearLink || unit.ritualMotion || unit.fencingDash || (tempo && world.elapsedTime-unit.tempoDash?.start<.16);
     const stride = (previous?.stride ?? 0) + (propelled ? 0 : distance / strideLength * COLUMNS);
     const event = unit.visualEvent;
     const age = event ? world.elapsedTime - event.time : Infinity;
@@ -62,6 +71,11 @@ export class ChampionSprite {
     let direction = active && Number.isFinite(event.shotFacing)
       ? (Math.cos(event.shotFacing) < 0 ? -1 : 1)
       : resolveSpriteFacing(unit.facing, previous?.direction ?? (unit.team === 'blue' ? 1 : -1));
+    // Face the actual exit even when the host moved across the caster.
+    if (unit.championId === 'azzann' && event?.emerging && event.origin && (active || !moving)) {
+      const dx = unit.x - event.origin.x;
+      if (Math.abs(dx) > 1) direction = Math.sign(dx);
+    }
     const state = previous ?? {};
     Object.assign(state, { x: unit.x, y: unit.y, stride, direction });
     this.states.set(unit, state);
@@ -114,6 +128,7 @@ export class ChampionSprite {
     let frameBounds, neutralHeight;
     let advance = 0;
     const pig=unit.alive && hasStatus(unit,'polymorph');
+    const fullBody = FULL_BODY_CLIPS[unit.championId];
     const clip = SIX_FRAME_CLIPS[pig?'lucius':unit.championId];
     const clause=clip?.sheet===LUCIUS_ACTIONS ? clausePose(unit,world.elapsedTime,row,event,age,stride,pig) : null;
     if (clip) {
@@ -125,17 +140,8 @@ export class ChampionSprite {
         position = event.phase === 'windup' ? release * Math.min(1,age/event.windup)
           : release + (5-release) * Math.min(1,age/event.duration);
       }
-      if(unit.championId==='azzann' && row===ACTION_ROWS.run)
-        position=2.6-1.4*Math.cos(stride/COLUMNS*Math.PI*2);
-      if(unit.championId==='azzann' && (row===ACTION_ROWS.attack || row===CAST_ROWS.Q || row===CAST_ROWS.R) && active)
-        position=event.phase==='windup'?3.5*Math.min(1,age/event.windup):3.5+1.5*Math.min(1,age/event.duration);
-      if(unit.championId==='azzann' && row===CAST_ROWS.W && active)position=5*Math.min(1,age/event.duration);
-      if(unit.championId==='azzann' && row===CAST_ROWS.R && event.emerging)position=5*(1-Math.min(1,age/event.duration));
       if (unit.championId==='lesley' && (row===ACTION_ROWS.attack || row===CAST_ROWS.Q) && active) {
         position=event.slot==='R' ? 0 : event.phase==='windup' ? 3*Math.min(1,age/event.windup) : 3+2*Math.min(1,age/event.duration);
-      }
-      if (unit.championId==='antares' && row===CAST_ROWS.Q && active) {
-        position=event.phase==='windup' ? Math.min(3,3*age/event.windup) : 3+2*Math.min(1,age/event.duration);
       }
       const runningCiara = unit.championId === 'ciara' && row === ACTION_ROWS.run;
       const runningBarnard = unit.championId === 'barnard' && row === ACTION_ROWS.run;
@@ -261,28 +267,12 @@ export class ChampionSprite {
           ctx.drawImage(sheet.image,col*256,line*256,256,256,SIZE/2-128,CHAMPION_FOOT_Y-256,256,256);
           continue;
         }
-        // Arin's original throw poses include flying blades. Keep the wrist, but
-        // let the projectile renderer own the blade once it leaves her hand.
-        const throwing = sheet===ARIN_ACTIONS && event?.phase==='release' &&
-          (row===CAST_ROWS.Q || row===CAST_ROWS.W);
-        if (throwing) {
-          const kunai = row===CAST_ROWS.Q;
-          const edge = kunai ? [200,200,200,144,134,200][index] : [200,200,138,132,125,144][index];
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(left,top,edge,180);
-          if (kunai) ctx.rect(left,top+114,200,66);
-          // The previous pose's hook spills into the top left of W frame five.
-          if (!kunai && index===4) ctx.rect(left,top,49,86);
-          ctx.clip(kunai?'nonzero':'evenodd');
-        }
         // The Q atlas already contains a detached paper in the release poses.
         const thrownPaper = sheet===BARNARD_ACTIONS && row===CAST_ROWS.Q && event.phase==='release';
         const width = thrownPaper ? [200,200,154,164,147,200][index] : 200;
         // The end of the flying paper also overlaps the next cell's left gutter.
         const inset = thrownPaper && index===5 ? 13 : 0;
         ctx.drawImage(sheet.image,index*200+inset,sheetRow*180,width-inset,180,left+inset,top,width-inset,180);
-        if (throwing) ctx.restore();
       }
       ctx.restore();
       if (!pig && unit.championId==='barnard' && unit.alive) {
@@ -303,6 +293,20 @@ export class ChampionSprite {
       neutralHeight = runningCiara ? 146 : clip.height;
       lift = runningCiara ? 2*Math.sin(position*Math.PI/2)**2 : 0;
       if (runningBarnard) lift = 3 * Math.max(0, -Math.sin(phase / COLUMNS * 4*Math.PI));
+    } else if (fullBody) {
+      const tile = fullBody.select(state, unit, row, world.elapsedTime, stride / COLUMNS, world);
+      const image = fullBody.sheet.image;
+      if (unit.championId === 'arin') state.arinTile = tile;
+      if (unit.championId === 'azzann') state.voidTile = tile;
+      if (shadowTravel) state.travel = event;
+      const width = image.naturalWidth / 10, height = image.naturalHeight / 17;
+      this.blendContext.clearRect(0, 0, SIZE, SIZE);
+      this.blendContext.drawImage(image, tile % 10 * width, Math.floor(tile / 10) * height,
+        width, height, 0, CHAMPION_FOOT_Y - 192, width, height);
+      frameBounds = {left:0, top:CHAMPION_FOOT_Y - 192, width, height};
+      neutralHeight = fullBody.height;
+      if (dissolving) dissolveSpectre(this.blendContext, CHAMPION_FOOT_Y, age);
+      lift = 0;
     } else if (unit.championId === 'annalita') {
       frameBounds = drawAnnalitaClip(this.blendContext, state, row, world.elapsedTime, event, stride / COLUMNS);
       neutralHeight = 192;
@@ -334,24 +338,35 @@ export class ChampionSprite {
       state.pig=pig;
       state.idleSince=world.elapsedTime;
     }
-    const bounds = this.blendTransition(state, pig ? 14 : row, world.elapsedTime, frameBounds);
+    // A crossfade would draw two hands and two staffs during the braking poses.
+    const bounds = unit.championId === 'annalita' && !pig
+      ? frameBounds
+      : this.blendTransition(state, pig ? 14 : row, world.elapsedTime, frameBounds, !fullBody);
     if (!clause && row === ACTION_ROWS.idle && state.transitionMix < 1) lift = state.fromLift * (1 - state.transitionMix);
     if (unit.ritualMotion?.slot==='W') {
       const t=Math.min(1,(world.elapsedTime-unit.ritualMotion.start)/unit.ritualMotion.duration);
       lift+=Math.sin(Math.PI*t)*34;
     }
-    if(!pig && unit.championId==='azzann' && unit.alive)lift+=9+2*Math.sin(world.elapsedTime*2.5);
+    if (!pig && unit.championId === 'azzann') {
+      const hover = 9 + 2 * Math.sin(world.elapsedTime * 2.5);
+      lift = unit.alive ? hover : hover * Math.max(0, 1 - age / .65);
+    }
     state.poseLift = lift;
     const scale = getChampionDrawHeight(unit.championId) / neutralHeight;
     ctx.save();
     ctx.translate(unit.x + direction*advance, unit.y - lift);
+    if (row === CAST_ROWS.R && event?.dashOrigin && !pig && unit.championId === 'arin') {
+      const remaining = Math.max(0, 1 - age / .08) ** 2;
+      ctx.translate((event.dashOrigin.x - unit.x) * remaining,
+        (event.dashOrigin.y - unit.y) * GROUND_Y_SCALE * remaining);
+    }
     if(unit.controllerId && moving){
       const jerk=Math.max(0,Math.sin(world.elapsedTime*12))**8;
       ctx.translate(direction*jerk*1.6,-jerk);ctx.rotate(direction*jerk*.018);
     }
-    if(unit.championId==='azzann' && unit.alive){
-      const rise=Math.min(1,(world.elapsedTime-(unit.reformedAt ?? -Infinity))/.55);
-      if(rise<1){ctx.translate(0,10*(1-rise));ctx.scale(.58+.42*rise,.18+.82*rise);ctx.globalAlpha*=.25+.75*rise;}
+    if(!pig && unit.championId==='azzann' && unit.alive){
+      const rise=Math.min(1,(world.elapsedTime-(unit.reformedAt ?? -Infinity))/REFORM_DURATION);
+      if (rise < 1 && row === ACTION_ROWS.idle) ctx.globalAlpha *= .25 + .75 * rise;
       if(active && event.emerging && event.origin){
         const remain=(1-Math.min(1,age/event.duration))**2;
         ctx.translate((event.origin.x-unit.x)*remain,((event.origin.y-unit.y)*GROUND_Y_SCALE-18)*remain);
@@ -423,12 +438,12 @@ export class ChampionSprite {
     return unionBounds(frames[row * COLUMNS + frame].spriteBounds, frames[row * COLUMNS + next].spriteBounds);
   }
 
-  blendTransition(state, row, time, bounds) {
+  blendTransition(state, row, time, bounds, blend = true) {
     if (!state.pose) {
       state.pose = document.createElement('canvas');
       state.from = document.createElement('canvas');
       state.pose.width = state.pose.height = state.from.width = state.from.height = SIZE;
-    } else if (state.row !== row) {
+    } else if (blend && state.row !== row) {
       const from = state.from.getContext('2d');
       from.clearRect(0, 0, SIZE, SIZE);
       from.drawImage(state.pose, 0, 0);

@@ -45,6 +45,8 @@ export function releaseAntares(world,c,slot,rank,point) {
 
 export function spearContact(world,p,target,c) {
   if (!c?.alive) return;
+  world.pushVfx({type:'hookContact',targetId:target.id,x:target.x,y:target.y,
+    kind:target.kind,radius:32,duration:.22});
   if (target.kind==='structure' || target.effects?.some(e=>e.type==='ccImmune') || hasMagicShield(target) || isImmobilized(c)) {
     dealDamage(world,c,target,p.damage,'magic',{slot:'Q'});
     return;
@@ -79,7 +81,8 @@ export function updateTempleMotion(world,dt) {
       const blocked=hasMagicShield(target);
       dealDamage(world,c,target,link.damage,'magic',{slot:'Q'});
       if (!blocked) applyTimedEffect(target,{type:'stun',tag:'spearhook',remaining:c.def.abilities.Q.stunDuration}, c);
-      world.pushVfx({type:'templeImpact',slot:'Q',x:target.x,y:target.y,radius:38,duration:.28});
+      world.pushVfx({type:'templeImpact',slot:'Q',x:target.x,y:target.y,radius:38,duration:.28,
+        centerX:(target.x+c.x)/2,centerY:(target.y+c.y)/2});
     }
   }
 }

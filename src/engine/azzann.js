@@ -7,13 +7,14 @@ import { dist } from './math.js';
 
 export function leaveStone(world,unit) {
   unit.auraNext=null;
-  if(world.elapsedTime<(unit.voidReadyAt ?? 0))return;
+  if(world.elapsedTime<(unit.voidReadyAt ?? 0))return false;
   const passive=unit.def.abilities.P;
   const hp=computeUnitStats(unit).maxHp*passive.fraction;
   unit.voidReadyAt=world.elapsedTime+passive.cooldown[0];
   world.voidStones.push({id:'stone-'+unit.id,kind:'voidStone',name:'Void Stone',team:unit.team,ownerId:unit.id,
     hp,maxHp:hp,radius:19,x:unit.x,y:unit.y,alive:true,effects:[],armor:0,magicResist:0,
     attackCooldown:0,attackDamage:0,attackSpeed:0,attackRange:0,start:world.elapsedTime,hatch:world.elapsedTime+passive.hatchTime});
+  return true;
 }
 
 function areaTargets(world,c,range){

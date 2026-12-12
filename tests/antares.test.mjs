@@ -80,3 +80,23 @@ test('reloading during Tremor preserves the flight and resolves the landing once
   assert.ok(!resumed.player.templeLeap);
   assert.equal(resumed.vfx.filter(v=>v.type==='templeImpact' && v.slot==='W').length,1);
 });
+
+test('Spearhook sparks once on contact, with a second burst only on actual collision',()=>{
+  for (const immune of [false,true]) {
+    const w=setup(375),p=w.player,e=w.enemyBot,events=[];
+    if (immune) e.effects.push({type:'ccImmune',remaining:4});
+    const push=w.pushVfx.bind(w);
+    w.pushVfx=v=>{ events.push({...v,at:w.elapsedTime});push(v); };
+    castAbility(w,p,'Q',{x:e.x,y:e.y});
+    advance(w,1.4);
+    const hits=events.filter(v=>v.type==='hookContact');
+    const collisions=events.filter(v=>v.type==='templeImpact' && v.slot==='Q');
+    assert.equal(hits.length,1);
+    assert.equal(hits[0].targetId,e.id);
+    assert.equal(collisions.length,immune?0:1);
+    if (!immune) {
+      assert.ok(collisions[0].at>hits[0].at);
+      assert.equal(collisions[0].centerX,(p.x+e.x)/2);
+    }
+  }
+});

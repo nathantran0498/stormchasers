@@ -1,8 +1,5 @@
 import { FROST_ART } from '../../assets/sprites/visual-assets.js';
-// Open palm on the shared basic/E contact drawing, relative to the planted foot.
-export function frostSocket(height, side) {
-  return { x: side * height * 52 / 192, y: -height * 154 / 192 };
-}
+export { annalitaSocket as frostSocket } from './annalita-motion.js';
 
 export function drawIceFacet(ctx, x, y, length, width, angle) {
   ctx.save();

@@ -1,4 +1,5 @@
 import { ARIN_ACTIONS } from '../../assets/sprites/visual-assets.js';
+import { ARIN_HEIGHT } from './arin-motion.js';
 import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
 
@@ -8,16 +9,13 @@ function line(ctx, x, y, endX, endY, color, width) {
 }
 
 // Wrist positions in atlas pixels, relative to the foot anchor of each pose.
-const kamaHands = [[35,65],[52,75],[35,96],[30,91],[23,94],[41,83]];
-function kamaHand(frame) {
-  const i = Math.min(5, Math.max(0, frame));
-  const a = kamaHands[Math.floor(i)], b = kamaHands[Math.ceil(i)];
-  const mix = i - Math.floor(i);
-  return a.map((value,index) => value + (b[index]-value)*mix);
-}
+const kamaHands = [
+  [97,87], [94,91], [76,82], [48,86], [34,86], [38,60], [32,56], [24,56],
+];
+const kunaiHand = [40,101];
 
 const TAU = Math.PI*2;
-const scale = getChampionDrawHeight('arin') / 138;
+const scale = getChampionDrawHeight('arin') / ARIN_HEIGHT;
 
 function glow(ctx,x,y,r,color) {
   const light = ctx.createRadialGradient(x,y,0,x,y,r);
@@ -44,7 +42,7 @@ function flare(ctx,x,y,size,color='#d9acff') {
 
 // Project the displacement once, so the links and blades keep their thickness at all angles.
 function chainToHand(ctx,owner,pose,x,y) {
-  const [hx,hy] = pose?.row===4 ? kamaHand(pose.arinFrame) : [35,65];
+  const [hx,hy] = kamaHands[pose?.arinTile - 82] ?? [23,56];
   const side=pose?.direction ?? (Math.cos(owner.facing)<0?-1:1);
   const dx=owner.x+side*hx*scale-x, dy=(owner.y-y)*GROUND_Y_SCALE-hy*scale;
   const length=Math.hypot(dx,dy);
@@ -97,7 +95,7 @@ export function drawShadowProjectile(ctx,world,p,pose) {
   const chain=p.abilityKey==='arin_W';
   const owner=world.champions.find(c=>c.id===p.ownerId);
   const side=Math.cos(p.launchFacing ?? Math.atan2(p.vy,p.vx))<0?-1:1;
-  const [reach,height]=chain?kamaHand(25/9):[36,97];
+  const [reach,height]=chain ? kamaHands[0] : kunaiHand;
   const progress=Math.min(1,p.traveled/p.maxRange);
   const dx=side*reach*scale, dy=-height*scale;
   const x=p.x+dx*(1-progress), y=p.y+(dy*(1-progress)-46*progress)/GROUND_Y_SCALE;
@@ -151,26 +149,36 @@ export function drawShadowStatus(ctx,world,u,height) {
   ctx.restore();
 }
 
-let phantomImage;
-function phantomSprite(ctx,side) {
-  if(!phantomImage) {
-    phantomImage=document.createElement('canvas');
-    phantomImage.width=200; phantomImage.height=180;
-    const ink=phantomImage.getContext('2d');
-    ink.drawImage(ARIN_ACTIONS.image,600,900,200,180,0,0,200,180);
-    ink.globalCompositeOperation='source-atop';
-    const tint=ink.createLinearGradient(0,20,0,180);
-    tint.addColorStop(0,'#b393ff77');tint.addColorStop(.55,'#351775aa');tint.addColorStop(1,'#8055fa');
-    ink.fillStyle=tint;ink.fillRect(0,0,200,180);
+// Tint each full-body pose once. The phantom travels through the low
+// dash poses, then settles into the same breathing cycle as its owner.
+const phantoms = new Map();
+function phantomSprite(ctx, side, tile = 120) {
+  if (!phantoms.has(tile)) {
+    const image = document.createElement('canvas');
+    image.width = 320;
+    image.height = 208;
+    const ink = image.getContext('2d');
+    ink.drawImage(ARIN_ACTIONS.image, tile % 10 * 320, Math.floor(tile / 10) * 208,
+      320, 208, 0, 0, 320, 208);
+    ink.globalCompositeOperation = 'source-atop';
+    const tint = ink.createLinearGradient(0, 40, 0, 192);
+    tint.addColorStop(0, '#b393ff77');
+    tint.addColorStop(.55, '#351775aa');
+    tint.addColorStop(1, '#8055fa');
+    ink.fillStyle = tint;
+    ink.fillRect(0, 0, 320, 208);
+    phantoms.set(tile, image);
   }
-  ctx.save();ctx.scale(side*scale,scale);
-  ctx.drawImage(phantomImage,-100,-179);
+  ctx.save();
+  ctx.scale(side * scale, scale);
+  ctx.drawImage(phantoms.get(tile), -160, -192);
   ctx.restore();
 }
 
 export function drawPhantom(ctx,u,time) {
   const p=u.phantom, age=time-p.start;
   const side=p.toX<p.fromX?-1:1;
+  const tile = age < .85 ? 116 + Math.floor(14 * age / .85) : Math.floor((age - .85) / .3) % 8;
   ctx.save();keepArtworkUpright(ctx,p.x,p.y);ctx.translate(p.x,p.y);
   ctx.globalAlpha*=Math.min(1,(2.85-age)*4);
   glow(ctx,0,-48,66,'#6d22e4bd');
@@ -178,10 +186,10 @@ export function drawPhantom(ctx,u,time) {
   for(let i=3;i>=1 && trail>0;i--){
     ctx.save();ctx.globalAlpha*=.12*(4-i)*trail;
     ctx.translate((p.fromX-p.toX)*i*.044*trail,(p.fromY-p.toY)*i*.044*trail*GROUND_Y_SCALE);
-    phantomSprite(ctx,side);ctx.restore();
+    phantomSprite(ctx,side,tile);ctx.restore();
   }
   ctx.save();ctx.shadowColor='#9973ff';ctx.shadowBlur=9;ctx.globalAlpha*=.78;
-  ctx.translate(0,-3+Math.sin(age*5)*2);phantomSprite(ctx,side);ctx.restore();
+  ctx.translate(0,-3+Math.sin(age*5)*2);phantomSprite(ctx,side,tile);ctx.restore();
   for(let i=0;i<3;i++){
     ctx.beginPath();ctx.ellipse(0,-5-i*6,33-i*2,9,0,time*4+i*2,time*4+i*2+3.7);
     ctx.strokeStyle=['#cfbfff','#8653ed','#9f76ff88'][i];ctx.lineWidth=2;ctx.stroke();

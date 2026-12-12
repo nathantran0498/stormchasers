@@ -1,3 +1,4 @@
+import { passiveCooldown, showCooldown } from './ability-cooldown.js';
 /**
  * In-game HUD: stats readout, health/mana bars, P/Q/W/E/R ability bar,
  * rank-up '+' controls, ability tooltips, match scoreboard, and event feed.
@@ -366,11 +367,12 @@ export class HudUI {
       spEl.classList.add('hidden');
     }
 
+    const passiveSeconds = passiveCooldown(player, world.elapsedTime);
+    showCooldown(this.root.querySelector('[data-cd="P"]'), passiveSeconds);
     if(player.championId==='lesley'){
-      const remaining=Math.max(0,(player.bolsterReadyAt ?? 0)-world.elapsedTime);
       const tag=this.root.querySelector('.ab-passive-tag');
-      tag.textContent=remaining===0?'LOADED':Math.ceil(remaining)+'s';
-      tag.classList.toggle('round-loaded',remaining===0);
+      tag.textContent=passiveSeconds===0?'LOADED':'PASSIVE';
+      tag.classList.toggle('round-loaded',passiveSeconds===0);
     }
 
     // Ability slots
@@ -405,12 +407,7 @@ export class HudUI {
         costEl.classList.add('hidden');
       }
 
-      if (cd > 0.05) {
-        cdEl.textContent = cd >= 10 ? `${Math.ceil(cd)}` : cd.toFixed(1);
-        cdEl.classList.remove('hidden');
-      } else {
-        cdEl.classList.add('hidden');
-      }
+      showCooldown(cdEl, cd);
 
       const maxRank = player.def.abilities[slot].maxRank;
       for (let i = 0; i < maxRank; i += 1) {

@@ -1,3 +1,4 @@
+import { drawHookStrike } from './temple-effects.js';
 import { drawFireball } from './inferno.js';
 import {drawFrontierRound} from './frontier-effects.js';
 import { lesleyMuzzle } from './lesley-rifle.js';
@@ -129,10 +130,20 @@ export function drawImpact(ctx, effect, progress) {
   const ice = effect.style === 'annalita';
   const poison = effect.abilityKey === 'reeva_Q';
   const atTarget = ice || poison || ['caster','siege','slayther'].includes(effect.style);
-  ctx.translate(effect.x, effect.y - (atTarget ? hitHeight(effect.targetKind, effect.targetChampion) : 25));
+  const height = hitHeight(effect.targetKind, effect.targetChampion);
+  // A level thrust meets the upper torso, capped by the victim's silhouette.
+  const offset = effect.style === 'antares'
+    ? Math.min(89, height * 2)
+    : atTarget ? height : 25;
+  ctx.translate(effect.x, effect.y - offset);
   const chemical = effect.style === 'reeva';
   const radius = effect.radius ?? 36;
   clipEffectDisk(ctx, 0, 0, radius);
+  if (effect.style === 'antares') {
+    drawHookStrike(ctx, effect.angle, radius, progress);
+    ctx.restore();
+    return;
+  }
   if (poison) {
     drawPoisonSplash(ctx,progress,radius);
     ctx.restore();
@@ -289,8 +300,8 @@ export function drawWindup(ctx, world, champion) {
   const progress = Math.min(1, (world.elapsedTime - event.time) / event.windup);
   const side = Math.cos(champion.facing) < 0 ? -1 : 1;
   if (champion.championId==='annalita') {
-    const palm=frostSocket(getChampionDrawHeight('annalita'),side);
-    glowSeal(ctx,champion.x+palm.x,champion.y+palm.y,8+22*progress,world.elapsedTime*3);
+    const origin = frostSocket(getChampionDrawHeight('annalita'), side, event, world.elapsedTime - event.time);
+    glowSeal(ctx,champion.x+origin.x,champion.y+origin.y,8+22*progress,world.elapsedTime*3);
     return;
   }
   const color = champion.championId === 'reeva' ? '#e7bb65' : '#f3aa73';
@@ -317,6 +328,7 @@ export function drawWindup(ctx, world, champion) {
 }
 
 export function drawMeleeSwing(ctx, effect, progress) {
+  if (effect.style === 'antares') return; // Drawn at contact in drawImpact.
   ctx.save();
   if (effect.style === 'melee') {
     keepArtworkUpright(ctx, effect.x, effect.y);
