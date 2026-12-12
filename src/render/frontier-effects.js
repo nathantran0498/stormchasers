@@ -1,7 +1,7 @@
 // Lesley's copper optics share a palette; silhouette distinguishes acquisition from detection.
 import { hasSeekingMark } from "../engine/lesley.js";
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
-import { lesleyMuzzle } from './lesley-rifle.js';
+import { lesleyMuzzle, lockTip } from './lesley-rifle.js';
 import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
 const tau=2*Math.PI;
 function stroke(ctx,points,color,width=1) {
@@ -41,7 +41,18 @@ export function drawSurveyMarker(ctx,unit,world) {
 }
 
 export function drawFrontierRound(ctx,p,time,traveled) {
-  const seeking=p.abilityKey==='lesley_Q', volley=p.abilityKey==='lesley_E';
+  if (p.abilityKey==='lesley_E') {
+    const tail=Math.min(traveled,105);
+    const trail=ctx.createLinearGradient(-tail-1,0,0,0);
+    trail.addColorStop(0,'#ee381000');trail.addColorStop(.68,'#ff521caa');trail.addColorStop(1,'#fff8ce');
+    for(const side of [-1,1]) stroke(ctx,[[-tail,0],[-tail*.4,side*4],[-7,0]],trail,3);
+    glow(ctx,-3,0,17);
+    ctx.beginPath();ctx.moveTo(11,0);ctx.lineTo(-8,-6);ctx.lineTo(-23,0);ctx.lineTo(-8,6);
+    ctx.closePath();ctx.fillStyle='#fff6c7';ctx.fill();ctx.strokeStyle='#b93510';ctx.lineWidth=1.6;ctx.stroke();
+    stroke(ctx,[[-12,-5],[-12,5]],'#ff6b20',3);
+    return;
+  }
+  const seeking=p.abilityKey==='lesley_Q';
   const length=Math.min(traveled,seeking?36:p.bolsterLevel?44:26);
   const fade=ctx.createLinearGradient(-length-1,0,5,0);
   fade.addColorStop(0,'#bb653300');fade.addColorStop(.72,'#e88f4b');fade.addColorStop(1,'#ffefd0');
@@ -66,7 +77,7 @@ export function drawFrontierRound(ctx,p,time,traveled) {
     }
     return;
   }
-  if(volley) for(const side of [-1,1]) stroke(ctx,[[-length*.9,side*3],[-3,side]],fade,1);
+
   if(p.bolsterLevel) glow(ctx,-1,0,9);
   ctx.fillStyle='#fff8df';ctx.beginPath();ctx.ellipse(1,0,5,1.6,0,0,tau);ctx.fill();
 }
@@ -124,30 +135,6 @@ export function drawFrontierEvent(ctx,v,t) {
   }
   const tip=lesleyMuzzle(v.key,v.angle);
   ctx.translate(tip.x,tip.y);
-  if(v.style==='tracer'){
-    const flight=Math.min(1,t/.86);
-    if(flight<1){
-      const dx=Math.cos(v.angle)*v.reach-tip.x;
-      const dy=Math.sin(v.angle)*v.reach*GROUND_Y_SCALE-tip.y-40;
-      const spread=Math.sin(v.index*2.4)*6*Math.sin(Math.PI*flight);
-      ctx.save();ctx.rotate(Math.atan2(dy,dx));
-      const distance=Math.hypot(dx,dy)*flight;
-      const length=Math.min(distance,42+v.index%3*13);
-      const fade=ctx.createLinearGradient(distance-length-.1,0,distance,0);
-      fade.addColorStop(0,'#b6653300');fade.addColorStop(.7,'#eb9951ce');fade.addColorStop(1,'#fff0c9');
-      stroke(ctx,[[distance-length,spread*.8],[distance,spread]],fade,2);
-      // Secondary rounds follow the same corridor with a slight stagger.
-      const stagger=14+v.index%3*4;
-      for(const side of [-1,1]){
-        const end=distance-stagger*(side===1?1:2);
-        if(end<=0)continue;
-        const offset=side*4.5*Math.sin(Math.PI*flight);
-        stroke(ctx,[[Math.max(0,end-length*.64),offset],[end,offset]],'#e9a45ca8',1.3);
-        stroke(ctx,[[Math.max(0,end-3),offset],[end,offset]],'#fff2c5',1.8);
-      }
-      ctx.restore();
-    }
-  }
   const side=Math.cos(v.angle)<0?-1:1;
   ctx.scale(side,1);
   if(t<.27){
@@ -191,4 +178,42 @@ export function drawTempoBuff(ctx,unit,time) {
     ctx.save();ctx.rotate(a+1.05);stroke(ctx,[[25,-4],[28,2],[31,-4]],'#ffdb9f',2);ctx.restore();
   }
   ctx.restore();
+}
+
+// Only connect visible endpoints. The warning does not expose an unseen caster.
+export function drawLockOn(ctx,world,states,casters) {
+  for(const caster of casters) {
+    const action=caster.pendingAction;
+    if(caster.championId!=='lesley' || action?.kind!=='ability' || action.slot!=='E') continue;
+    const target=world.champions.find(c=>c.id===action.payload.targetId);
+    if(!target?.alive) continue;
+    const progress=Math.max(0,Math.min(1,1-(action.releaseAt-world.elapsedTime)/caster.def.abilities.E.castTime));
+    const h=getChampionDrawHeight(target.championId);
+    ctx.save();
+    keepArtworkUpright(ctx,target.x,target.y);
+    ctx.translate(target.x,target.y);
+    const pose=states.get(caster);
+    if(world.champions.includes(caster) && pose) {
+      const tip=lockTip(pose.arinFrame,pose.direction);
+      const x=caster.x-target.x+tip.x,y=(caster.y-target.y)*GROUND_Y_SCALE+tip.y;
+      const line=[[x,y],[0,-h*.46]];
+      stroke(ctx,line,'#7a1106aa',3.6);stroke(ctx,line,'#ff5027',2);
+      stroke(ctx,line,'#fff0b6',.4+progress*.8);
+      glow(ctx,x,y,4+6*progress);
+      glow(ctx,0,-h*.46,7);
+    }
+    ctx.translate(0,-h-62);
+    const radius=13+6*(1-progress);
+    ctx.shadowColor='#370600';ctx.shadowBlur=3;
+    ctx.beginPath();ctx.arc(0,0,radius,0,tau);
+    ctx.fillStyle='#43121388';ctx.fill();ctx.strokeStyle='#ff563e';ctx.lineWidth=2.5;ctx.stroke();
+    ctx.beginPath();ctx.arc(0,0,radius+3,-Math.PI/2,tau*progress-Math.PI/2);
+    ctx.strokeStyle='#ffdc9d';ctx.lineWidth=1.8;ctx.stroke();
+    for(let i=0;i<4;i++){
+      stroke(ctx,[[0,5],[0,radius+4]],'#fff4d6',1.7);
+      ctx.rotate(Math.PI/2);
+    }
+    glow(ctx,0,0,5);
+    ctx.restore();
+  }
 }

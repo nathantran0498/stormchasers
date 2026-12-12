@@ -443,7 +443,7 @@ export function handleUnitDeath(world, victim, killer) {
   victim.alive = false;
   if(victim.kind==='voidStone')return;
   if(victim.championId==='azzann')leaveStone(world,victim);
-  if (victim.championId==='lesley') Object.assign(victim,{barrage:null,markedTarget:null,tempoShot:false,dashUntil:0});
+  if (victim.championId==='lesley') Object.assign(victim,{markedTarget:null,tempoShot:false,dashUntil:0});
   victim.visualEvent = { type: 'death', time: world.elapsedTime, duration: victim.kind === 'minion' ? MINION_DEATH_DURATION : victim.kind === 'structure' ? TURRET_DESTRUCTION_DURATION : 2.4 };
   victim.hp = 0;
   victim.attackTargetId = null;
@@ -592,7 +592,7 @@ function alertDefendingMinions(world, attacker, target) {
 export function tryBasicAttack(world, attacker, target) {
   if (world.phase !== 'playing' || !attacker.alive || !canTargetUnit(world, attacker, target) ||
       !visibleTo(world,attacker.controllerId ? world.findUnitById(attacker.controllerId)?.team : attacker.team,target)) return false;
-  if (isActionLocked(attacker) || attacker.barrage) return false;
+  if (isActionLocked(attacker)) return false;
   if (attacker.attackCooldown > 0) return false;
 
   const stats = computeUnitStats(attacker);
@@ -858,16 +858,29 @@ export function updateProjectiles(world, dt, onSkillshotHitFn) {
       const destination = d > 1e-9
         ? { x: p.x + dx / d * distance, y: p.y + dy / d * distance }
         : { x: p.x, y: p.y };
-      const contact = segmentCircleEntry(p, destination, target, target.radius + (p.radius ?? 0));
+      let victim = target;
+      let contact = segmentCircleEntry(p, destination, target, target.radius + (p.radius ?? 0));
+      // Lock-In steers toward its selected champion, but the nearest body on
+      // each swept segment intercepts it, even on a long simulation step.
+      if (p.abilityKey==='lesley_E') {
+        for (const unit of world.getEnemiesOf(p.team)) {
+          if (unit===target || unit.kind==='structure' || isUntargetable(unit)) continue;
+          const entry = segmentCircleEntry(p,destination,unit,unit.radius+p.radius);
+          if (entry!==null && (contact===null || entry<contact)) {
+            contact = entry;
+            victim = unit;
+          }
+        }
+      }
       if (contact !== null) {
         p.x += (destination.x - p.x) * contact;
         p.y += (destination.y - p.y) * contact;
         p.alive = false;
-        p.hitIds.add(target.id);
+        p.hitIds.add(victim.id);
         if (p.kind === 'basic') {
           resolveBasicAttackProjectileHit(world, p, target);
         } else {
-          onSkillshotHitFn(world, p, target, world.findUnitById(p.ownerId));
+          onSkillshotHitFn(world, p, victim, world.findUnitById(p.ownerId));
         }
         continue;
       }

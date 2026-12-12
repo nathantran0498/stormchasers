@@ -1,4 +1,4 @@
-import { createProjectile } from './entities.js';
+import { createProjectile, createZone } from './entities.js';
 import { getAbilityValues } from './ability-values.js';
 import { getMovementDestination } from './collision.js';
 import { applyTimedEffect, hasStatus } from './status-effects.js';
@@ -30,14 +30,14 @@ export function consumeBolster(world, unit, target) {
   return source ? unit.level : 0;
 }
 
-function fire(world, unit, slot, rank, angle) {
+function fire(world, unit, slot, rank, angle, targetId) {
   const ab = unit.def.abilities[slot];
   world.pushVfx({type:'frontier',style:'fire',key:'lesley_'+slot,x:unit.x,y:unit.y,angle,duration:.42});
   world.projectiles.push(createProjectile({
-    launchFacing:angle, kind:'skillshot', abilityKey:'lesley_'+slot, ownerId:unit.id, team:unit.team,
+    launchFacing:angle, kind:targetId ? 'targetedAbility' : 'skillshot', targetId, abilityKey:'lesley_'+slot, ownerId:unit.id, team:unit.team,
     damage:getAbilityValues(unit,slot,rank).damage, spawnedAt:world.elapsedTime,
     x:unit.x,y:unit.y,startX:unit.x,startY:unit.y, vx:Math.cos(angle),vy:Math.sin(angle),
-    speed:ab.projectileSpeed ?? 1180, radius:7, maxRange:ab.range, color:'#c08b56'
+    speed:ab.projectileSpeed, radius:7, maxRange:ab.range, color:'#c08b56'
   }));
 }
 
@@ -49,13 +49,18 @@ export function castLesley(world, unit, slot, rank, aim) {
     fire(world,unit,slot,rank,angle);
   }
   if (slot === 'W') {
+    world.zones.push(createZone({kind:'survey', ownerId:unit.id, team:unit.team, x:unit.x,y:unit.y,
+      spawnedAt:world.elapsedTime, radius:ab.radius, duration:ab.revealDuration}));
     world.pushVfx({type:'frontier',style:'survey',x:unit.x,y:unit.y,radius:ab.radius,angle,duration:1.65});
     for (const enemy of world.getEnemiesOf(unit.team)) {
       if (enemy.alive && enemy.kind !== 'structure' && !hasStatus(enemy,'invisible') && dist(unit,enemy)<=ab.radius)
-        applyTimedEffect(enemy,{type:'revealed',tag:unit.team,remaining:5},unit);
+        applyTimedEffect(enemy,{type:'revealed',tag:unit.team,remaining:ab.revealDuration},unit);
     }
   }
-  if (slot === 'E') unit.barrage = {angle,rank,start:world.elapsedTime, fired:0, tracers:0};
+  if (slot === 'E') {
+    unit.visualEvent.shotFacing=unit.facing;
+    fire(world,unit,slot,rank,unit.facing,aim.targetId);
+  }
   if (slot === 'R') {
     const recast = world.elapsedTime < (unit.dashUntil ?? 0);
     unit.dashUntil = recast ? 0 : world.elapsedTime+8;
@@ -67,37 +72,6 @@ export function castLesley(world, unit, slot, rank, aim) {
     unit.attackCooldown=0;
     applyTimedEffect(unit,{type:'tempoSpeed',pct:ab.attackSpeed[rank-1],remaining:6},unit);
     applyTimedEffect(unit,{type:'msBonus',tag:'tempo',pct:ab.moveSpeed[rank-1],remaining:6},unit);
-  }
-}
-
-export function updateBarrage(world, unit) {
-  const volley = unit.barrage;
-  if (!volley) return;
-  if (!unit.alive || hasStatus(unit,'stun') || hasStatus(unit,'stasis')) { unit.barrage=null; return; }
-  // Four purely visual tracers between successive half-second combat rounds.
-  while (volley.tracers<30 && world.elapsedTime+1e-9>=volley.start+(volley.tracers+1)*.1) {
-    const index=++volley.tracers;
-    if (index%5===0) continue;
-    const angle=volley.angle;
-    const dx=Math.cos(angle),dy=Math.sin(angle);
-    let reach=unit.def.abilities.E.range;
-    for (const enemy of world.getEnemiesOf(unit.team)) {
-      if (!enemy.alive) continue;
-      const x=enemy.x-unit.x,y=enemy.y-unit.y,along=x*dx+y*dy;
-      const across=x*dy-y*dx,radius=enemy.radius+7;
-      if (along>0 && Math.abs(across)<radius)
-        reach=Math.min(reach,Math.max(0,along-Math.sqrt(radius*radius-across*across)));
-    }
-    world.pushVfx({type:'frontier',style:'tracer',key:'lesley_E',index,
-      x:unit.x,y:unit.y,angle,reach,duration:.31});
-  }
-  while (volley.fired<6 && world.elapsedTime+1e-9 >= volley.start+(volley.fired+1)*.5) {
-    fire(world,unit,'E',volley.rank,volley.angle);
-    volley.fired++;
-  }
-  if (volley.fired===6) {
-    unit.barrage=null;
-    unit.visualEvent={type:'cast',slot:'E',phase:'release',time:world.elapsedTime,duration:.22,shotFacing:volley.angle};
   }
 }
 

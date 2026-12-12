@@ -22,7 +22,7 @@ function paper(ctx,x,y,size,turn,tilt,opacity=1) {
 
 export function drawAmulet(ctx,p) {
   const travel=p.traveled, release=Math.max(0,1-travel/105);
-  const x=p.x+(p.vx<0?-1:1)*32*release, y=p.y-(47+27*release)/GROUND_Y_SCALE;
+  const x=p.x+(p.vx<0?-1:1)*42*release, y=p.y-(47+45*release)/GROUND_Y_SCALE;
   const angle=Math.atan2(p.vy*GROUND_Y_SCALE,p.vx);
   ctx.save();ctx.translate(x,y);ctx.scale(1,1/GROUND_Y_SCALE);ctx.rotate(angle);
   const tail=Math.min(72,travel*.7);
@@ -90,7 +90,7 @@ export function drawBlightMark(ctx,x,y,remaining) {
 // Knuckles in the 200 x 180 atlas, before facing, lift and pose blending.
 const fists=[
   [[84,116],[86,115],[83,113],[83,113],[81,116],[81,116]],
-  [[85,116],[89,109],[98,104],[97,107],[124,104],[118,108]],
+  [[82,107],[94,104],[100,100],[156,63],[152,66],[148,76],[138,86],[71,99]],
   [[95,84],[91,83],[165,69],[177,60],[159,64],[96,84]],
   [[93,98],[114,70],[147,56],[157,54],[133,78],[89,108]],
   [[74,125],[67,105],[65,79],[76,55],[73,101],[111,138]],
@@ -103,10 +103,20 @@ const fists=[
 export function drawRitualFist(ctx,c,time,left,top,row,frame,next,mix) {
   const charges=c.fortifiedHits??0;
   const buff=c.effects.find(e=>e.type==='reciprocate');
-  if ((!charges && !buff) || !fists[row]) return;
+  const priming=row===3 && c.pendingAction?.slot==='Q';
+  if ((!charges && !buff && !priming) || !fists[row]) return;
   const a=fists[row][frame], b=fists[row][next];
   ctx.save();
   ctx.translate(left+a[0]+mix*(b[0]-a[0]),top+a[1]+mix*(b[1]-a[1]));
+  if(priming) {
+    const progress=1-(c.pendingAction.releaseAt-time)/c.def.abilities.Q.castTime;
+    halo(ctx,12+progress*19,'#ff902ea8');
+    for(let i=0;i<5;i++){
+      const angle=i*TAU/5+progress*2;
+      const radius=27-20*progress;
+      paint(ctx,LOTUS,Math.cos(angle)*radius,Math.sin(angle)*radius,6,6,angle);
+    }
+  }
   for(let i=0;i<charges;i++) paint(ctx,LOTUS,-8-i*5,-6+i*2,9,9,i*.5);
   if(buff) {
     const ignite=Math.max(0,1-(3-buff.remaining)/.45);

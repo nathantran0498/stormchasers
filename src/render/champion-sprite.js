@@ -6,7 +6,7 @@ import { CIARA_BLADE } from '../../assets/sprites/ciara-blade.js';
 import { chargedRifleFrames } from './reeva-rifle.js';
 import { drawSlaytherClip } from './slayther-clips.js';
 import { drawAnnalitaClip } from './annalita-clips.js';
-import { FREYA_ACTIONS, AZZANN_ACTIONS, LESLEY_BARRAGE, LESLEY_ACTIONS, CIARA_RUN, CIARA_THRUSTS, CIARA_CASTS, CIARA_ACTIONS, VEROSA_ACTIONS, BARNARD_ACTIONS, ANTARES_ACTIONS, ARIN_ACTIONS, ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
+import { FREYA_ACTIONS, AZZANN_ACTIONS, LESLEY_LOCK, LESLEY_ACTIONS, CIARA_RUN, CIARA_THRUSTS, CIARA_CASTS, CIARA_ACTIONS, VEROSA_ACTIONS, BARNARD_ACTIONS, BARNARD_RUN, ANTARES_ACTIONS, ARIN_ACTIONS, ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET } from '../../assets/sprites/visual-assets.js';
 import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
 import { resolveSpriteFacing } from './sprite-direction.js';
 import { hasStatus } from '../engine/status-effects.js';
@@ -49,8 +49,10 @@ export class ChampionSprite {
     const stepX=previous ? unit.x-previous.x : 0, stepY=previous ? unit.y-previous.y : 0;
     const tempo=unit.championId==='lesley' && unit.effects.some(e=>e.type==='tempoSpeed');
     const moving = distance > 0.05 && !unit.activeLeap;
-    const strideLength = unit.championId === 'reeva' ? 90 : unit.championId === 'ciara' ? 148 : 138;
-    const stride = (previous?.stride ?? 0) + distance / strideLength * COLUMNS;
+    // Barnard's planted foot travels about 84 world units over each half-cycle.
+    const strideLength = {reeva:90, ciara:148, barnard:168}[unit.championId] ?? 138;
+    const propelled = unit.ritualMotion || unit.fencingDash || (tempo && world.elapsedTime-unit.tempoDash?.start<.16);
+    const stride = (previous?.stride ?? 0) + (propelled ? 0 : distance / strideLength * COLUMNS);
     const event = unit.visualEvent;
     const age = event ? world.elapsedTime - event.time : Infinity;
     const active = event && age < event.duration;
@@ -84,12 +86,6 @@ export class ChampionSprite {
       } else {
         phase = championActionPhase('release', age, event.duration);
       }
-    }
-    if (unit.alive && unit.barrage && !hasStatus(unit,'stun') && !hasStatus(unit,'stasis')) {
-      row = CAST_ROWS.E;
-      phase = (((world.elapsedTime-unit.barrage.start)*2 + .5) % 1) * COLUMNS;
-      looping = true;
-      direction = state.direction = Math.cos(unit.barrage.angle) < 0 ? -1 : 1;
     }
     if(unit.championId==='lesley' && active && event.slot==='R' && age>.19 && unit.alive && row===CAST_ROWS.R){
       row=ACTION_ROWS.attack;
@@ -130,17 +126,41 @@ export class ChampionSprite {
         position=event.phase==='windup'?3.5*Math.min(1,age/event.windup):3.5+1.5*Math.min(1,age/event.duration);
       if(unit.championId==='azzann' && row===CAST_ROWS.W && active)position=5*Math.min(1,age/event.duration);
       if(unit.championId==='azzann' && row===CAST_ROWS.R && event.emerging)position=5*(1-Math.min(1,age/event.duration));
-      if (unit.championId==='lesley' && (row===ACTION_ROWS.attack || row===CAST_ROWS.Q || (row===CAST_ROWS.E && !unit.barrage)) && active) {
+      if (unit.championId==='lesley' && (row===ACTION_ROWS.attack || row===CAST_ROWS.Q) && active) {
         position=event.slot==='R' ? 0 : event.phase==='windup' ? 3*Math.min(1,age/event.windup) : 3+2*Math.min(1,age/event.duration);
       }
       if (unit.championId==='antares' && row===CAST_ROWS.Q && active) {
         position=event.phase==='windup' ? Math.min(3,3*age/event.windup) : 3+2*Math.min(1,age/event.duration);
       }
       const runningCiara = unit.championId === 'ciara' && row === ACTION_ROWS.run;
-      if (runningCiara) {
-        sheet = CIARA_RUN;
+      const runningBarnard = unit.championId === 'barnard' && row === ACTION_ROWS.run;
+      const longRun = runningBarnard || runningCiara;
+      if (longRun) {
+        sheet = runningBarnard ? BARNARD_RUN : CIARA_RUN;
         sheetRow = 0;
         position = phase / COLUMNS * 8;
+      }
+      if (longRun || (unit.championId==='lesley' && row===ACTION_ROWS.run)) {
+        // Ease through foot contact while keeping cadence tied to ground distance.
+        const f = position % 1;
+        position = (Math.floor(position) + f*f*(3-2*f)) % (longRun ? 8 : 6);
+      }
+      if (unit.championId==='barnard' && active) {
+        const winding=event.phase==='windup';
+        const t=Math.min(1,age/(winding ? event.windup : event.duration));
+        if (row===ACTION_ROWS.attack || row===CAST_ROWS.Q) {
+          position=winding ? 3*t*t : 3+2*t*t*(3-2*t);
+        } else if (row===CAST_ROWS.W || row===CAST_ROWS.E) {
+          const motion=unit.ritualMotion;
+          if (winding) position=t;
+          else if (motion) {
+            state.landing=motion.start+motion.duration;
+            position=1+3*Math.min(1,(world.elapsedTime-motion.start)/motion.duration);
+          } else {
+            const landing=Math.max(event.time,state.landing ?? event.time);
+            position=4+Math.min(1,Math.max(0,world.elapsedTime-landing)/Math.max(.01,event.time+event.duration-landing));
+          }
+        } else if (row===CAST_ROWS.R) position=5*t;
       }
       if (unit.championId === 'ciara' && row >= ACTION_ROWS.attack && row <= CAST_ROWS.R) {
         if (row === ACTION_ROWS.attack) {
@@ -170,6 +190,12 @@ export class ChampionSprite {
             position = event.phase==='windup' ? 1.5*Math.min(1,age/event.windup)
               : age<.18 ? 1.5+1.5*age/.18 : 3+2*Math.min(1,(age-.18)/.12);
           }
+          if (row === CAST_ROWS.E || row === CAST_ROWS.R) {
+            // Hold the upright salute until the field appears, then lower the blade.
+            const release=row===CAST_ROWS.R ? 3 : 1;
+            position=event.phase==='windup' ? release*Math.min(1,age/event.windup)
+              : release+(5-release)*Math.min(1,age/event.duration);
+          }
           if (row === CAST_ROWS.W) {
             const sinceBlock = world.elapsedTime - (unit.parryBeatAt ?? -Infinity);
             if (active && event.retort) {
@@ -184,19 +210,20 @@ export class ChampionSprite {
       }
       if(unit.championId==='lesley' && row===CAST_ROWS.W) position=Math.min(5,5*age/event.duration);
       if(unit.championId==='lesley' && row===CAST_ROWS.E){
-        const angle=unit.barrage?.angle ?? event.shotFacing ?? unit.facing;
-        const along=distance ? (stepX*Math.cos(angle)+stepY*Math.sin(angle))/distance : 0;
-        sheet=LESLEY_BARRAGE;
-        sheetRow=moving ? (along>.53?0:along<-.53?2:1) : (state.barrageRow ?? 0);
-        state.barrageRow=sheetRow;
-        position=moving ? stride/COLUMNS*6%6 : (state.barrageStep ?? 0);
-        state.barrageStep=position;
-        looping=true;
+        sheet=LESLEY_LOCK;
+        sheetRow=0;
+        if (event.phase==='windup') {
+          const progress=Math.min(1,age/event.windup);
+          position=progress<.32 ? 3*progress/.32 : 3+(progress-.32)/.68;
+        } else {
+          // Kick, settle, then stand up through the same poses in reverse.
+          position=age<.065 ? 4+age/.065 : 5*(1-Math.min(1,(age-.065)/(event.duration-.065)));
+        }
       }
       if(unit.championId==='lesley' && row===CAST_ROWS.R && active)position=Math.min(5,age/event.duration*5);
       state.arinFrame = position;
       const frame = Math.floor(position);
-      const next = looping ? (frame + 1) % (runningCiara ? 8 : 6) : Math.min(5,frame + 1);
+      const next = looping ? (frame + 1) % (longRun ? 8 : 6) : Math.min(5,frame + 1);
       if (unit.championId === 'ciara') {
         const offsets = sheet === CIARA_THRUSTS ? CIARA_BLADE.thrusts : sheet === CIARA_CASTS ? CIARA_BLADE.casts : null;
         const ratio = getChampionDrawHeight('ciara') / clip.height;
@@ -205,7 +232,8 @@ export class ChampionSprite {
         state.blade = before ? {
           x:direction*advance+direction*ratio*(before[0]+(after[0]-before[0])*mix),
           y:ratio*(before[1]+(after[1]-before[1])*mix)
-        } : {x:direction*54,y:-66};
+        } : null;
+        if (!before) state.lastTip=null;
         state.thrustTrail = sheet === CIARA_THRUSTS && position >= 1.5 && position <= 3.65;
       }
       const ctx = this.blendContext;
@@ -239,7 +267,7 @@ export class ChampionSprite {
         if (throwing) ctx.restore();
       }
       ctx.restore();
-      if (sheet===BARNARD_ACTIONS && unit.alive) {
+      if (unit.championId==='barnard' && unit.alive) {
         drawRitualFist(ctx,unit,world.elapsedTime,left,top,row,frame,next,position-frame);
       }
       if(tempo && moving && row===ACTION_ROWS.run){
@@ -255,7 +283,8 @@ export class ChampionSprite {
       }
       frameBounds = {left,top,width:200,height:180};
       neutralHeight = runningCiara ? 146 : clip.height;
-      lift = runningCiara ? 2*Math.sin(position*Math.PI/4)**2 : 0;
+      lift = runningCiara ? 2*Math.sin(position*Math.PI/2)**2 : 0;
+      if (runningBarnard) lift = 3 * Math.max(0, -Math.sin(phase / COLUMNS * 4*Math.PI));
     } else if (unit.championId === 'annalita') {
       frameBounds = drawAnnalitaClip(this.blendContext, state, row, world.elapsedTime, event, stride / COLUMNS);
       neutralHeight = 192;
@@ -307,10 +336,6 @@ export class ChampionSprite {
     ctx.scale(direction, 1);
     if (!unit.alive) ctx.globalAlpha = Math.max(0, 1 - Math.max(0, age - 1.4));
     if(unit.championId==='lesley'){
-      if(unit.barrage?.fired && row===CAST_ROWS.E){
-        const since=world.elapsedTime-unit.barrage.start-unit.barrage.fired*.5;
-        if(since>=0 && since<.13)ctx.transform(1,0,.029*Math.sin(Math.PI*since/.13),1,0,0);
-      }
       const dash=unit.tempoDash;
       const age=dash ? world.elapsedTime-dash.start : Infinity;
       if(age<.16){
@@ -342,7 +367,7 @@ export class ChampionSprite {
       (bounds.left - SIZE / 2) * scale, (bounds.top - CHAMPION_FOOT_Y) * scale,
       bounds.width * scale, bounds.height * scale);
     if(unit.alive && unit.championId==='freya') drawFreya(ctx,unit,state,world.elapsedTime,this.blendCanvas,scale,CHAMPION_FOOT_Y);
-    if(unit.alive && unit.championId==='lesley'){
+    if(unit.alive && unit.championId==='lesley' && row!==CAST_ROWS.E){
       const pos=state.arinFrame,frame=Math.floor(pos);
       ctx.scale(scale,scale);
       drawRifleCharge(ctx,row,frame,looping?(frame+1)%6:Math.min(5,frame+1),pos-frame,world.elapsedTime,

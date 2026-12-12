@@ -5,7 +5,7 @@ import { computeUnitStats, calculateMitigatedDamage } from './stats.js';
 // Closed list: a champion without AI hints never inherits speculative Q/R casts.
 export const legacyProfiles = new Map([
   ['annalita', {}], ['slayther', {}], ['antares', {reach:'Q'}],
-  ['lesley', {}], ['verosa', {}], ['ciara', {}], ['azzann', {}],
+  ['lesley', {reach:'E'}], ['verosa', {}], ['ciara', {}], ['azzann', {}],
 ]);
 
 export function legacyFinisher(world,bot,enemy,stats,defender,distance) {
@@ -32,11 +32,10 @@ export function tryBotAbilities(world, bot, enemyChamp, stats, distToEnemy) {
     return;
   }
   if (bot.championId==='lesley') {
-    if (bot.barrage) return;
     if (distToEnemy < 180 && castAbility(world,bot,'R',{x:2*bot.x-enemyChamp.x,y:2*bot.y-enemyChamp.y}).ok) return;
     if (distToEnemy <= bot.def.abilities.Q.range && castAbility(world,bot,'Q',enemyChamp).ok) return;
-    if (distToEnemy <= bot.def.abilities.E.range && castAbility(world,bot,'E',enemyChamp).ok) return;
-    if (distToEnemy <= 550) castAbility(world,bot,'W');
+    if (distToEnemy <= bot.def.abilities.E.range && castAbility(world,bot,'E',{targetId:enemyChamp.id}).ok) return;
+    if (distToEnemy <= bot.def.abilities.W.radius) castAbility(world,bot,'W');
     return;
   }
   if (bot.championId==='ciara') {

@@ -1,7 +1,7 @@
 import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
 
-// Bore centers on release frame 3 of each 200 × 180 drawing, relative to the feet.
-const bores = {basic:[48,-122],lesley_Q:[72,-116],lesley_E:[70,-112]};
+// Bore centers relative to the feet on release (frame 3 for basic and Q, 4 for E).
+const bores = {basic:[48,-122],lesley_Q:[72,-116],lesley_E:[65,-86]};
 export function lesleyMuzzle(abilityKey, facing) {
   const [x,y]=bores[abilityKey] ?? bores.basic;
   const scale=getChampionDrawHeight('lesley')/144;
@@ -56,4 +56,12 @@ export function drawRifleCharge(ctx,row,frame,next,mix,clock,ready,tempo) {
     ctx.fillStyle='#ffc875';ctx.fillRect(opticX-1,opticY-1,2,2);
   }
   ctx.restore();
+}
+
+// Muzzle offsets in the kneeling atlas, relative to each cell's foot anchor.
+const lockTips=[[70,-85],[68,-81],[70,-92],[74,-86],bores.lesley_E,[65,-92]];
+export function lockTip(frame,side) {
+  const a=lockTips[Math.floor(frame)], b=lockTips[Math.ceil(frame)];
+  const f=frame%1, scale=getChampionDrawHeight('lesley')/144;
+  return {x:side*scale*(a[0]+(b[0]-a[0])*f),y:scale*(a[1]+(b[1]-a[1])*f)};
 }

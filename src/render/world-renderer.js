@@ -2,7 +2,7 @@ import { drawBlaze, drawInfernoEvent, drawInfernoGround } from './inferno.js';
 import { drawFog } from './fog.js';
 import { visibleTo, visionSources } from '../engine/vision.js';
 import {drawVoidGround,drawVoidGroundEvent,drawVoidBody,drawIncubation,drawVoidBurst} from './void-effects.js';
-import {drawTempoBuff,drawTempoPlate,drawSurveyMarker,drawFrontierEvent,drawSeekingTrail} from './frontier-effects.js';
+import {drawLockOn,drawTempoBuff,drawTempoPlate,drawSurveyMarker,drawFrontierEvent,drawSeekingTrail} from './frontier-effects.js';
 import { drawFrenzyPetals, drawFlourishEmblem, drawCrescendoSlow, drawBallroom, drawFencingEvent, drawFencingStance } from './fencing-effects.js';
 import { drawSweepGround, drawSolarSeal, drawRadiantStatus, drawRadiantEvent, drawRadiantMark } from './radiant-effects.js';
 import { drawCleanseGround, drawWardStream, drawAmulet, drawBlightMark, drawRitualStatus, drawExorcism } from './exorcist-effects.js';
@@ -152,6 +152,7 @@ export class WorldRenderer {
       ctx.restore();
     }
 
+    drawLockOn(ctx,world,this.championSprite.states,actual.champions);
     // Paint above every unit plate so a nearby unit cannot obscure the blades.
     for (const unit of units) {
       const mark = flourishMarks.get(unit.id);
@@ -398,7 +399,7 @@ export class WorldRenderer {
     if (toxin) drawToxinOrbit(ctx, c, toxin, height, world.elapsedTime, true);
     drawChampionBuffs(ctx, world, c);
     if (c.championId === 'ciara') drawFencingStance(ctx, world, c, this.championSprite.states.get(c));
-    else if (c.championId!=='freya') drawWindup(ctx, world, c);
+    else if (c.championId!=='freya' && c.championId!=='barnard' && !(c.championId==='lesley' && c.pendingAction?.slot==='E')) drawWindup(ctx, world, c);
     if (rooted) {
       ctx.strokeStyle = '#ffd266';
       ctx.lineWidth = 2;

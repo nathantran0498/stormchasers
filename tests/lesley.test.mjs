@@ -1,3 +1,7 @@
+import { applyTimedEffect } from '../src/engine/status-effects.js';
+import { visibleTo } from '../src/engine/vision.js';
+import { createMinion } from '../src/engine/entities.js';
+import { updateProjectiles } from '../src/engine/combat.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameWorld } from '../src/engine/game-world.js';
@@ -34,23 +38,10 @@ test('Bolster, mark and dash shots have independent availability',()=>{
   assert.ok(castAbility(world,a,'R',b).ok);assert.equal(a.mana,mana-100);
   assert.equal(a.cooldowns.R,100);assert.equal(a.bolsterReadyAt,21);
 });
-test('barrage keeps its aim while moving and reveal skips invisible enemies',()=>{
-  const {world,a,b}=duel();
-  b.effects.push({type:'invisible',remaining:10});
-  castAbility(world,a,'W');assert.ok(!b.effects.some(e=>e.type==='revealed'));
-  a.cooldowns.W=0;b.effects=[];castAbility(world,a,'W');
-  assert.equal(b.effects.find(e=>e.type==='revealed').remaining,5);
-  castAbility(world,a,'E',b);a.y+=50;a.facing=Math.PI;
-  world.elapsedTime=.5;updateAbilityCasts(world);assert.equal(world.projectiles[0].y,a.y);
-  assert.equal(world.projectiles[0].launchFacing,0);
-  assert.equal(castAbility(world,a,'E').ok,false);
-  world.elapsedTime=3;updateAbilityCasts(world);assert.equal(world.projectiles.length,6);
-  assert.equal(a.barrage,null);
-});
-test('attack, Q and barrage each use a mirrored barrel above the ground',()=>{
+test('attack, Q and Lock-In each use a mirrored barrel above the ground',()=>{
   for(const key of ['basic','lesley_Q','lesley_E']){
     const right=lesleyMuzzle(key,0),left=lesleyMuzzle(key,Math.PI);
-    assert.ok(right.x>0 && right.y < -70);
+    assert.ok(right.x>0 && right.y < -60);
     assert.equal(right.x,-left.x);assert.equal(right.y,left.y);
   }
 });
@@ -71,15 +62,119 @@ test('marked shot collapses the sight on impact and preserves the natural charge
   assert.ok(world.vfx.some(v=>v.type==='frontier' && v.style==='impact' && v.marked));
 });
 
-test('each barrage beat creates one damaging round and one cosmetic firing event',()=>{
+test('Vigilant Sense grants fixed area vision and tracks only initially visible or scannable enemies',()=>{
   const {world,a,b}=duel();
-  castAbility(world,a,'E',b);
-  for(let tick=1;tick<=75;tick++){
-    world.elapsedTime=tick*.04;
-    updateAbilityCasts(world);
-    const count=Math.floor((world.elapsedTime+1e-9)*2);
-    assert.equal(world.projectiles.length,count);
-    assert.equal(world.vfx.filter(v=>v.style==='fire').length,count);
-    assert.equal(world.vfx.filter(v=>v.style==='tracer').length,Math.floor((world.elapsedTime+1e-9)*10)-count);
+  world.structures=[];
+  b.x=a.x+800;
+  const late=createMinion('melee',b.team);
+  const hidden=createMinion('melee',b.team);
+  Object.assign(late,{x:a.x+810,y:a.y});
+  Object.assign(hidden,{x:a.x+700,y:a.y,effects:[{type:'invisible',remaining:10}]});
+  world.minions.push(late,hidden);
+  const seen=unit=>visibleTo(world,a.team,unit);
+  assert.ok(!seen(b));
+  assert.ok(castAbility(world,a,'W').ok);
+  assert.ok(seen(b) && !seen(hidden) && !seen(late));
+  assert.ok(!hidden.effects.some(e=>e.type==='revealed'));
+  a.x-=200;
+  b.x+=200;
+  late.x-=11;
+  assert.ok(seen(b) && seen(late));
+  late.x+=11;
+  assert.ok(!seen(late));
+  late.x-=11;
+  world.elapsedTime=5;
+  assert.ok(!seen(late));
+  assert.equal(b.effects.find(e=>e.type==='revealed').remaining,5);
+});
+
+test('Lock-In needs a champion, roots the caster and breaks on range loss',()=>{
+  const {world,a,b}=duel();
+  const m=createMinion('melee',b.team);
+  Object.assign(m,{x:a.x+120,y:a.y});world.minions.push(m);
+  const lock=t=>castAbility(world,a,'E',{targetId:t.id}).ok;
+  b.isPlayer=true;
+  castAbility(world,a,'W');
+  assert.ok(!lock(m));
+  b.x=a.x+576;
+  assert.ok(!lock(b));
+  b.x--;
+  assert.ok(lock(b));
+  const x=a.x;
+  world.issuePlayerMove(x-200,a.y);
+  for(let i=0;i<30;i++) world.step(.01);
+  assert.equal(a.x,x);
+  assert.equal(a.pendingAction.slot,'E');
+  b.x=x+576;
+  world.step(.01);
+  assert.equal(a.pendingAction,null);
+  b.x=x+500;
+  world.elapsedTime=1.3;
+  updateAbilityCasts(world);
+  assert.equal(world.projectiles.length,0);
+});
+
+test('Lock-In homes beyond range after release and hits the nearest interceptor once',()=>{
+  for(const blocked of [false,true]){
+    const {world,a,b}=duel();
+    b.x=a.x+560;
+    castAbility(world,a,'W');
+    assert.ok(castAbility(world,a,'E',{targetId:b.id}).ok);
+    world.elapsedTime=1.24;updateAbilityCasts(world);
+    assert.equal(world.projectiles.length,0);
+    world.elapsedTime=1.25;updateAbilityCasts(world);
+    const [shot]=world.projectiles;
+    assert.equal(shot.speed,1250);
+    assert.equal(shot.damage,75+.75*computeUnitStats(a).attackDamage);
+    world.elapsedTime+=.08;
+    updateProjectiles(world,.08,onAbilityProjectileHit);
+    assert.equal(shot.x,a.x+100);
+    b.x+=190;b.y+=130;
+    const near=createMinion('melee',b.team),far=createMinion('melee',b.team);
+    Object.assign(near,{x:shot.x+100,y:a.y+20});
+    Object.assign(far,{x:shot.x+200,y:a.y+40});
+    if(blocked)world.minions.push(far,near);
+    const hp=b.hp;
+    world.elapsedTime+=.6;
+    updateProjectiles(world,.6,onAbilityProjectileHit);
+    assert.deepEqual([...shot.hitIds],[blocked?near.id:b.id]);
+    assert.equal(b.hp<hp,!blocked);
+    assert.equal(world.projectiles.length,0);
   }
+});
+
+test('Lock-In scales at all ranks and stun clears the pose and pending shot',()=>{
+  for(let rank=1;rank<=5;rank++){
+    const {world,a,b}=duel();
+    a.ranks.E=rank;
+    assert.ok(castAbility(world,a,'E',{targetId:b.id}).ok);
+    assert.equal(a.cooldowns.E,17-1.5*(rank-1));
+    assert.equal(a.mana,1000-65-5*(rank-1));
+    world.elapsedTime=1.25;
+    updateAbilityCasts(world);
+    assert.equal(world.projectiles[0].damage,75+40*(rank-1)+.75*computeUnitStats(a).attackDamage);
+  }
+  const {world,a,b}=duel();
+  castAbility(world,a,'E',{targetId:b.id});
+  applyTimedEffect(a,{type:'stun',remaining:.1},b);
+  assert.equal(a.pendingAction,null);
+  assert.equal(a.visualEvent,null);
+  world.elapsedTime=1.25;
+  updateAbilityCasts(world);
+  assert.equal(world.projectiles.length,0);
+});
+
+test('Vigilant Sense expires with its tags after five seconds in the simulation',()=>{
+  const {world,a,b}=duel();
+  world.structures=[];
+  b.isPlayer=true;
+  b.x=a.x+700;
+  castAbility(world,a,'W');
+  b.x+=150;
+  for(let i=0;i<99;i++)world.step(.05);
+  assert.ok(visibleTo(world,a.team,b));
+  assert.equal(world.zones.length,1);
+  world.step(.05);
+  assert.equal(world.zones.length,0);
+  assert.ok(!visibleTo(world,a.team,b));
 });

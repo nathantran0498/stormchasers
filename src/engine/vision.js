@@ -1,10 +1,13 @@
 export function visionSources(world, team) {
-  return [...world.champions,...world.structures,...world.minions].filter(unit =>
+  const allies = [...world.champions,...world.structures,...world.minions].filter(unit =>
     unit.alive && !unit.possession && (unit.team === team ||
       unit.controllerId && world.findUnitById(unit.controllerId)?.team === team));
+  const scans = (world.zones ?? []).filter(z => z.kind==='survey' && z.team===team &&
+    world.elapsedTime < z.spawnedAt + z.duration - 1e-9);
+  return allies.concat(scans);
 }
 
-export const sightRadius = unit => unit.kind === 'minion' ? 300 : 400;
+export const sightRadius = unit => unit.kind === 'survey' ? unit.radius : unit.kind === 'minion' ? 300 : 400;
 
 export function visibleTo(world, team, unit, sources) {
   if (!unit) return false;

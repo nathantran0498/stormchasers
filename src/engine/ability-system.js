@@ -5,7 +5,7 @@ import { visibleTo } from '../engine/vision.js';
 
 import { castFreya, fireboltHit, tickField } from './freya.js';
 import { castAzzann } from './azzann.js';
-import { castLesley, updateBarrage } from './lesley.js';
+import { castLesley } from './lesley.js';
 import { releaseCiara } from './ciara.js';
 import { releaseVerosa } from './verosa.js';
 import { trackMission } from './mission-stats.js';
@@ -78,7 +78,6 @@ export function canCastAbility(world, champion, slot, payload = {}) {
   const rank = champion.ranks[slot];
   if (rank <= 0) return { ok: false, reason: 'unlearned' };
   if (champion.championId==='lesley') {
-    if (champion.barrage) return {ok:slot==='E' && world.elapsedTime-champion.barrage.start>=1.5, reason:'channel'};
     if (slot==='R' && isImmobilized(champion)) return {ok:false,reason:'rooted'};
     if (slot==='R' && world.elapsedTime < champion.dashUntil) return {ok:world.elapsedTime>=champion.dashAfter,reason:'recast'};
   }
@@ -133,10 +132,6 @@ function triggerCastEquipment(world, champion) {
 export function castAbility(world, champion, slot, payload = {}) {
   const check = canCastAbility(world, champion, slot, payload);
   if (!check.ok) return check;
-  if (champion.championId==='lesley' && slot==='E' && champion.barrage) {
-    champion.barrage=null;
-    return {ok:true};
-  }
   const freeDash=champion.championId==='lesley' && slot==='R' && world.elapsedTime<champion.dashUntil;
   if (champion.championId === 'arin' && slot === 'E' && champion.phantom) {
     cancelPendingAction(champion);
@@ -189,14 +184,22 @@ export function castAbility(world, champion, slot, payload = {}) {
 export function updateAbilityCasts(world) {
   for (const champion of world.champions) {
     if (world.phase !== 'playing') return;
-    updateBarrage(world,champion);
     const action = champion.pendingAction;
-    if (action?.kind !== 'ability' || world.elapsedTime + 1e-9 < action.releaseAt) continue;
+    if (action?.kind !== 'ability') continue;
+    const ab = champion.def.abilities[action.slot];
+    if (ab.maintainRange) {
+      const target = world.findUnitById(action.payload.targetId);
+      if (!canTargetUnit(world,champion,target) || dist(champion,target)>ab.range) {
+        cancelPendingAction(champion);
+        continue;
+      }
+      champion.facing = angleBetween(champion,target);
+    }
+    if (world.elapsedTime + 1e-9 < action.releaseAt) continue;
     cancelPendingAction(champion);
     if (!champion.alive || isActionLocked(champion)) continue;
-    const ab = champion.def.abilities[action.slot];
     const butcheringLeap = champion.championId === 'slayther' && action.slot === 'R';
-    // Range is checked at cast start. Only target validity matters at release.
+    // Ordinary targeted casts retain their initial range check. Sustained locks were validated above.
     if (action.payload.targetId && !butcheringLeap) {
       const target = world.findUnitById(action.payload.targetId);
       if (ab.targetType===TARGET_TYPES.UNIT_ALLY_CHAMPION) {
@@ -528,6 +531,8 @@ export function onAbilityProjectileHit(world, proj, target, owner) {
   if (proj.abilityKey==='freya_Q') return fireboltHit(world,owner,target,proj.damage);
   if (proj.abilityKey?.startsWith('lesley_')) {
     dealDamage(world,owner,target,proj.damage,DAMAGE_TYPES.PHYSICAL,{slot:proj.abilityKey.slice(-1)});
+    if (proj.abilityKey==='lesley_E') world.pushVfx({type:'frontier',style:'impact',x:target.x,y:target.y,
+      height:target.kind==='champion'?44:22,duration:.32});
     if (proj.abilityKey==='lesley_Q' && target.alive) {
       owner.markedTarget=target.id;
       owner.markedUntil=world.elapsedTime+owner.def.abilities.Q.markDuration;
@@ -598,6 +603,10 @@ export function updateZones(world, dt) {
     const zoneDt = Math.min(dt, Math.max(0, world.elapsedTime - (z.spawnedAt ?? -Infinity)));
     z.elapsed += zoneDt;
     z.tickAccum += zoneDt;
+    if (z.kind==='survey') {
+      if (world.elapsedTime < z.spawnedAt + z.duration - 1e-9) nextZones.push(z);
+      continue;
+    }
     if (z.kind === 'pyromanic_field') {
       while (z.tickAccum >= 1 - 1e-9) {
         tickField(world, z);

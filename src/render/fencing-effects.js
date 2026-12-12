@@ -197,7 +197,7 @@ export function drawFencingStance(ctx,world,c,pose) {
   const guard=c.effects.find(e=>e.type==='retorquere');
   const dash=c.fencingDash;
   const action=c.pendingAction;
-  const angle=guard?.angle ?? c.facing;
+  const angle=dash ? Math.atan2(dash.y-dash.fromY,dash.x-dash.fromX) : guard?.angle ?? c.facing;
   ctx.save();ctx.translate(c.x,c.y-57);
   ctx.rotate(Math.atan2(Math.sin(angle)*GROUND_Y_SCALE,Math.cos(angle)));
   if (guard) {
@@ -225,11 +225,20 @@ export function drawFencingStance(ctx,world,c,pose) {
   ctx.restore();
   if (!pose?.blade) return;
   const tip = {x:c.x+pose.blade.x,y:c.y+pose.blade.y};
-  if (pose.thrustTrail && pose.lastTip && world.elapsedTime-pose.lastTip.time<.12) {
-    ctx.beginPath();ctx.moveTo(pose.lastTip.x,pose.lastTip.y);ctx.lineTo(tip.x,tip.y);
-    stroke(ctx,silver,1.1);
+  const sweep=pose.thrustTrail || dash || c.visualEvent?.slot==='E' || c.visualEvent?.retort;
+  const previous=pose.lastTip;
+  if (sweep && previous?.direction===pose.direction && world.elapsedTime-previous.time<.12) {
+    const ribbon=ctx.createLinearGradient(previous.x,previous.y,tip.x,tip.y);
+    ribbon.addColorStop(0,'#b9275000');
+    ribbon.addColorStop(.55,'#f7597a95');
+    ribbon.addColorStop(1,'#fff6df');
+    ctx.beginPath();ctx.moveTo(previous.x,previous.y);ctx.lineTo(tip.x,tip.y);
+    stroke(ctx,ribbon,3.2);
+    stroke(ctx,silver,1);
+    glint(ctx,tip.x,tip.y,dash ? 5 : 3);
   }
-  pose.lastTip = {...tip,time:world.elapsedTime};
+  pose.lastTip = {...tip,time:world.elapsedTime,direction:pose.direction};
+  if (action?.slot==='R') glint(ctx,tip.x,tip.y,2+5*(1-(action.releaseAt-world.elapsedTime)/c.def.abilities.R.castTime));
   if (action?.slot==='Q') glint(ctx,tip.x,tip.y,2+4*Math.max(0,1-(action.releaseAt-world.elapsedTime)/c.def.abilities.Q.castTime));
 
 }

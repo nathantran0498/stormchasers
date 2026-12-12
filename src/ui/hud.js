@@ -376,11 +376,9 @@ export class HudUI {
     for (const slot of ['Q', 'W', 'E', 'R']) {
       const rank = player.ranks[slot];
       const dashAgain = slot==='R' && world.elapsedTime < player.dashUntil;
-      const ceaseFire = slot==='E' && player.barrage;
       const cd = dashAgain ? Math.max(0,player.dashAfter-world.elapsedTime) :
-        ceaseFire ? Math.max(0,player.barrage.start+1.5-world.elapsedTime) :
         slot === 'E' && player.phantom ? 0 : player.cooldowns[slot];
-      const cost = dashAgain || ceaseFire ? 0 : getAbilityCost(player, slot);
+      const cost = dashAgain ? 0 : getAbilityCost(player, slot);
 
       const rankUpBtn = this.root.querySelector(`[data-rankup="${slot}"]`);
       if (rankUpBtn) {
@@ -398,7 +396,7 @@ export class HudUI {
       castBtn.classList.toggle('is-aiming', this.uiState.pendingCastSlot === slot);
 
       if (rank > 0) {
-        costEl.textContent = dashAgain ? (cd>0?'WAIT':'RECAST') : ceaseFire ? 'STOP' : slot === 'E' && player.phantom ? 'SWAP' : `${cost}`;
+        costEl.textContent = dashAgain ? (cd>0?'WAIT':'RECAST') : slot === 'E' && player.phantom ? 'SWAP' : `${cost}`;
         const toggle=player.championId==='azzann' && slot==='W';
         if(toggle)costEl.textContent=player.auraNext?'ON':'OFF';
         costEl.classList.toggle('hidden',player.def.resourceType==='None' && !toggle);
