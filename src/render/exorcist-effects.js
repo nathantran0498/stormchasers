@@ -1,3 +1,4 @@
+import { BARNARD_HEIGHT, barnardHand, AMULET_RELEASE } from './barnard-motion.js';
 import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
 import { GROUND_Y_SCALE } from './projection.js';
 import { RITUAL_FX } from '../../assets/sprites/visual-assets.js';
@@ -22,7 +23,10 @@ function paper(ctx,x,y,size,turn,tilt,opacity=1) {
 
 export function drawAmulet(ctx,p) {
   const travel=p.traveled, release=Math.max(0,1-travel/105);
-  const x=p.x+(p.vx<0?-1:1)*42*release, y=p.y-(47+45*release)/GROUND_Y_SCALE;
+  const [hx,hy] = barnardHand(AMULET_RELEASE);
+  const scale = getChampionDrawHeight('barnard') / BARNARD_HEIGHT;
+  const x = p.x + (p.vx < 0 ? -1 : 1)*hx*scale*release;
+  const y = p.y + (hy*scale*release - 47*(1-release))/GROUND_Y_SCALE;
   const angle=Math.atan2(p.vy*GROUND_Y_SCALE,p.vx);
   ctx.save();ctx.translate(x,y);ctx.scale(1,1/GROUND_Y_SCALE);ctx.rotate(angle);
   const tail=Math.min(72,travel*.7);
@@ -87,27 +91,15 @@ export function drawBlightMark(ctx,x,y,remaining) {
   ctx.restore();
 }
 
-// Knuckles in the 200 x 180 atlas, before facing, lift and pose blending.
-const fists=[
-  [[84,116],[86,115],[83,113],[83,113],[81,116],[81,116]],
-  [[82,107],[94,104],[100,100],[156,63],[152,66],[148,76],[138,86],[71,99]],
-  [[95,84],[91,83],[165,69],[177,60],[159,64],[96,84]],
-  [[93,98],[114,70],[147,56],[157,54],[133,78],[89,108]],
-  [[74,125],[67,105],[65,79],[76,55],[73,101],[111,138]],
-  [[83,107],[75,102],[87,95],[104,87],[118,122],[89,107]],
-  [[110,94],[42,75],[45,69],[31,58],[53,87],[117,92]],
-  [[116,73],[106,47],[93,27],[103,103],[88,127],[83,103]],
-  [[85,108],[71,99],[81,91],[83,122],[85,148],[83,136]],
-];
-
-export function drawRitualFist(ctx,c,time,left,top,row,frame,next,mix) {
+export function drawRitualFist(ctx,c,time,tile) {
   const charges=c.fortifiedHits??0;
   const buff=c.effects.find(e=>e.type==='reciprocate');
-  const priming=row===3 && c.pendingAction?.slot==='Q';
-  if ((!charges && !buff && !priming) || !fists[row]) return;
-  const a=fists[row][frame], b=fists[row][next];
+  const priming=c.pendingAction?.slot==='Q';
+  if (!charges && !buff && !priming) return;
+  const hand = barnardHand(tile);
+  if (!hand) return;
   ctx.save();
-  ctx.translate(left+a[0]+mix*(b[0]-a[0]),top+a[1]+mix*(b[1]-a[1]));
+  ctx.translate(...hand);
   if(priming) {
     const progress=1-(c.pendingAction.releaseAt-time)/c.def.abilities.Q.castTime;
     halo(ctx,12+progress*19,'#ff902ea8');

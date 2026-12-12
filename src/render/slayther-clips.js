@@ -1,65 +1,60 @@
-import { drawIronGrip } from './axe-effects.js';
-import { SLAYTHER_ACTIONS } from '../../assets/sprites/visual-assets.js';
 import { CHAMPION_ACTION_ROWS as rows } from './champion-animation.js';
 
-// Grip centre in each 320px atlas cell, before mirroring, lift and frame blending.
-const grips = [
-  [133,199],[131,199],[131,198],[131,200], [143,197],[153,196],[162,199],[162,201],
-  [145,201],[131,190],[118,174],[129,137],[143,142],[143,152],[198,149],[208,158],
-  [219,182],[219,205],[187,210],[135,205], [139,194],[136,186],[133,187],[133,193],
-  [131,141],[145,130],[158,123],[165,132],[172,132],[141,149],[172,188],[204,150],
-  [205,143],[165,197], [126,208],[126,208],[126,208],[126,208],[126,208],[126,208],
-  [124,209],[124,209],[124,209],[124,209], [157,202],[141,198],[142,173],[146,146],
-  [157,124],[150,132],[159,113],[149,88],[159,88],[147,120],[174,209],[180,231],
-  [181,235],[170,229], [139,201],[135,208],[134,214],[133,218],
-];
+// The neutral body spans 144 pixels. The axe, cape and leap occupy the
+// surrounding padding and never affect the scale or ground anchor.
+export const SLAYTHER_HEIGHT = 144;
+const clips = {
+  [rows.attack]: [30, 39],
+  [rows.Q]: [50, 61],
+  [rows.W]: [70, 76],
+  [rows.E]: [90, 100],
+};
 
-const attack = { start: 8, count: 12, contact: 6 };
-const spin = { start: 20, count: 14, contact: 7 };
-const roar = { start: 34, count: 10, contact: 5 };
-
-function advance(age, duration, count) {
-  return Math.min(count - 1, Math.floor(Math.max(0, age) / duration * count));
+function frame(age, duration, count) {
+  return Math.min(count - 1, Math.floor(Math.max(0, age) * count / duration + 1e-7));
 }
 
-export function drawSlaytherClip(ctx, state, row, time, unit, stride) {
-  if (state.row !== row) state.clipStart = time;
-  const clock = Math.floor(Math.max(0, time - state.clipStart) * 25 + 1e-7) / 25;
+export function slaytherTile(state, unit, row, time, stride) {
+  if (state.row !== row) state.actionStart = time;
+  const elapsed = time - (state.actionStart ?? time);
+  if (row === rows.idle) return frame(elapsed % 2.4, 2.4, 8);
+  if (row === rows.run) return 10 + frame(stride % 1, 1, 20);
+  if (row === rows.stun) return 130 + frame(elapsed % 1.2, 1.2, 20);
   const event = unit.visualEvent;
   const age = time - (event?.time ?? time);
-  let tile;
+  if (row === rows.death) return 150 + frame(age, 1, 20);
+  if (row === rows.hit) return 130 + frame(Math.sin(Math.PI * age / event.duration), 1, 6);
   if (row === rows.R) {
-    if (unit.activeLeap) {
-      tile = 44 + 6 + advance(unit.activeLeap.elapsed, unit.activeLeap.duration, 5);
-    } else if (event.phase === 'landing') {
-      tile = 44 + 11 + advance(age, event.duration, 3);
-    } else {
-      tile = 44 + advance(age, event.windup ?? event.duration, 6);
-    }
-  } else if ([rows.attack, rows.Q, rows.E].includes(row)) {
-    const clip = row === rows.Q ? spin : row === rows.E ? roar : attack;
-    const windup = event.phase === 'windup';
-    tile = clip.start + (windup ? advance(age, event.windup, clip.contact)
-      : clip.contact + advance(age, event.duration, clip.count - clip.contact));
-  } else if (row === rows.W) {
-    // W readies the weapon. The subsequent attack event owns the actual swing.
-    tile = attack.start + (event.phase === 'windup' ? 0 : 1);
-  } else if (row === rows.run) {
-    tile = 4 + Math.floor(stride * 4) % 4;
-  } else if (row === rows.death) {
-    tile = 62 + advance(age, .8, 4);
-  } else if (row === rows.stun || row === rows.hit) {
-    tile = 58 + Math.floor(clock * 5) % 4;
-  } else {
-    tile = Math.floor(clock / .6 + 1e-7) % 4;
+    const leap = unit.activeLeap;
+    if (leap) return 118 + frame(leap.elapsed, leap.duration, 6);
+    if (event.phase === 'landing') return 124 + frame(age, event.duration, 6);
+    return 110 + frame(age, event.windup ?? event.duration, 8);
   }
-  ctx.clearRect(0, 0, 320, 320);
-  ctx.drawImage(SLAYTHER_ACTIONS.image, tile % 8 * 320, Math.floor(tile / 8) * 320, 320, 320, 0, 0, 320, 320);
-  const buff = unit.alive && unit.effects.find(e => e.type==='slaytherW');
-  if (buff && grips[tile]) {
-    const [x,y] = grips[tile];
-    drawIronGrip(ctx,x,y,unit.def.abilities.W.buffDuration-buff.remaining);
-  }
-  return row === rows.idle ? { left: 91, top: 95, width: 138, height: 193 }
-    : { left: 0, top: 0, width: 320, height: 320 };
+  const [start, contact] = clips[row];
+  return event.phase === 'windup'
+    ? start + frame(age, event.windup, contact - start)
+    : contact + frame(age, event.duration, start + 20 - contact);
+}
+
+// Hand positions in the 160 x 180 registration window. W remains active
+// while moving, casting other abilities and winding up the empowered swing.
+const grips = [
+  ...Array(10).fill([44,103]),
+  [63,112],[60,111],[59,113],[59,112],[57,110],[58,108],[61,106],[63,104],[63,103],[64,103],
+  [64,105],[66,107],[66,109],[64,109],[65,110],[68,110],[69,109],[68,108],[68,109],[68,110],
+  [45,103],[45,103],[35,94],[27,86],[27,80],[25,67],[28,57],[28,49],[34,45],[95,96],
+  [116,107],[106,126],[102,126],[88,111],[67,108],[55,106],[53,103],[47,102],[46,103],[45,103],
+  [48,105],[57,116],[42,117],[40,118],[41,109],[58,83],[60,63],[65,46],[65,46],[62,51],
+  [47,67],[37,72],[38,85],[49,90],[68,100],[72,115],[84,127],[78,116],[67,103],[49,104],
+  [44,107],[40,108],[47,105],[51,100],[55,101],[54,93],[55,87],[60,84],[62,77],[62,77],
+  [63,79],[56,84],[55,89],[57,92],[54,95],[51,104],[48,105],[43,106],[43,107],[42,106],
+  ...Array(20).fill([44,105]),
+  [46,105],[44,107],[45,107],[40,100],[37,97],[34,94],[59,64],[63,54],[66,47],[64,41],
+  [56,36],[60,36],[60,32],[71,39],[86,125],[77,133],[78,130],[68,115],[55,106],[49,105],
+  ...Array.from({length:20}, (_,i)=>[45,106+Math.round(12*Math.sin(Math.PI*i/19))]),
+];
+
+export function axeGrip(tile) {
+  const [x,y] = grips[tile];
+  return [80+x,y-170];
 }

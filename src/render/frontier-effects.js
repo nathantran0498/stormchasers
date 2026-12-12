@@ -194,7 +194,7 @@ export function drawLockOn(ctx,world,states,casters) {
     ctx.translate(target.x,target.y);
     const pose=states.get(caster);
     if(world.champions.includes(caster) && pose) {
-      const tip=lockTip(pose.arinFrame,pose.direction);
+      const tip=lockTip(pose.lesleyTile,pose.direction);
       const x=caster.x-target.x+tip.x,y=(caster.y-target.y)*GROUND_Y_SCALE+tip.y;
       const line=[[x,y],[0,-h*.46]];
       stroke(ctx,line,'#7a1106aa',3.6);stroke(ctx,line,'#ff5027',2);

@@ -403,13 +403,15 @@ export class WorldRenderer {
     ctx.save();
     if (c.championId==='verosa' && c.pendingAction?.slot==='R') {
       const progress=1-Math.max(0,c.pendingAction.releaseAt-world.elapsedTime)/c.def.abilities.R.castTime;
-      ctx.translate(c.x,c.y); ctx.scale(1,1-.08*Math.sin(Math.PI*progress)); ctx.translate(-c.x,-c.y);
       ctx.filter='brightness('+(1+.42*progress)+')';
     }
     if(c.championId==='lesley') drawTempoBuff(ctx,c,world.elapsedTime);
     this.championSprite.draw(ctx, world, c);
     ctx.restore();
-    if (c.alive && c.championId==='verosa') drawRadiantStatus(ctx,c,world.elapsedTime,this.championSprite.states.get(c)?.direction ?? 1);
+    if (c.alive && c.championId==='verosa') {
+      const pose = this.championSprite.states.get(c);
+      drawRadiantStatus(ctx,c,world.elapsedTime,pose?.direction ?? 1,pose?.verosaTile);
+    }
     drawVoidBody(ctx,c,world,this.championSprite.states.get(c));
     drawRitualStatus(ctx,c,height,world.elapsedTime);
     if(c.championId==='antares') drawTempleArmor(ctx,world,c,this.championSprite);
@@ -464,7 +466,9 @@ export class WorldRenderer {
     const w = 84;
     const x = c.x - w / 2;
     const height = getChampionDrawHeight(c.championId);
-    const y = c.y - height - (c.championId==='lucius' ? 32 : c.championId === 'freya' ? 24 : 12);
+    const leapLift = c.championId === 'slayther' && c.activeLeap
+      ? this.championSprite.states.get(c)?.poseLift ?? 0 : 0;
+    const y = c.y - leapLift - height - (c.championId==='lucius' ? 32 : c.championId === 'freya' ? 24 : 12);
 
     const action = c.pendingAction;
     if (action && c.visualEvent?.windup) {
@@ -579,11 +583,11 @@ export class WorldRenderer {
     }
     for (const projectile of world.projectiles) {
       if(projectile.abilityKey==='lesley_Q')drawSeekingTrail(ctx,projectile);
-      if (projectile.abilityKey==='lucius_E') drawGoldClaw(ctx,projectile);
+      if (projectile.abilityKey==='lucius_E') drawGoldClaw(ctx,projectile,world.champions.find(c=>c.id===projectile.ownerId));
       else if (projectile.abilityKey==='barnard_Q') drawAmulet(ctx,projectile);
       else if (projectile.abilityKey==='antares_Q') drawSpearhook(ctx,projectile,world.champions.find(c=>c.id===projectile.ownerId),world.elapsedTime);
       else if (projectile.abilityKey?.startsWith('arin_')) drawShadowProjectile(ctx,world,projectile,this.championSprite.states.get(world.champions.find(c=>c.id===projectile.ownerId)));
-      else drawCombatProjectile(ctx, world, projectile);
+      else drawCombatProjectile(ctx, world, projectile, this.championSprite.states);
     }
   }
 
@@ -595,7 +599,7 @@ export class WorldRenderer {
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      if (v.type==='lucius') drawLuciusEvent(ctx,world,v,t);
+      if (v.type==='lucius') drawLuciusEvent(ctx,world,v,t,this.championSprite.states);
       else if (v.type==='inferno' || (v.type==='impact' && v.style==='freya')) drawInfernoEvent(ctx,world,v,t);
       else if(v.type==='void')drawVoidBurst(ctx,world,v,t);
       else if (v.type==='frontier') drawFrontierEvent(ctx,v,t);

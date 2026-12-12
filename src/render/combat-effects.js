@@ -1,3 +1,5 @@
+import { REEVA_HEIGHT } from './reeva-motion.js';
+import { rifleMuzzle } from './reeva-rifle.js';
 import { drawHookStrike } from './temple-effects.js';
 import { drawFireball } from './inferno.js';
 import {drawFrontierRound} from './frontier-effects.js';
@@ -15,13 +17,6 @@ import { MINION_SIZE_RANGE_SCALE } from '../data/constants.js';
 
 const TAU = Math.PI * 2;
 
-// Release drawing in reeva-chemist.webp: bore (184,55), feet (120,216),
-// neutral silhouette 191 px tall. Offsets are in upright artwork space.
-function rifleMuzzle(facing) {
-  const scale = getChampionDrawHeight('reeva') / 191;
-  const side = Math.cos(facing) < 0 ? -1 : 1;
-  return { x: side * 64 * scale, y: -161 * scale };
-}
 
 function hitHeight(kind, championId) {
   if (kind === 'structure') return 65;
@@ -29,14 +24,14 @@ function hitHeight(kind, championId) {
   return getChampionDrawHeight(championId) * .36;
 }
 
-export function drawCombatProjectile(ctx, world, projectile) {
+export function drawCombatProjectile(ctx, world, projectile, poses) {
   if (projectile.kind === 'frostWave') {
     drawFrostWave(ctx, projectile);
     return;
   }
   const owner = world.findUnitById(projectile.ownerId);
   const target = world.findUnitById(projectile.targetId);
-  if (owner?.championId === 'freya') return drawFireball(ctx,world,projectile,target);
+  if (owner?.championId === 'freya') return drawFireball(ctx,world,projectile,target,poses?.get(owner)?.direction);
   const caster = (projectile.minionType ?? owner?.minionType) === 'caster';
   const siege = (projectile.minionType ?? owner?.minionType) === 'siege';
   const ice = owner?.championId === 'annalita';
@@ -54,7 +49,7 @@ export function drawCombatProjectile(ctx, world, projectile) {
   const launchHeight = owner?.structureKind === 'turret' ? TURRET_DRAW_HEIGHT * .625 : owner?.kind === 'structure' ? 125 : owner?.kind === 'minion' ? 27 * MINION_SIZE_RANGE_SCALE : getChampionDrawHeight(owner?.championId) * 0.36;
   const socket = rifle ? lesleyMuzzle(projectile.abilityKey,projectile.launchFacing) : ice ? frostSocket(getChampionDrawHeight('annalita'),
     Math.cos(projectile.launchFacing ?? owner.facing) < 0 ? -1 : 1)
-    : chemical ? rifleMuzzle(projectile.launchFacing ?? owner.facing) : caster ? staffTip(projectile.launchFacing ?? owner?.facing ?? 0) : siege
+    : chemical ? rifleMuzzle(projectile.launchFacing ?? owner.facing, projectile.abilityKey) : caster ? staffTip(projectile.launchFacing ?? owner?.facing ?? 0) : siege
       ? siegeMuzzle(projectile.launchFacing ?? 0) : null;
   const targetHeight = hitHeight(target?.kind, target?.championId);
 
@@ -235,10 +230,13 @@ export function drawAbilityEffect(ctx, effect, progress) {
   } else if (key === 'reeva_W') {
     ctx.restore();
     ctx.save();
-    const x = effect.x + (effect.targetX - effect.x) * progress;
+    // The open hand on the release tile is 48 px forward and 126 above the feet.
+    const scale = getChampionDrawHeight('reeva') / REEVA_HEIGHT;
+    const startX = effect.x + (Math.cos(effect.angle) < 0 ? -48 : 48) * scale;
+    const x = startX + (effect.targetX - startX) * progress;
     const y = effect.y + (effect.targetY - effect.y) * progress;
     keepArtworkUpright(ctx, x, y);
-    ctx.translate(x, y - 40 - Math.sin(progress * Math.PI) * 85);
+    ctx.translate(x, y - 126 * scale * (1 - progress) - Math.sin(progress * Math.PI) * 62);
     ctx.rotate(progress * TAU);
     ctx.fillStyle = '#dba747';
     ctx.strokeStyle = '#ffe5ac';
@@ -388,7 +386,7 @@ export function drawMuzzleFlash(ctx, effect, progress) {
   const height = getChampionDrawHeight(effect.championId);
   const socket = effect.championId === 'annalita'
     ? frostSocket(height, Math.cos(effect.angle) < 0 ? -1 : 1)
-    : effect.championId === 'lesley' ? lesleyMuzzle(effect.abilityKey,effect.angle) : effect.championId === 'reeva' ? rifleMuzzle(effect.angle) : { x: 0, y: -height * .36 };
+    : effect.championId === 'lesley' ? lesleyMuzzle(effect.abilityKey,effect.angle) : effect.championId === 'reeva' ? rifleMuzzle(effect.angle,effect.abilityKey) : { x: 0, y: -height * .36 };
   ctx.translate(effect.x + socket.x, effect.y + socket.y);
   clipEffectDisk(ctx, 0, 0, 28);
   if (effect.championId === 'reeva') {

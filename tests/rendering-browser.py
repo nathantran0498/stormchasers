@@ -42,7 +42,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=Path.
           const montage=document.createElement('canvas'); montage.width=1280; montage.height=1152;
           const mc=montage.getContext('2d'); mc.fillStyle='#1b2730';mc.fillRect(0,0,1280,1152);
           let poses=0;
-          for(const [heroIndex,[id,sheet]] of Object.entries(Object.entries({annalita:assets.ANNALITA_SHEET,slayther:assets.SLAYTHER_SHEET,reeva:assets.REEVA_SHEET}))) {
+          for(const [heroIndex,[id,sheet]] of Object.entries(Object.entries({annalita:assets.ANNALITA_SHEET}))) {
             const frames=prepareChampionFrames(sheet.image,id);
             assert(frames.length===100,id+' frame count');
             for(let row=0;row<10;row++) {
@@ -60,6 +60,29 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=Path.
               assert(hashes.size===10,id+' duplicate poses in action '+row);
             }
           }
+          for(const [index,id,atlas] of [[1,'Slayther',assets.SLAYTHER_ACTIONS.image],[2,'Reeva',assets.REEVA_ACTIONS.image]]){
+            assert(atlas.naturalWidth===3200 && atlas.naturalHeight===4080,id+' atlas dimensions');
+            const tile=document.createElement('canvas');
+            tile.width=320;tile.height=240;
+            const tc=tile.getContext('2d',{willReadFrequently:true}), seen=new Set();
+            for(let i=0;i<170;i++){
+              if(i===8||i===9)continue;
+              tc.clearRect(0,0,320,240);
+              tc.drawImage(atlas,i%10*320,Math.floor(i/10)*240,320,240,0,0,320,240);
+              const pixels=new Uint32Array(tc.getImageData(0,0,320,240).data.buffer);
+              let hash=0, count=0;
+              for(let j=0;j<pixels.length;j++){
+                if((pixels[j]>>>24)<32)continue;
+                assert(j%320!==0&&j%320!==319&&j>=320&&j<320*239,id+' clipped '+i);
+                hash=Math.imul(hash^pixels[j],16777619);
+                count++;
+              }
+              assert(count>1200&&!seen.has(hash),id+' empty or duplicate '+i);
+              seen.add(hash);poses++;
+              const row=[10,30,150].findIndex(start=>i>=start&&i<start+20);
+              if(row>=0&&i%2===0)mc.drawImage(tile,((i-10)%20)/2*128,(index*3+row)*128,128,96);
+            }
+          }
           montage.id='animation-proof'; document.body.append(montage);
           const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
           const ctx=canvas.getContext('2d');
@@ -73,18 +96,38 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=Path.
             assert(painted>0,name+' invisible');
           }
           let bounds=0;
+          // Iron Discipline is a sprite buff attached to the hand, not an AoE.
+          const {ChampionSprite}=await import('/src/render/champion-sprite.js');
+          const {GameWorld}=await import('/src/engine/game-world.js');
+          const {axeGrip}=await import('/src/render/slayther-clips.js');
+          const world=new GameWorld({playerChampionId:'slayther',enemyChampionId:'reeva'});
+          const actor=world.player, sprite=new ChampionSprite();
+          actor.visualEvent={type:'cast',slot:'W',phase:'release',time:0,duration:.3};
+          for(const age of [0,.05,.15,.25,.5]){
+            world.elapsedTime=age;
+            actor.effects=[];
+            sprite.draw(ctx,world,actor);
+            const [gx,gy]=axeGrip(sprite.states.get(actor).slaytherTile);
+            const sample=()=>sprite.blendContext.getImageData(gx-8,288+gy-8,16,16).data;
+            const base=sample();
+            actor.effects=[{type:'slaytherW',remaining:actor.def.abilities.W.buffDuration-age}];
+            sprite.draw(ctx,world,actor);
+            assert(sample().some((v,i)=>v>base[i]+10),'Slayther W missing at grip');
+            bounds++;
+          }
           for(const t of [0.01,0.25,0.5,0.75,0.99]) {
             for(const style of ['annalita','slayther','reeva']) {
-              verify(c=>drawImpact(c,{x:0,y:0,radius:36,style},t),(x,y)=>Math.hypot(x,y+25)<=37.5,'impact '+style);bounds++;
+              const offset=style==='reeva'?25:114*.36;
+              verify(c=>drawImpact(c,{x:0,y:0,radius:36,style,targetKind:'champion',targetChampion:'reeva'},t),(x,y)=>Math.hypot(x,y+offset)<=37.5,'impact '+style);bounds++;
             }
-            for(const abilityKey of ['slayther_Q','slayther_W','slayther_E','slayther_R','reeva_R']) {
+            for(const abilityKey of ['slayther_Q','slayther_E','slayther_R','reeva_R']) {
               verify(c=>drawAbilityEffect(c,{x:0,y:0,radius:190,abilityKey,landing:true},t),(x,y)=>Math.hypot(x,y/sy)<=192,'AoE '+abilityKey);bounds++;
             }
             verify(c=>drawChemicalPool(c,{x:0,y:0,radius:190,elapsed:1+t,duration:5}),(x,y)=>Math.hypot(x,y/sy)<=192,'chemical pool');bounds++;
             verify(c=>drawMeleeSwing(c,{x:0,y:0,radius:130,angle:0,color:'#ffe0a0'},t),(x,y)=>Math.hypot(x,y/sy)<=132,'melee');bounds++;
             for(const empowered of [false,true]) {
               verify(c=>drawMeleeSwing(c,{x:0,y:0,radius:130,angle:1.1,style:'slayther',empowered},t),
-                (x,y)=>Math.hypot(x,y/sy)<=132,'axe sweep');bounds++;
+                (x,y)=>Math.hypot(x,(y+125*.48)/sy)<=132,'axe sweep');bounds++;
             }
             for(const angle of [0,0.7,1.57,2.8]) {
               const dx=Math.cos(angle),dy=Math.sin(angle);

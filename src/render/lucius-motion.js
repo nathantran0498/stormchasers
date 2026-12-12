@@ -1,40 +1,74 @@
-import { CHAMPION_ACTION_ROWS as A, CHAMPION_FRAME_COUNT } from './champion-animation.js';
+import { CHAMPION_ACTION_ROWS as rows } from './champion-animation.js';
 
-// Keep the strike pose tied to simulation release rather than playback speed.
-export function clausePose(unit,time,row,event,age,stride,pig){
-  const phase=stride/CHAMPION_FRAME_COUNT;
-  const form=unit.ascension;
-  const hover=form ? Math.min(1,(time-form.start)/.28,(form.end-time)/.3) : 0;
-  const lift=hover*(15+3*Math.sin(time*4));
-  const pose=(sheetRow,position,advance=0,motion=false,count=motion?4:5)=>{
-    const f=position%1;
-    return {row:sheetRow,position:Math.floor(position)+f*f*(3-2*f),advance,motion,count,lift};
+// The body is measured from boots to crown. Horns and flying coat tails
+// occupy the margins and never affect the scale of either form.
+export const LUCIUS_HEIGHT = 144;
+const clips = {
+  [rows.attack]: [30, 200, 10],
+  [rows.Q]: [50, 280, 11],
+  [rows.W]: [70, 220, 10],
+  [rows.E]: [90, 240, 8],
+};
+
+function frame(progress, count = 20) {
+  return Math.min(count - 1, Math.floor(Math.max(0,progress) * count + 1e-7));
+}
+
+export function ascensionLift(form, time) {
+  if (!form) return 0;
+  const t = Math.max(0, Math.min(1, (time-form.start)/.28, (form.end-time)/.3));
+  return t*t*(3-2*t)*(15+3*Math.sin(time*4));
+}
+
+export function luciusTile(state, unit, row, time, stride) {
+  if (state.row !== row) state.actionStart = time;
+  const elapsed = time - (state.actionStart ?? time);
+  const event = unit.visualEvent;
+  const age = time - (event?.time ?? time);
+  const flying = Boolean(unit.ascension);
+  // Ease into flight once. Cycle only the horizontal poses until braking,
+  // including when a short move is cancelled before reaching full speed.
+  if (flying && (row === rows.run || row === rows.idle)) {
+    const dt = Math.max(0, time - (state.flightTime ?? time));
+    state.flightTime = time;
+    if (row === rows.run) {
+      state.glide = Math.min(1, (state.glide ?? 0) + dt / .28);
+      if (state.glide < 1) return 180 + frame(state.glide, 7);
+      return 187 + Math.round(2 - 2 * Math.cos(Math.max(0, elapsed - .28) * 7));
+    }
+    state.glide = Math.max(0, (state.glide ?? 0) - dt / .28);
+    if (state.glide > 0) return 199 - frame(state.glide, 8);
+  } else {
+    state.glide = 0;
+    state.flightTime = undefined;
+  }
+  if (row === rows.death) return 150 + frame(age);
+  if (row === rows.stun) return (flying ? 260 : 130) + frame(elapsed % 1.2 / 1.2);
+  if (row === rows.hit) return (flying ? 260 : 130) + frame(Math.sin(Math.PI * age / event.duration), 5);
+  if (row === rows.idle) return (flying ? 170 : 0) + frame(elapsed % 2.4 / 2.4, 8);
+  if (row === rows.run) return 10 + frame(stride % 1);
+  const winding = event.phase === 'windup';
+  const t = age / (winding ? event.windup : event.duration);
+  if (row === rows.R) return winding ? 110 + frame(t) : 300 + frame(t,8);
+  const [normal, ascended, release] = clips[row];
+  // Hold the grounded pose through the reveal. Only R changes elevation.
+  if (row === rows.Q && !flying) {
+    if (winding && t < .75) return normal + frame(t / .75, release);
+    if (!winding && t >= .46) return normal + release + frame((t - .46) / .54, 20 - release);
+  }
+  return (flying || row === rows.Q ? ascended : normal)
+    + (winding ? frame(t, release) : release + frame(t, 20 - release));
+}
+
+// Follow the torso as Lucius leans into flight or reaches for a claw strike.
+export function drainChest(state) {
+  const tile = state?.luciusTile;
+  const flight = tile >= 180 && tile < 200
+    ? Math.min(1, (tile - 180) / 8, (200 - tile) / 9) : 0;
+  const strike = tile >= 200 && tile < 220
+    ? Math.max(0, 1 - Math.abs(tile - 211) / 6) : 0;
+  return {
+    x: (state?.direction ?? 1) * (6 + 24 * flight + 12 * strike),
+    height: 91 + (state?.poseLift ?? 0) - 20 * flight - 23 * strike,
   };
-  if(pig) return {...pose(14,row===A.run ? phase*7%5 : 0),lift:0};
-  if(row===A.death) return pose(13,4*Math.min(1,age/.85));
-  if(row===A.stun || row===A.hit){
-    const stunned=row===A.stun;
-    const t=stunned ? .5+.5*Math.sin(time*6) : Math.sin(Math.PI*age/event.duration);
-    return form ? pose(3,stunned ? 2+t : 1-t,0,true) : pose(12,stunned ? 3+t : 2*t);
-  }
-  if(row===A.run) return form ? pose(6,3+Math.sin(time*5)) : pose(0,phase*8%8,0,true,8);
-  if(row===A.idle) return pose(form?5:0,2-2*Math.cos(time*2.6));
-  const winding=event.phase==='windup';
-  const t=Math.min(1,age/(winding ? event.windup : event.duration));
-  const bank=form?5:0;
-  if(row===A.attack){
-    const extension=winding ? t**3 : (1-t)**2;
-    return pose(bank+2,winding ? 3*t**1.7 : 3+t,extension*17);
-  }
-  if(row===A.Q){
-    // Reveal his true face at the peak of the gaze without activating R.
-    const reveal=form || (winding ? t>.75 : t<.46);
-    return pose(reveal?8:3,winding ? 2*t : 2+2*t);
-  }
-  if(row===A.W) return pose(bank+4,winding ? 3*t : 3+t);
-  if(row===A.E){
-    const reach=winding ? t*t : 1-t*t;
-    return pose(form?2:10,(form?3:4)*reach,12*reach,!!form);
-  }
-  return winding ? pose(11,4*t) : pose(5,2*t);
 }

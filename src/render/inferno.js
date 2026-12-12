@@ -1,3 +1,4 @@
+import { freyaHand, fireballOrigin } from './freya-motion.js';
 import { FREYA_FX } from '../../assets/sprites/visual-assets.js';
 import { getChampionDrawHeight, MINION_DRAW_HEIGHT } from '../../assets/sprites/unit-sizes.js';
 import { keepArtworkUpright, GROUND_Y_SCALE } from './projection.js';
@@ -70,16 +71,6 @@ function orb(c,x,y,r,time) {
 }
 
 // Palm centers measured from the foot anchor in each 200 x 180 pose.
-const hands = [
-  [[26,-72],[24,-72],[23,-72],[21,-72],[19,-72],[19,-72]],
-  [[35,-79],[45,-102],[49,-99],[46,-94],[34,-78],[33,-77]],
-  [[42,-69],[44,-95],[57,-119],[60,-119],[43,-95],[35,-68]],
-  [[43,-79],[54,-102],[63,-104],[64,-108],[48,-95],[35,-68]],
-  [[38,-68],[47,-18],[47,-10],[56,-76],[56,-139],[41,-71]],
-  [[41,-72],[28,-94],[25,-116],[24,-116],[44,-94],[42,-72]],
-  [[48,-94],[49,-142],[41,-149],[51,-116],[53,-60],[44,-55]]
-];
-
 let mask;
 function mantle(c,sprite,scale,time) {
   if (!mask) {
@@ -109,15 +100,13 @@ function mantle(c,sprite,scale,time) {
 
 // Already in mirrored sprite coordinates.
 export function drawFreya(c,unit,state,time,sprite,scale,foot) {
-  const row=state.row, poses=hands[row], frame=state.arinFrame;
-  if(poses && (row<2 || unit.pendingAction)){
-    const i=Math.floor(frame), a=poses[i], b=poses[(i+1)%6];
-    const x=(a[0]+(b[0]-a[0])*(frame-i))*scale;
-    const y=(a[1]+(b[1]-a[1])*(frame-i))*scale;
-    const size=row===3?8+10*clamp(frame/3):8;
-    orb(c,x,y,size,time);
-    if(row===5) {
-      const p=clamp(frame/3);
+  const hand = freyaHand(state.freyaTile);
+  if (hand && (state.freyaTile < 30 || unit.pendingAction)) {
+    const x = hand[0] * scale, y = hand[1] * scale;
+    const event = unit.visualEvent;
+    const p = state.freyaTile >= 30 && event?.phase === 'windup' ? clamp((time - event.time) / event.windup) : 0;
+    orb(c,x,y,event?.slot === 'Q' ? 8 + 10*p : 8,time);
+    if (event?.slot === 'E' && p > 0) {
       arc(c,0,-65,32,24,-1.5,tau*p,'#ffb540',1.7,-.48);
       flame(c,x-18*p,y+11*p,8,time);
     }
@@ -206,11 +195,14 @@ function comet(c,x,y,a,r,time) {
   c.restore();
 }
 
-export function drawFireball(c,world,p,target) {
+// Keep the launch side even when Freya turns while the shot is in flight.
+const launchSides = new WeakMap();
+export function drawFireball(c,world,p,target,direction) {
   const big=p.abilityKey==='freya_Q', time=world.elapsedTime;
   const length=target?Math.hypot(target.x-p.startX,target.y-p.startY):p.maxRange;
   const t=clamp(Math.hypot(p.x-p.startX,p.y-p.startY)/max(1,length));
-  const dx=(cos(p.launchFacing)<0?-1:1)*(big?48:45), dy=big?-81:-89;
+  if (!launchSides.has(p)) launchSides.set(p, direction ?? (cos(p.launchFacing)<0 ? -1 : 1));
+  const {dx,dy} = fireballOrigin(big,launchSides.get(p));
   const end=target?-height(target)*.48:-56;
   const x=p.x+dx*(1-t), y=p.y+dy*(1-t)+end*t;
   const a=Math.atan2(((target?.y??p.startY+p.vy*length)-p.startY)*GROUND_Y_SCALE+end-dy,

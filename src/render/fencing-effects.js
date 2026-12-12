@@ -1,4 +1,4 @@
-import { CIARA_BLADE } from '../../assets/sprites/ciara-blade.js';
+import { CIARA_HEIGHT, contactTip } from './ciara-motion.js';
 import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
 import { CIARA_ORNAMENTS, CIARA_BALLROOM } from '../../assets/sprites/visual-assets.js';
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
@@ -127,8 +127,8 @@ export function drawFencingEvent(ctx,e,t) {
       ctx.shadowBlur=6;
     }
     if (e.style==='thrust' && !e.beat) {
-      const [bx,by]=CIARA_BLADE.thrusts[e.variant][3];
-      const scale=getChampionDrawHeight('ciara')/144;
+      const [bx,by]=contactTip(e.variant);
+      const scale=getChampionDrawHeight('ciara')/CIARA_HEIGHT;
       const side=Math.cos(e.direction)<0?-1:1;
       const x=side*Math.min(Math.abs(dx)*.62,bx*scale);
       const y=57+by*scale;
@@ -225,7 +225,7 @@ export function drawFencingStance(ctx,world,c,pose) {
   ctx.restore();
   if (!pose?.blade) return;
   const tip = {x:c.x+pose.blade.x,y:c.y+pose.blade.y};
-  const sweep=pose.thrustTrail || dash || c.visualEvent?.slot==='E' || c.visualEvent?.retort;
+  const sweep=pose.thrustTrail || dash;
   const previous=pose.lastTip;
   if (sweep && previous?.direction===pose.direction && world.elapsedTime-previous.time<.12) {
     const ribbon=ctx.createLinearGradient(previous.x,previous.y,tip.x,tip.y);

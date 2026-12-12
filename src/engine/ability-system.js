@@ -446,7 +446,7 @@ function castReevaQ(world, caster, ab, rank, stats, payload) {
 
   caster.facing = angleBetween(caster, target);
   caster.visualEvent.shotFacing = caster.facing;
-  world.pushVfx({ type: 'muzzle', championId: 'reeva', x: caster.x, y: caster.y,
+  world.pushVfx({ type: 'muzzle', championId: 'reeva', abilityKey: 'reeva_Q', x: caster.x, y: caster.y,
     angle: caster.facing, color: '#e1ff9c', duration: .14 });
   world.projectiles.push(
     createProjectile({

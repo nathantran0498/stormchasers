@@ -1,3 +1,4 @@
+import { ascensionLift, drainChest } from './lucius-motion.js';
 import { LUCIUS_FX } from '../../assets/sprites/visual-assets.js';
 import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
 import { GROUND_Y_SCALE as sy, keepArtworkUpright } from './projection.js';
@@ -103,11 +104,12 @@ export function drawHex(ctx,world,c){
   ctx.restore();
 }
 
-export function drawGoldClaw(ctx,p){
+export function drawGoldClaw(ctx,p,owner){
+  const lift = ascensionLift(owner?.ascension, p.spawnedAt);
   const reach=sat(1-p.traveled/125);
   const angle=Math.atan2(p.vy*sy,p.vx);
   ctx.save();ctx.translate(p.x,p.y);ctx.scale(1,1/sy);
-  ctx.translate((p.vx<0?-1:1)*54*reach,-51-22*reach);
+  ctx.translate((p.vx<0?-1:1)*56*reach,-51-(45+lift)*reach);
   ctx.rotate(angle);
   const trail=Math.min(103,p.traveled);
   art(ctx,7,-trail/2-14,0,trail,48,.92);
@@ -117,31 +119,59 @@ export function drawGoldClaw(ctx,p){
   ctx.restore();
 }
 
-function drain(ctx,v,t,from,to){
+function drain(ctx,v,t,from,to,states){
   const burst=sat(t*1.75);
   art(ctx,5,0,0,64+52*burst,64+52*burst,1-burst**2);
   sparks(ctx,burst,39,9);
-  if(!to?.alive || !v.healed)return;
-  const dx=to.x-from.x, dy=(to.y-from.y)*sy+from.height-84;
-  const u=sat((t-.05)/.83), bend=dx<0?-1:1;
-  // Travel from the victim to the moving chest, trailing two curved strands.
-  const point=(f,side)=>[dx*f,dy*f+Math.sin(Math.PI*f)*(bend*23+side*6*Math.cos(f*TAU*1.6))];
-  for(const side of [-1,1]){
-    const start=Math.max(0,u-.72);
+  // Drain is emitted on damage even when no HP is missing.
+  if (!to?.alive) return;
+  const chest = drainChest(states.get(to));
+  const dx = to.x - from.x + chest.x;
+  const dy = (to.y - from.y) * sy + from.height - chest.height;
+  const u = sat(t / .74);
+  const arc = Math.min(32, Math.hypot(dx,dy) * .16);
+  const point = (f, side) => [
+    dx*f,
+    dy*f + Math.sin(Math.PI*f) * (arc + side*7*Math.sin(f*TAU*1.5 - t*4))
+  ];
+  ctx.save();
+  ctx.globalAlpha = sat((1-t)*5);
+  ctx.lineCap = 'round';
+  const start = Math.max(0, u - .83, (t-.74)/.26);
+  for (const side of [-1,1]) {
     ctx.beginPath();
-    for(let i=0;i<=22;i++)ctx.lineTo(...point(start+(u-start)*i/22,side));
-    const grad=ctx.createLinearGradient(...point(start,side),...point(u,side));
-    grad.addColorStop(0,'#ff9c1600');grad.addColorStop(.7,'#ffb323');grad.addColorStop(1,'#fffcd8');
-    ctx.strokeStyle=grad;ctx.lineWidth=2.4;ctx.shadowColor='#ff9e00';ctx.shadowBlur=6;ctx.stroke();
+    for (let i=0;i<=24;i++) ctx.lineTo(...point(start+(u-start)*i/24,side));
+    const gold = ctx.createLinearGradient(...point(start,side),...point(u,side));
+    gold.addColorStop(0,'#ff930000');
+    gold.addColorStop(.55,'#ffb410');
+    gold.addColorStop(1,'#ffed80');
+    ctx.strokeStyle = gold;
+    ctx.lineWidth = 4.6;
+    ctx.shadowColor = '#ff8300';
+    ctx.shadowBlur = 9;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#fff9cf';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
   }
-  ctx.shadowBlur=0;
-  const [x,y]=point(u,0),[px,py]=point(Math.max(0,u-.2),0);
-  const len=Math.hypot(x-px,y-py);
-  art(ctx,7,(x+px)/2,(y+py)/2,len,23,1,Math.atan2(y-py,x-px));
-  art(ctx,5,x,y,42+40*u**6,42+40*u**6,1);
+  const [x,y] = point(u,0);
+  const [px,py] = point(Math.max(0,u-.2),0);
+  art(ctx,7,(x+px)/2,(y+py)/2,Math.hypot(x-px,y-py),25,1,Math.atan2(y-py,x-px));
+  art(ctx,5,x,y,48,48,1);
+  if (v.healed > 0 && t >= .74) {
+    const pulse = sat((t-.74)/.26);
+    art(ctx,5,dx,dy,96,96,1-pulse);
+    ctx.beginPath();
+    ctx.arc(dx,dy,5+21*ease(pulse),0,TAU);
+    ctx.lineWidth = 2*(1-pulse);
+    ctx.strokeStyle = '#fff1a8';
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
-export function drawLuciusEvent(ctx,world,v,t){
+export function drawLuciusEvent(ctx,world,v,t,states){
   if(v.style==='gaze')return;
   const unit=world.champions.find(c=>c.id===v.anchor);
   const anchor=unit??v;
@@ -177,7 +207,7 @@ export function drawLuciusEvent(ctx,world,v,t){
       art(ctx,5,0,-12,150,151,1-t*3);
       break;
     case 'drain':
-      drain(ctx,v,t,{x:anchor.x,y:anchor.y,height},world.champions.find(c=>c.id===v.recipient));
+      drain(ctx,v,t,{x:anchor.x,y:anchor.y,height},world.champions.find(c=>c.id===v.recipient),states);
       break;
     case 'extend':
       if(!unit?.ascension)break;

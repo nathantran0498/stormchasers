@@ -35,7 +35,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=Path.cwd())) 
           const targets={annalita:116.5,slayther:125,reeva:114};
           const report=[];
           const instances={};
-          for(const [id,sheet]of Object.entries({annalita:a.ANNALITA_SHEET,slayther:a.SLAYTHER_SHEET,reeva:a.REEVA_SHEET})) {
+          for(const [id,sheet]of Object.entries({annalita:a.ANNALITA_SHEET})) {
             const frames=prepareChampionFrames(sheet.image,id);
             const b=frames.neutralBounds,w=frames[0].width,h=frames[0].height;
             const source=frames[0].getContext('2d').getImageData(0,0,w,h).data;
@@ -83,6 +83,23 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=Path.cwd())) 
             assert(sprite.states.get(unit).poseLift===0,id+' feet still bob at rest');
             report.push({champion:id,visibleHeight:getChampionDrawHeight(id),idleFrames:10,breathPeriod:4.8,headFeetWeapon:'stable'});
             instances[id]={sprite:new ChampionSprite(),unit:{...unit,x:0,y:0,visualEvent:null,effects:[],facing:0},def:getChampionDef(id)};
+          }
+          for(const id of ['reeva','slayther']){
+            const unit=new GameWorld({playerChampionId:id,enemyChampionId:'annalita'}).player;
+            const proof=new ChampionSprite(), surface=document.createElement('canvas').getContext('2d');
+            const idle=new Set(), scale=targets[id]/144;
+            surface.drawImage=(image,x,y,w,h,left,top,width,height)=>{
+              if(image!==proof.blendCanvas)return;
+              assert(width/w===scale && height/h===scale,id+' changed scale');
+              assert(Math.abs(top+224*scale)<1e-9,id+' feet moved');
+            };
+            for(let i=0;i<=8;i++){
+              proof.draw(surface,{elapsedTime:i*.3},unit);
+              idle.add(proof.states.get(unit)[id+'Tile']);
+            }
+            assert(idle.size===8&&proof.states.get(unit)[id+'Tile']===0,id+' idle cycle');
+            report.push({champion:id,visibleHeight:targets[id],idleFrames:8,breathPeriod:2.4});
+            instances[id]={sprite:new ChampionSprite(),unit:{...unit,x:0,y:0,facing:0},def:getChampionDef(id)};
           }
           const towerReport=[];
           for(const team of ['blue','red']) {

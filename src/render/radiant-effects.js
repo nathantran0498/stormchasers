@@ -1,3 +1,4 @@
+import { VEROSA_HEIGHT, shieldCenter } from './verosa-motion.js';
 // Ground geometry uses world units. Body-attached plates use upright sprite space.
 import { GLORY_GLASS } from '../../assets/sprites/visual-assets.js';
 import { GROUND_Y_SCALE } from './projection.js';
@@ -86,7 +87,7 @@ export function drawSolarSeal(ctx,c,time) {
   ctx.rotate(-Math.PI/2);sun(ctx,14+finish*r*.50);ctx.restore();
 }
 
-export function drawRadiantStatus(ctx,c,time,direction) {
+export function drawRadiantStatus(ctx,c,time,direction,tile) {
   const active=type=>c.effects.find(e=>e.type===type);
   const shell=active('gloryShield'), guard=active('vanguardGuard'), aura=active('fervor');
   const slot=c.pendingAction?.slot;
@@ -122,7 +123,9 @@ export function drawRadiantStatus(ctx,c,time,direction) {
   }
   if(slot==='Q'||slot==='R'){
     const t=clamp(1-(c.pendingAction.releaseAt-time)/c.def.abilities[slot].castTime);
-    ctx.translate(17*direction,-9);ctx.globalAlpha=.45+.55*t;
+    const [x,y]=shieldCenter(slot,tile);
+    const scale=getChampionDrawHeight(c.championId)/VEROSA_HEIGHT;
+    ctx.translate(x*scale*direction,61+y*scale);ctx.globalAlpha=.45+.55*t;
     ctx.shadowColor=gold;ctx.shadowBlur=7;sun(ctx,5+9*t);
   }
   ctx.restore();

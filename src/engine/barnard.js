@@ -18,6 +18,7 @@ export function releaseBarnard(world,c,slot,rank,point) {
   const ab=c.def.abilities[slot], values=getAbilityValues(c,slot,rank);
   if (slot==='Q') {
     const angle=Math.atan2(point.y-c.y,point.x-c.x);
+    c.visualEvent.shotFacing = angle;
     world.projectiles.push(createProjectile({kind:'skillshot',abilityKey:'barnard_Q',ownerId:c.id,team:c.team,
       x:c.x,y:c.y,startX:c.x,startY:c.y,vx:Math.cos(angle),vy:Math.sin(angle),maxRange:ab.range,
       speed:ab.projectileSpeed,radius:ab.projectileRadius,damage:values.damage,markDamage:values.mark}));

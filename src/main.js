@@ -17,7 +17,7 @@ import { EquipmentShop } from './ui/equipment-shop.js';
 import { HudUI } from './ui/hud.js';
 import { TargetPanelUI } from './ui/target-panel.js';
 import { EndScreenUI } from './ui/end-screen.js';
-import { visualAssetsReady, ANNALITA_PORTRAIT, createChampionPortrait, ANNALITA_SHEET, SLAYTHER_SHEET, REEVA_SHEET, VFX_SHEET, CHEMICAL_POOL_SHEET, UNIT_SHEET } from '../assets/sprites/visual-assets.js';
+import { visualAssetsReady, ANNALITA_PORTRAIT, createChampionPortrait, ANNALITA_SHEET, VFX_SHEET, CHEMICAL_POOL_SHEET, UNIT_SHEET } from '../assets/sprites/visual-assets.js';
 import { prepareChampionFrames } from './render/champion-frames.js';
 import { prepareEffectFrames } from './render/fx-textures.js';
 import { prepareTurretSprite, prepareTurretDestruction } from './render/structure-sprite.js';
@@ -263,7 +263,7 @@ Promise.all([
   document.fonts.load('400 14px "Be Vietnam Pro"', 'Stormchasers'),
   document.fonts.load('700 14px "Be Vietnam Pro"', 'Stormchasers'),
 ]).then(async () => {
-  for (const [id, sheet] of Object.entries({ annalita: ANNALITA_SHEET, slayther: SLAYTHER_SHEET, reeva: REEVA_SHEET })) {
+  for (const [id, sheet] of Object.entries({ annalita: ANNALITA_SHEET })) {
     prepareChampionFrames(sheet.image, id);
   }
   prepareTurretSprite(UNIT_SHEET.image, 'blue');
