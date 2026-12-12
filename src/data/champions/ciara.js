@@ -1,6 +1,7 @@
 import { CHAMPION_ATTACK_RANGES, TARGET_TYPES } from '../constants.js';
 
 export const CIARA = {
+  ai: { build: 'duelist' },
   id:'ciara',name:'Ciara',title:'The Crimson Virtuoso',role:'Fighter',difficulty:'Hard',
   attackType:'melee',resourceType:'Mana',themeColor:'#af3649',accentColor:'#f8c1ad',
   summary:'A precise duelist who controls the tempo with lunges, rapid thrusts, and a directional parry.',

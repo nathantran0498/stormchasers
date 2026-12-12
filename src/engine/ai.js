@@ -1,3 +1,4 @@
+import { botProfile } from './bot-profile.js';
 import { observe, skillChoices } from './bot-actions.js';
 import { visibleTo, visionSources } from './vision.js';
 /**
@@ -10,11 +11,12 @@ import { turretDamageAtLevel, TURRET_LOCK_SECONDS, MINION_AGGRO_RANGE, LANE_COMB
 import { MAP_CONFIG, lanePoint } from '../data/map-config.js';
 import { angleBetween, constrainToPlayableLane, dist, normalize } from './math.js';
 import { planPurchase, makePurchase } from './bot-shop.js';
-import { canOpenShop } from './equipment.js';
+import { itemsByKey } from '../data/equipment.js';
+import { buyItem, canOpenShop } from './equipment.js';
 import { legacyProfiles, legacyFinisher, tryBotAbilities } from './legacy-bot-skills.js';
 import { computeUnitStats, calculateMitigatedDamage } from './stats.js';
 import { actionBlocksMovement, isActionLocked, isImmobilized, isUntargetable } from './status-effects.js';
-import { canTargetUnit, tryBasicAttack } from './combat.js';
+import { canTargetUnit, tryBasicAttack, usePotion } from './combat.js';
 import { canCastAbility, canRankUpAbility, castAbility, rankUpAbility } from './ability-system.js';
 
 export function fleeInTerror(world,unit,stats,dt) {
@@ -131,6 +133,23 @@ function viableDive(world, bot, enemy, turret, stats, legacy, lethal) {
 }
 
 const commitments = new WeakMap();
+const lanePlans = new WeakMap();
+const lastPotionBuy = new WeakMap();
+
+// Requote at the fountain, but only twice per second while considering a recall.
+function shoppingPlan(world,bot,atBase) {
+  const now = world.elapsedTime;
+  if (atBase) {
+    lanePlans.delete(bot);
+    return planPurchase(bot,now);
+  }
+  if (bot.gold<300) return null;
+  const cached = lanePlans.get(bot);
+  if (cached?.until>now) return cached.plan;
+  const plan = planPurchase(bot,now);
+  lanePlans.set(bot,{plan,until:now+.5});
+  return plan;
+}
 
 function selectAction(world, bot, choices) {
   const previous = commitments.get(bot);
@@ -159,6 +178,27 @@ function perception(world,bot) {
     home:MAP_CONFIG.fountains[bot.team],predict:observe(bot,enemies,world.elapsedTime)};
 }
 
+// Use only team composition and visible threats for the opening formation.
+function openingPosition(world,bot,home,hp) {
+  if (world.waveCount || world.champions.length<6) return;
+  const team = world.champions.filter(c=>c.team===bot.team && !c.isPlayer);
+  const scout = team.reduce((a,b)=>botProfile(a.def).scoutScore>=botProfile(b.def).scoutScore?a:b);
+  const center = lanePoint(.5);
+  const outer = closestTo(center,world.structures.filter(s=>s.alive && s.team===bot.team && s.structureKind==='turret'));
+  if (!outer) return;
+  const dir = normalize(home.x-center.x,home.y-center.y);
+  if (bot===scout) {
+    const cycle = world.elapsedTime%6;
+    const back = cycle>=3.6 || hp<.62;
+    const offset = back ? 420 : 65;
+    return {kind:back?'reset-spacing':'scout',score:back?79:20,
+      point:{x:center.x+dir.x*offset,y:center.y+dir.y*offset}};
+  }
+  const side = team.filter(c=>c!==scout).indexOf(bot)===0 ? 100 : -100;
+  return {kind:'guard-turret',score:22,
+    point:{x:outer.x-dir.x*90+dir.y*side,y:outer.y-dir.y*90-dir.x*side}};
+}
+
 export function updateBotChampionsAI(world, dt) {
   for (const bot of world.champions) {
     if (world.phase !== 'playing' || bot.controllerId || bot.possession || bot.effects.some(e=>e.type==='taunt'||e.type==='fear') ||
@@ -166,14 +206,24 @@ export function updateBotChampionsAI(world, dt) {
     const ctx = perception(world,bot);
     const {home,enemies,rivals,hostiles,friends,towers,incoming,unsafe} = ctx;
     const atBase = canOpenShop(world,bot);
-    const purchase = planPurchase(bot,world.elapsedTime);
+    autoSpendSkillPoints(bot);
+    const purchase = shoppingPlan(world,bot,atBase);
     if (atBase && makePurchase(world,bot,purchase)) {
       world.onBotDecision?.(bot,{kind:'purchase',...purchase});
+      // Stay in the shop for another tick when more pieces are affordable.
+      continue;
     }
-    autoSpendSkillPoints(bot);
+    const potionCost=itemsByKey.get('potion').price;
+    if (atBase && bot.gold>=potionCost && bot.inventory.filter(Boolean).length<5 &&
+        world.elapsedTime-(lastPotionBuy.get(bot) ?? -Infinity)>=120 &&
+        bot.inventory.some(Boolean) && !bot.inventory.includes('potion') &&
+        purchase && purchase.cost-bot.gold>100 && buyItem(world,'potion',bot)) {
+      lastPotionBuy.set(bot,world.elapsedTime);
+      world.onBotDecision?.(bot,{kind:'purchase',key:'potion',cost:potionCost});
+    }
     const stats = computeUnitStats(bot);
     ctx.stats = stats;
-    const hp = bot.hp/stats.maxHp;
+    let hp = bot.hp/stats.maxHp;
     const mana = stats.maxMana ? bot.mana/stats.maxMana : 1;
     const closest = closestTo(bot,rivals);
     const prior = commitments.get(bot);
@@ -186,6 +236,13 @@ export function updateBotChampionsAI(world, dt) {
     const shots = incoming(bot);
     const incomingDamage = shots.reduce((sum,p) => sum + calculateMitigatedDamage(
       p.damage ?? p.normalDamage ?? 0,p.damageType ?? 'physical',stats),0);
+    const potion = bot.inventory.indexOf('potion');
+    if (!atBase && potion>=0 && hp<.72 && stats.maxHp-bot.hp>=150 &&
+        (hp<.5 || shots.length || hostiles.length || rival) &&
+        usePotion(world,potion,bot)) {
+      hp=bot.hp/stats.maxHp;
+      world.onBotDecision?.(bot,{kind:'potion',hp});
+    }
     const wounded = (bot.hp-incomingDamage)/stats.maxHp < .25 || (bot.retreating && hp < .55);
     bot.retreating = wounded || Boolean(threatened);
     const spells = skillChoices(ctx);
@@ -210,7 +267,10 @@ export function updateBotChampionsAI(world, dt) {
     const pressure = hostiles.filter(m => dist(m,bot)<400).length;
     const overextended = dist(bot,home)>dist(lanePoint(.5),home)+180 && !localFriends.length;
     const safeRecall = (!closest || dist(bot,closest)>680) && !towerHere && !shots.length && !hostiles.some(m=>dist(m,bot)<420);
-    const shouldShop = purchase && bot.gold >= purchase.cost && safeRecall;
+    const affordable = purchase && bot.gold>=purchase.cost;
+    const completion = affordable && itemsByKey.get(purchase.key).tier===3;
+    const shouldShop = safeRecall && affordable && (completion || bot.gold>=950 || hp<.55 || mana<.35);
+    const opening = openingPosition(world,bot,home,hp);
     const choices = [];
     const tower = towers.find(t => rival && dist(t,rival)<=t.attackRange) ?? towerHere;
     const legacy = !bot.def.ai?.skills && legacyProfiles.get(bot.championId);
@@ -226,12 +286,20 @@ export function updateBotChampionsAI(world, dt) {
     const withdraw = !atBase && (bot.retreating || mana < .14);
     if (withdraw || (!atBase && shouldShop)) {
       const recall = safeRecall && dist(bot,home)>550;
-      choices.push({kind:recall?'recall':'retreat',score:withdraw?120:60,point:home});
+      choices.push({kind:recall?'recall':'retreat',score:withdraw?120:completion?71:60,point:home});
+    }
+    if (!atBase && !withdraw && !safeRecall && affordable && (completion || bot.gold>=1400)) {
+      choices.push({kind:'reset-to-shop',score:70,point:home});
     }
     const safeWave = !overextended && pressure <= localFriends.length+2;
     const nearbyThreats = rivals.filter(e => dist(bot,e) <= computeUnitStats(e).attackRange+60).length;
     const backup = ctx.allies.filter(ally => dist(bot,ally) <= 400).length;
     const outnumbered = nearbyThreats > backup;
+    const prepareLastHit = botProfile(bot.def).farmFirst && hostiles.some(m=>
+      dist(bot,m)<=stats.attackRange+75 && m.hp<=stats.attackDamage*2);
+    const farming = pressure>0 && (prepareLastHit || hp<.66 || mana<.38 || outnumbered ||
+      (purchase && !affordable && purchase.cost-bot.gold<=100));
+    if (opening && !withdraw && !shouldShop) choices.push(opening);
     for (const spell of spells) {
       if (spell.kind === 'escape') {
         if (withdraw && !safeRecall) choices.push(spell);
@@ -239,7 +307,7 @@ export function updateBotChampionsAI(world, dt) {
         if (!withdraw || spell.target === bot) choices.push(spell);
       } else if (!withdraw && !towerHere && safeWave && !unsafe(spell.target) &&
           (spell.lethal || hp > .45) && !(outnumbered && spell.kind === 'engage')) {
-        choices.push(spell);
+        if (!farming || spell.lethal || spell.kind==='finish') choices.push(spell);
       }
     }
 
@@ -249,7 +317,7 @@ export function updateBotChampionsAI(world, dt) {
         if (range>650 || towers.some(t=>dist(t,minion)<=t.attackRange && !hasAlliedMinionInside(world,bot.team,t))) continue;
         const damage = calculateMitigatedDamage(stats.attackDamage,'physical',computeUnitStats(minion),stats);
         const lastHit = minion.hp <= damage && range <= stats.attackRange;
-        choices.push({kind:lastHit?'last-hit':'farm',target:minion,score:(lastHit?80:40)-range/100});
+        choices.push({kind:lastHit?'last-hit':'farm',target:minion,score:(lastHit?86:farming?63:40)-range/100});
       }
       for (const stone of enemies.filter(e=>e.kind==='voidStone')) {
         if (!outnumbered && !shots.length && dist(bot,stone)<450 && !unsafe(stone) && !towerHere && hp>.45 &&
@@ -262,9 +330,11 @@ export function updateBotChampionsAI(world, dt) {
           choices.push({kind:'push',target:structure,score:30});
         }
       }
-      const tradeRange = legacy?.reach ? bot.def.abilities[legacy.reach].range : stats.attackRange+120;
+      const pokeRange = legacy && bot.def.attackType==='ranged' && bot.cooldowns.Q<=0
+        ? bot.def.abilities.Q.range ?? 0 : 0;
+      const tradeRange = Math.max(pokeRange,legacy?.reach ? bot.def.abilities[legacy.reach].range : stats.attackRange+120);
       if (!arin && rival && !tower && enemyDistance<=tradeRange &&
-          (enemyDistance<=stats.attackRange || localFriends.length) &&
+          (enemyDistance<=stats.attackRange || enemyDistance<=pokeRange || localFriends.length) &&
           (hp >= rival.hp/computeUnitStats(rival).maxHp-.16 || hp>.8)) {
         choices.push({kind:'trade',target:rival,score:56-pressure*2});
       }
@@ -278,7 +348,11 @@ export function updateBotChampionsAI(world, dt) {
       choices.push({kind:'disengage',score:77,point:home});
     }
     const front = friends.reduce((best,m)=>!best || dist(home,m)>dist(home,best)?m:best,null);
-    const goal = towardHome(front ?? lanePoint(.5),bot.def.attackType==='ranged'?165:100);
+    let goal = towardHome(front ?? lanePoint(.5),bot.def.attackType==='ranged'?165:100);
+    if (front && world.champions.length>=6) {
+      const outer = closestTo(lanePoint(.5),world.structures.filter(s=>s.alive && s.team===bot.team && s.structureKind==='turret'));
+      if (outer && dist(home,goal)<dist(home,outer)) goal=towardHome(outer,-90);
+    }
     const danger = towers.find(t=>dist(t,goal)<=t.attackRange+50 && !hasAlliedMinionInside(world,bot.team,t));
     const anchor = danger ? towardHome(danger,danger.attackRange+110) : goal;
     choices.push({kind:'position',point:anchor,score:pressure>localFriends.length+2?45:15});
@@ -290,6 +364,7 @@ export function updateBotChampionsAI(world, dt) {
       if (canCastAbility(world,bot,slot,payload).ok) castAbility(world,bot,slot,payload);
     } else if (point) {
       if (kind==='recall' && world.startRecall(bot)) continue;
+      if (opening && kind===opening.kind && dist(bot,point)<18) continue;
       if (kind!=='position' || dist(bot,point)>35) move(point,kind==='kite'?target:null);
     } else {
       if (kind==='trade' && legacy) tryBotAbilities(world,bot,target,stats,dist(bot,target));

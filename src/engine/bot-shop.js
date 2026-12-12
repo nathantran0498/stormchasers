@@ -1,19 +1,8 @@
 import { equipment, itemsByKey } from '../data/equipment.js';
-import { buyItem, canOpenShop, purchaseQuote, saleValue, sellItem } from './equipment.js';
+import { buyItem, canOpenShop, inventoryFull, slotQuantity, purchaseQuote, saleValue, sellItem } from './equipment.js';
 import { computeUnitStats } from './stats.js';
 
-const builds = {
-  azzann:['amore','tome','orb','staff','brace'],
-  lesley:['bow','crossbow','cutlass','dagger','greatsword'],
-  ciara:['oak','cutlass','greatsword','crossbow'],
-  verosa:['shield','watchplate','oathwall','cloak'],
-  barnard:['shield','watchplate','oathwall','dewdrop','dawncenser'],
-  antares:['shield','brace','cloak','charm','cutlass','tome'],
-  arin: ['amore','tome','orb','staff','brace'],
-  annalita: ['amore', 'tome', 'orb', 'staff', 'charm'],
-  slayther: ['oak', 'brace', 'cutlass', 'greatsword', 'crossbow'],
-  reeva: ['bow', 'crossbow', 'cutlass', 'dagger', 'greatsword'],
-};
+import { botProfile } from './bot-profile.js';
 
 // Transient observations, deliberately outside the saved champion state.
 const damageHistory = new WeakMap();
@@ -40,41 +29,64 @@ function defenseFor(bot, now) {
   return bot.def.ai?.defense ?? 'linen';
 }
 
-function fallback(def) {
-  if (def.role === 'Tank') return {items:builds.verosa, upgrade:'ironroot'};
-  if (def.role === 'Support') return {items:builds.barnard, upgrade:'dawnbeacon'};
-  const damage = def.ai?.damageType ?? def.abilities.Q?.damageType;
-  if (damage === 'magic' || (!damage && def.role === 'Mage')) {
-    return {items:builds.arin, upgrade:'starfall'};
-  }
-  if (def.role === 'Marksman') return {items:builds.reeva, upgrade:'storm'};
-  return {items:builds.slayther, upgrade:'reaver'};
-}
 
-// A completed upgrade also satisfies the steps for its components.
-function includesPart(item, key) {
-  return item?.key === key || item?.parts?.some(i => includesPart(equipment[i], key));
+// Work on one branch at a time. A direct purchase credits only immediate
+// components, so finish a partially owned subrecipe before skipping ahead.
+function nextStep(item, bot) {
+  const inventory = bot.inventory;
+  const quote = purchaseQuote(item,inventory,bot.potionCounts);
+  const remaining = inventory.filter((_,i)=>!quote.slots.includes(i));
+  const missing = (item.parts ?? []).map(i=>equipment[i]);
+  for (const slot of quote.slots) missing.splice(missing.findIndex(it=>it.key===inventory[slot]),1);
+  const partial = missing.find(it=>it.parts?.some(i=>remaining.includes(equipment[i].key)));
+  const available = quote.fits && bot.gold >= quote.cost;
+  if (partial || (!available && missing.length)) {
+    const component = partial ?? missing.find(it=>it.price<=bot.gold) ?? missing[0];
+    const step = nextStep(component,bot);
+    if (step.fits && (partial || step.cost <= bot.gold || !quote.slots.length)) return step;
+  }
+  return {key:item.key,cost:quote.cost,fits:quote.fits};
 }
 
 export function planPurchase(bot, now) {
-  const {items,upgrade} = fallback(bot.def);
-  const plan = [...(Object.hasOwn(builds,bot.championId) ? builds[bot.championId] : items)];
-  const pressured = (bot.approachDamage ?? 0) >= computeUnitStats(bot).maxHp * .35;
-  const index = bot.def.ai?.approachDefense ? (pressured ? 1 : 4) : 2;
-  const defense = defenseFor(bot,now);
-  // Keep a purchased defensive slot even after its evidence expires.
-  if (!bot.inventory.some(key => key === 'linen' || key === 'cloak')) plan.splice(index,0,defense);
-  const starter = bot.inventory.findIndex(key => itemsByKey.get(key)?.tier === 0);
-  const owned = bot.inventory.map(key => itemsByKey.get(key));
-  if (starter >= 0) plan.push(upgrade);
-  for (const key of plan) {
+  const {starter,first,boots,targets:goals,counter} = botProfile(bot.def);
+  const core = goals[0];
+  const owned = bot.inventory.map(key=>itemsByKey.get(key));
+  const gear = owned.filter(it=>it && it.key!=='potion');
+  const basic = key=>({key,cost:itemsByKey.get(key).price});
+  if (!gear.length) return basic(starter);
+  const starterSlot = bot.inventory.indexOf(starter);
+  const full = inventoryFull(bot.inventory);
+  const defense = bot.inventory.find(key=>key==='linen'||key==='cloak') ?? defenseFor(bot,now);
+  const early = gear.every(it=>(it.tier ?? 1)<2);
+  if (early && !full && starterSlot>=0 && bot.gold<itemsByKey.get(core).price) {
+    const pressured = bot.def.ai?.approachDefense && bot.approachDamage >= computeUnitStats(bot).maxHp*.35;
+    if (!pressured && gear.length===1 && bot.gold<1000) return basic(first);
+    if (!bot.inventory.includes(defense) && (pressured || (!bot.def.ai?.approachDefense && bot.gold<900) || gear.length>=4))
+      return basic(defense);
+  }
+
+  const defensive = counter.find(key=>bot.inventory.includes(key)) ??
+    (owned.some(it=>['veil','ravenpin','hourglass'].includes(it?.key)) || defense==='cloak' ? counter[1] : counter[0]);
+  const targets = [core,boots,...goals.slice(1).map(key=>key==='defense'?defensive:key)];
+  for (const key of targets) {
     const item = itemsByKey.get(key);
-    if (item?.price == null || owned.some(part => includesPart(part,key))) continue;
-    if (item.tier === 0 && bot.inventory.some(Boolean)) continue;
+    if (!item || bot.inventory.includes(key) || (item.footwear && owned.some(it=>it?.footwear && it.tier===2))) continue;
     const quote = purchaseQuote(item,bot.inventory);
-    if (quote.bootLimit) continue;
-    if (quote.fits) return {key, cost:quote.cost};
-    if (starter >= 0) return {key, cost:quote.cost-saleValue(owned[starter]), sell:starter};
+    const sell = owned.findIndex(it=>it?.tier===0);
+    const credit = sell<0 ? 0 : saleValue(owned[sell]);
+    const step = nextStep(item,bot);
+    // Keep invested components when upgrading. Selling a starter to skip
+    // their recipe would leave loose parts trapped in the final slot.
+    if (item.tier===3 && sell>=0 && (full || bot.gold<quote.cost) &&
+        (step.key===key || !quote.slots.length && full && bot.gold>=item.price) &&
+        bot.gold+credit>=quote.cost)
+      return {key,cost:quote.cost-credit,sell};
+    if (step.fits) return {key:step.key,cost:step.cost};
+    if (sell>=0) return {key,cost:quote.cost-credit,sell};
+    // A spare potion must not permanently block the last completed item.
+    const potion = bot.inventory.indexOf('potion');
+    if (potion>=0 && slotQuantity(bot,potion)===1 && item.tier===3) return {key,cost:quote.cost-saleValue(itemsByKey.get('potion')),sell:potion};
   }
   return null;
 }

@@ -995,9 +995,9 @@ export function updateProjectiles(world, dt, onSkillshotHitFn) {
   world.projectiles = next;
 }
 
-export function usePotion(world, index = world?.player.inventory.indexOf('potion')) {
-  if (world?.phase !== 'playing' || !world.player.alive) return false;
-  const p = world.player;
+export function usePotion(world, index, p = world?.player) {
+  if (world?.phase !== 'playing' || !p?.alive) return false;
+  index ??= p.inventory.indexOf('potion');
   if (p.spiritGuard || p.inventory[index] !== 'potion' || p.potionUntil > world.elapsedTime) return false;
   removeOneItem(p, index);
   healUnit(world, p, 150);

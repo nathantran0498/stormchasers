@@ -105,3 +105,31 @@ Edit champion visible heights and turret height in `assets/sprites/unit-sizes.js
 The playable lane is 720 units wide (previously 480). Nexus-to-nexus length is 4367.8 units, exactly 1200 longer than the previous 3167.8. World bounds expand to about 3648.5 units per side while retaining the diagonal layout. Bases, towers, wave spawns and waypoints derive from the extended endpoints; battlefield and minimap artwork share an aligned stretch along/across the lane. Camera zoom defaults to 0.88, with screen/world picking, drag panning, camera bounds and minimap clicks accounting for zoom and current world size. Legacy saves remap their positions once onto the larger battlefield while preserving progression.
 
 Run `node --test tests/*.test.mjs` for map geometry, camera inversion, corpse lifetime and save migration regressions. `python tests/unit-animation-browser.py` checks 140 isolated unit/turret frames, all ten frames per action, reduced corpse/rubble height, attack release timing, zoom-aware dragging and minimap input, and captures the expanded map in `/tmp/stormchasers-expanded-map.png`.
+
+### Bot profiles for new champions
+
+Lane decisions and purchases use `src/engine/bot-profile.js`. A champion's
+`role`, `attackType`, `stats.attackRange`, `stats.maxMana` and damage type
+supply defaults. Each 3v3 team sends its highest scoring bot to scout before
+the first wave. The others wait near the outer turret. For example, a new
+ranged mage with a standard offensive Q can use this definition fragment.
+
+```js
+ai: {
+  damageType: 'magic',
+  lane: 'poke',
+  skills: { Q: { purpose: 'poke' } }
+}
+```
+
+Use `lane: 'farm'` to prioritize preparing last hits. Leave `build` unset for
+automatic gear selection or set it to a shared profile such as `'duelist'`.
+The shop walks the existing recipes, buys boots after the first completed
+item and uses recent incoming damage for adaptive defense slots.
+No champion ID registration is needed for these decisions.
+
+Declare only supported skill purposes in `ai.skills` (see `bot-actions.js`).
+The engine still requires the ability's targeting, values and cast logic.
+Unique mechanics such as swapping with a shadow need a dedicated strategy.
+Omit `skills` on champions retaining a legacy combat strategy.
+Run `node --test tests/bot-lane.test.mjs` to exercise the shared path.

@@ -5,6 +5,7 @@ function spell(slot, name, targetType, castTime, cooldown, description, params) 
     cost:cooldown.map(()=>0), maxRank:cooldown.length, damageType:'magic', description, ...params};
 }
 export const ANTARES = {
+  ai: { build: 'magicTank' },
   id:'antares', name:'Antares', title:'The Forgotten Horror', role:'Tank', difficulty:'Medium',
   attackType:'melee', resourceType:'Mana', themeColor:'#60c4b0', accentColor:'#ccfbea',
   summary:'An ancient armored horror who drags enemies into reach and shatters the ground beneath them.',

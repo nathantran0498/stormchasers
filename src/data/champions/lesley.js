@@ -2,6 +2,7 @@ import { REEVA } from './reeva.js';
 import { TARGET_TYPES } from '../constants.js';
 
 export const LESLEY = {
+  ai: { build: 'precision' },
   id:'lesley', name:'Lesley', title:'The Horizon Watcher', role:'Marksman',
   difficulty:'Medium', attackType:'ranged', resourceType:'Mana',
   themeColor:'#ad8551', accentColor:'#ffdda4',
