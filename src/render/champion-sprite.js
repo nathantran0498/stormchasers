@@ -1,3 +1,5 @@
+import { MEIKO_HEIGHT, meikoTile } from './meiko-motion.js';
+import { MEIKO_ACTIONS } from '../../assets/sprites/visual-assets.js';
 import { VEROSA_HEIGHT, verosaTile } from './verosa-motion.js';
 import { REEVA_HEIGHT, reevaTile } from './reeva-motion.js';
 import { LESLEY_HEIGHT, lesleyTile } from './lesley-motion.js';
@@ -28,6 +30,7 @@ import { IDLE_BREATH_PERIOD } from './idle-breathing.js';
 const SHEETS = { annalita: ANNALITA_SHEET };
 const CAST_ROWS = ACTION_ROWS;
 const FULL_BODY_CLIPS = {
+  meiko: {sheet:MEIKO_ACTIONS, height:MEIKO_HEIGHT, select:meikoTile, foot:224, rows:21},
   verosa: {sheet:VEROSA_ACTIONS, height:VEROSA_HEIGHT, select:verosaTile, foot:224},
   slayther: {sheet:SLAYTHER_ACTIONS, height:SLAYTHER_HEIGHT, select:slaytherTile, foot:224},
   reeva: {sheet:REEVA_ACTIONS, height:REEVA_HEIGHT, select:reevaTile, foot:224},
@@ -46,12 +49,18 @@ function unionBounds(a, b) {
     height: Math.max(a.top + a.height, b.top + b.height) - top };
 }
 
+function createSurface() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = SIZE;
+  return canvas.getContext('2d');
+}
+
 export class ChampionSprite {
   constructor() {
     this.states = new WeakMap();
-    this.blendCanvas = document.createElement('canvas');
-    this.blendCanvas.width = this.blendCanvas.height = SIZE;
-    this.blendContext = this.blendCanvas.getContext('2d');
+    this.scratch = createSurface();
+    this.blendContext = this.scratch;
+    this.blendCanvas = this.scratch.canvas;
   }
 
   draw(ctx, world, unit) {
@@ -63,10 +72,10 @@ export class ChampionSprite {
     const tempo=unit.championId==='lesley' && unit.effects.some(e=>e.type==='tempoSpeed');
     const moving = distance > 0.05 && !unit.activeLeap;
     // Barnard's planted foot travels about 84 world units over each half-cycle.
-    const strideLength = {arin:168, antares:176, annalita:168, slayther:168, verosa:158, reeva:164, ciara:148, lesley:168, freya:168, barnard:168, lucius:164}[unit.championId] ?? 138;
+    const strideLength = {meiko:164, arin:168, antares:176, annalita:168, slayther:168, verosa:158, reeva:164, ciara:148, lesley:168, freya:168, barnard:168, lucius:164}[unit.championId] ?? 138;
     const shadowTravel = unit.championId === 'arin' && previous?.travel !== unit.visualEvent &&
       (unit.visualEvent?.swap || unit.visualEvent?.dashOrigin);
-    const propelled = shadowTravel || unit.templeLeap || unit.spearLink || unit.ritualMotion || unit.fencingDash || (tempo && world.elapsedTime-unit.tempoDash?.start<.16);
+    const propelled = unit.reeling || shadowTravel || unit.templeLeap || unit.spearLink || unit.ritualMotion || unit.fencingDash || (tempo && world.elapsedTime-unit.tempoDash?.start<.16);
     const stride = (previous?.stride ?? 0) + (propelled ? 0 : distance / strideLength * COLUMNS);
     const event = unit.visualEvent;
     const age = event ? world.elapsedTime - event.time : Infinity;
@@ -127,6 +136,11 @@ export class ChampionSprite {
     let frameBounds, neutralHeight;
     const pig=unit.alive && hasStatus(unit,'polymorph');
     const fullBody = FULL_BODY_CLIPS[unit.championId];
+    // Retain one tile per actor. Polymorph uses scratch space so that
+    // returning to the same pose cannot leave a pig in the cached frame.
+    const usesTiles = fullBody || unit.championId === 'annalita';
+    this.blendContext = usesTiles && !pig ? (state.surface ??= createSurface()) : this.scratch;
+    this.blendCanvas = this.blendContext.canvas;
     if (pig) {
       const position = row === ACTION_ROWS.run ? stride / COLUMNS * 7 % 5 : 0;
       const frame = Math.floor(position);
@@ -149,6 +163,7 @@ export class ChampionSprite {
     } else if (fullBody) {
       const tile = fullBody.select(state, unit, row, world.elapsedTime, stride / COLUMNS, world);
       if (unit.championId === 'verosa') state.verosaTile = tile;
+      if (unit.championId === 'meiko') state.meikoTile = tile;
       if (unit.championId === 'lucius') state.luciusTile = tile;
       if (unit.championId === 'reeva') state.reevaTile = tile;
       if (unit.championId === 'lesley') state.lesleyTile = tile;
@@ -160,17 +175,21 @@ export class ChampionSprite {
       if (unit.championId === 'azzann') state.voidTile = tile;
       if (shadowTravel) state.travel = event;
       const width = image.naturalWidth / 10, height = image.naturalHeight / (fullBody.rows ?? 17);
-      this.blendContext.clearRect(0, 0, SIZE, SIZE);
-      this.blendContext.drawImage(image, tile % 10 * width, Math.floor(tile / 10) * height,
-        width, height, 0, CHAMPION_FOOT_Y - (fullBody.foot ?? 192), width, height);
-      if (unit.championId === 'reeva' && unit.alive && unit.effects.some(e => e.type === 'reevaE')) {
-        drawReevaCharge(this.blendContext, tile, CHAMPION_FOOT_Y);
+      const charged = unit.championId === 'reeva' && unit.alive && unit.effects.some(e => e.type === 'reevaE');
+      const buff = unit.championId === 'slayther' && unit.alive && unit.effects.find(e => e.type === 'slaytherW');
+      const animated = charged || buff || dissolving;
+      if (animated || state.sheet !== image || state.cachedTile !== tile) {
+        this.blendContext.clearRect(0, 0, SIZE, SIZE);
+        this.blendContext.drawImage(image, tile % 10 * width, Math.floor(tile / 10) * height,
+          width, height, 0, CHAMPION_FOOT_Y - (fullBody.foot ?? 192), width, height);
+        state.sheet = image;
+        state.cachedTile = animated ? null : tile;
       }
+      if (charged) drawReevaCharge(this.blendContext, tile, CHAMPION_FOOT_Y);
       frameBounds = {left:0, top:CHAMPION_FOOT_Y - (fullBody.foot ?? 192), width, height};
       neutralHeight = fullBody.height;
       if (unit.championId === 'slayther') {
         state.slaytherTile = tile;
-        const buff = unit.alive && unit.effects.find(e => e.type === 'slaytherW');
         if (buff) {
           const [x,y] = axeGrip(tile);
           drawIronGrip(this.blendContext, x, CHAMPION_FOOT_Y + y, unit.def.abilities.W.buffDuration - buff.remaining);
@@ -308,11 +327,18 @@ export class ChampionSprite {
   }
 
   blendTransition(state, row, time, bounds, blend = true) {
+    // Full-body clips already include their transitions. Keep the action
+    // clock in sync without copying a 320x320 surface per actor per frame.
+    if (!blend) {
+      state.row = row;
+      state.transitionMix = 1;
+      return bounds;
+    }
     if (!state.pose) {
       state.pose = document.createElement('canvas');
       state.from = document.createElement('canvas');
       state.pose.width = state.pose.height = state.from.width = state.from.height = SIZE;
-    } else if (blend && state.row !== row) {
+    } else if (state.row !== row) {
       const from = state.from.getContext('2d');
       from.clearRect(0, 0, SIZE, SIZE);
       from.drawImage(state.pose, 0, 0);

@@ -29,12 +29,51 @@ export function equipmentArt(id) {
   return '<span aria-hidden="true" class="eq-art" style="background-position:'+ (id % 5 * 25) +'% '+ (Math.floor(id / 5) * 25) +'%"></span>';
 }
 export function statAmount(stat, value) {
+  if (stat === 'cdr') return '-'+value+'%';
   return '+' + value + (['lifeSteal','as','crit','armorPenPct','magicPenPct','manaRegenPct'].includes(stat) ? '%' : '');
 }
 
-function tile(id) {
-  return '<button type="button" class="eq-item" data-item="'+id+'">'+equipmentArt(id)+'<span>'+equipment[id].name+'</span></button>';
+function tierLabel(item) {
+  const tier = tierOf(item);
+  return tier > 0 ? 'Tier '+roman[tier] : tiers[tier] || 'Consumable';
 }
+
+function properties(item) {
+  const stats = Object.entries(item.stats).map(([stat,value]) =>
+    `<div><dt>${statLabels[stat]}</dt><dd>${statAmount(stat,value)}</dd></div>`).join('');
+  return (stats ? '<dl>'+stats+'</dl>' : '') +
+    (item.passiveName ? '<h3>Passive · '+item.passiveName+'</h3>' : '') +
+    (item.text ? '<p>'+item.text+'</p>' : '');
+}
+
+function tile(id, compact = false) {
+  const item = equipment[id];
+  return `<button type="button" class="eq-item" data-item="${id}" aria-label="${item.name}">
+    ${equipmentArt(id)}${compact ? '' : '<span>'+item.name+'</span>'}<small data-cost></small>
+  </button>`;
+}
+
+// Reserve one column per leaf. Repeated ingredients occupy separate columns.
+function branch(id) {
+  const children = (equipment[id].parts ?? []).map(branch);
+  const leaves = children.reduce((n,child) => n + child.leaves,0) || 1;
+  const row = children.length ? '<div class="eq-children">'+children.map(child=>child.html).join('')+'</div>' : '';
+  return {leaves, html:`<div class="eq-branch" style="--leaves:${leaves}">${tile(id,true)}${row}</div>`};
+}
+
+function recipe(id) {
+  const item = equipment[id];
+  const upgrades = tierOf(item) === 2
+    ? equipment.flatMap((it,i) => tierOf(it) === 3 && it.parts?.includes(id) ? [i] : []) : [];
+  const fee = item.price - (item.parts ?? []).reduce((sum,i)=>sum+equipment[i].price,0);
+  return `<div class="eq-tier">${tierLabel(item)}</div><h2>${item.name}</h2>
+    <div class="eq-tree">${branch(id).html}</div>
+    ${item.parts?.length ? '<div class="eq-fee">Combine cost · '+fee+' G</div>' : ''}
+    ${upgrades.length ? '<section class="eq-upgrades"><h3>Builds into · Tier III</h3><div>'+
+      upgrades.map(i=>tile(i,true)).join('')+'</div></section>' : ''}
+    ${properties(item)}`;
+}
+
 export class EquipmentShop {
   constructor(dialog) {
     this.dialog = dialog;
@@ -43,7 +82,33 @@ export class EquipmentShop {
     dialog.innerHTML = '<header class="eq-header"><img src="assets/art/stormchasers-emblem.png" alt=""><h1 id="eq-title">Equipment shop</h1><strong class="eq-gold"></strong><button data-undo>Undo</button><button class="eq-close" aria-label="Close equipment shop">×</button></header><div class="eq-layout"><nav aria-label="Filter by stat"></nav><section class="eq-catalog" aria-label="Equipment tiers"></section><aside class="eq-details" aria-label="Item details"></aside></div><footer class="eq-owned" aria-label="Owned equipment"></footer>';
     dialog.querySelector('nav').innerHTML = filters.map(([name,,path], index) =>
       '<button data-filter="'+index+'" aria-label="'+name+'" title="'+name+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="'+path+'"/></svg></button>').join('');
+    dialog.querySelector('.eq-details').innerHTML =
+      '<div class="eq-scroll"></div><button data-buy hidden></button>';
+    dialog.insertAdjacentHTML('beforeend','<div class="eq-tip" role="tooltip" hidden></div>');
+    this.tip = dialog.querySelector('.eq-tip');
+    const hide = () => { this.tip.hidden = true; };
+    for (const event of ['pointerover','focusin']) dialog.addEventListener(event,e=>{
+      const el = e.target.closest('[data-item],[data-owned]');
+      if (el && !el.contains(e.relatedTarget)) this.showTip(el);
+    });
+    for (const event of ['pointerout','focusout']) dialog.addEventListener(event,e=>{
+      const el = e.target.closest('[data-item],[data-owned]');
+      if (el && !el.contains(e.relatedTarget)) hide();
+    });
+    dialog.addEventListener('scroll',hide,true);
+    dialog.addEventListener('close',()=>{ clearTimeout(this.navigation); hide(); });
+    dialog.addEventListener('dblclick',e=>{
+      const button=e.target.closest('[data-item]');
+      if (!button) return;
+      clearTimeout(this.navigation);
+      const item=equipment[Number(button.dataset.item)];
+      if (buyItem(this.world,item.key)) {
+        this.ownedSlot=null;
+        this.render();
+      }
+    });
     dialog.addEventListener('click', e => {
+      clearTimeout(this.navigation);
       const button = e.target.closest('button');
       if (!button) return;
       if (button.classList.contains('eq-close')) return dialog.close();
@@ -65,15 +130,41 @@ export class EquipmentShop {
         this.filter = Number(button.dataset.filter);
         if (!this.matches(this.selected)) this.selected = equipment.findIndex((_, id) => this.matches(id));
       } else if (button.hasAttribute('data-item')) {
-        this.ownedSlot = null;
-        this.selected = Number(button.dataset.item);
-        if (!this.matches(this.selected)) this.filter = 1;
-        this.render();
-        dialog.querySelector('.eq-catalog [aria-pressed="true"]')?.focus({preventScroll:true});
+        const id = Number(button.dataset.item);
+        if (id === this.selected && this.ownedSlot == null) return;
+        const select = () => {
+          this.ownedSlot = null;
+          this.selected = id;
+          if (!this.matches(id)) this.filter = 1;
+          this.render();
+        };
+        // Keep the clicked recipe node mounted until the double-click resolves.
+        if (e.detail && button.closest('.eq-details')) {
+          if (e.detail === 1) this.navigation = setTimeout(select,360);
+        } else select();
         return;
       }
       this.render();
     });
+  }
+
+  showTip(button) {
+    const player = this.world.player;
+    const owned = button.hasAttribute('data-owned');
+    const item = owned ? equipment.find(it=>it.key===player.inventory[button.dataset.owned])
+      : equipment[button.dataset.item];
+    const {cost,fits,bootLimit} = purchaseQuote(item,player.inventory,player.potionCounts);
+    const hint = bootLimit ? 'Boot limit reached' : !fits ? 'Inventory full' : player.gold < cost ? 'Not enough gold' : 'Double-click to buy';
+    const tip = this.tip;
+    this.tipButton = button;
+    tip.innerHTML = `<strong>${item.name}</strong><div>${tierLabel(item)} · ${item.price} G</div>
+      ${properties(item)}${owned ? '' : '<footer>'+hint+' · '+cost+' G</footer>'}`;
+    tip.hidden=false;
+    const box=button.getBoundingClientRect();
+    const left=box.left>tip.offsetWidth+12 && box.left>innerWidth/2
+      ? box.left-tip.offsetWidth-12 : Math.min(innerWidth-tip.offsetWidth-6,box.right+12);
+    tip.style.left=Math.max(6,left)+'px';
+    tip.style.top=Math.max(6,Math.min(innerHeight-tip.offsetHeight-6,box.top-10))+'px';
   }
 
   matches(id) {
@@ -94,11 +185,16 @@ export class EquipmentShop {
     const player = this.world.player;
     this.lastGold = Math.floor(player.gold);
     this.dialog.querySelector('.eq-gold').textContent = this.lastGold + ' G';
+    for (const button of this.dialog.querySelectorAll('[data-item]')) {
+      const unaffordable = button.hasAttribute('data-limited') || player.gold < Number(button.dataset.price);
+      button.classList.toggle('eq-unaffordable',unaffordable);
+    }
     const buy = this.dialog.querySelector('[data-buy]');
-    if (buy) {
+    if (!buy.hidden) {
       const quote = purchaseQuote(equipment[this.selected],player.inventory,player.potionCounts);
       buy.disabled = player.gold < quote.cost || !quote.fits;
     }
+    if (!this.tip.hidden && this.tipButton) this.showTip(this.tipButton);
     const sell = this.dialog.querySelector('[data-sell]');
     if (sell) {
       const item = equipment.find(item => item.key === player.inventory[this.ownedSlot]);
@@ -107,6 +203,7 @@ export class EquipmentShop {
   }
 
   render() {
+    this.tip.hidden=true;
     const root = this.dialog, item = equipment[this.selected];
     const player = this.world.player;
     const last = player.inventory[player.undoSlots?.at(-1)];
@@ -117,32 +214,39 @@ export class EquipmentShop {
     root.querySelector('.eq-owned').innerHTML = '<strong>Inventory</strong>'+player.inventory.map((key, slot) => {
       if (!key) return '';
       const id = equipment.findIndex(it => it.key === key);
-      return `<button data-owned="${slot}" aria-label="Slot ${slot+1}: ${equipment[id].name}" aria-pressed="${this.ownedSlot === slot}" title="${equipment[id].name}">${equipmentArt(id)}${key === 'potion' ? ' ×'+slotQuantity(player,slot) : ''}</button>`;
+      return `<button data-owned="${slot}" aria-label="Slot ${slot+1}: ${equipment[id].name}" aria-pressed="${this.ownedSlot === slot}">${equipmentArt(id)}${key === 'potion' ? ' ×'+slotQuantity(player,slot) : ''}</button>`;
     }).join('') + (owned ? '<button data-sell>Sell</button>' : '');
     root.querySelectorAll('[data-filter]').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.filter) === this.filter));
     const catalog = root.querySelector('.eq-catalog');
-    catalog.innerHTML = '<h2>'+ (this.filter === 1 ? 'All equipment' : filters[this.filter][0]) +'</h2>';
-    for (let tier = -1; tier <= 3; tier++) {
-      const tiles = equipment.map((it,id) => tierOf(it) === tier && this.matches(id) ? tile(id) : '').join('');
-      if (tiles) catalog.insertAdjacentHTML('beforeend','<section><h3><b>'+(roman[tier] || '◇')+'</b>'+(tiers[tier] || 'Consumables')+'</h3><div class="eq-grid">'+tiles+'</div></section>');
+    if (this.renderedFilter !== this.filter) {
+      this.renderedFilter = this.filter;
+      catalog.scrollTop = 0;
+      catalog.innerHTML = '<h2>'+ (this.filter === 1 ? 'All equipment' : filters[this.filter][0]) +'</h2>';
+      for (let tier = -1; tier <= 3; tier++) {
+        const tiles = equipment.map((it,id) => tierOf(it) === tier && this.matches(id) ? tile(id) : '').join('');
+        if (tiles) catalog.insertAdjacentHTML('beforeend','<section><h3><b>'+(roman[tier] || '◇')+'</b>'+(tiers[tier] || 'Consumables')+'</h3><div class="eq-grid">'+tiles+'</div></section>');
+      }
+      if (!item) catalog.insertAdjacentHTML('beforeend','<p>No equipment in this category yet.</p>');
     }
     catalog.querySelectorAll('[data-item]').forEach(b => b.setAttribute('aria-pressed',Number(b.dataset.item) === this.selected));
-    if (!item) {
-      catalog.insertAdjacentHTML('beforeend','<p>No equipment in this category yet.</p>');
-      root.querySelector('.eq-details').replaceChildren();
-      this.updateGold();
-      return;
+    const details = root.querySelector('.eq-details');
+    if (this.renderedItem !== this.selected) {
+      details.querySelector('.eq-scroll').scrollTop = 0;
+      this.renderedItem = this.selected;
     }
-    const quote = purchaseQuote(item,player.inventory,player.potionCounts);
-    const parts = item.parts ?? [];
-    const combineCost = item.price - parts.reduce((sum, id) => sum + equipment[id].price, 0);
-    const upgrades = equipment.flatMap((it,id) => it.parts?.includes(this.selected) ? [id] : []);
-    const recipe = (heading, ids) => ids.length ? '<h3>'+heading+'</h3><div class="eq-recipe">'+ids.map(tile).join('')+'</div>' : '';
-    root.querySelector('.eq-details').innerHTML = equipmentArt(this.selected)+'<div class="eq-tier">'+(tierOf(item)>0 ? 'Tier '+roman[tierOf(item)] : tiers[tierOf(item)] || 'Consumable')+'</div><h2>'+item.name+'</h2><dl>'+
-      Object.entries(item.stats).map(([stat,value]) => '<div><dt>'+statLabels[stat]+'</dt><dd>'+statAmount(stat,value)+'</dd></div>').join('')+
-      '</dl>'+(item.passiveName ? '<h3>Passive · '+item.passiveName+'</h3>' : '')+(item.text ? '<p>'+item.text+'</p>' : '')+
-      ('<button data-buy>'+ (!quote.fits ? 'Inventory full' : 'Buy · '+quote.cost+' G') +'</button>')+
-      recipe('Builds from · '+combineCost+' G to combine',parts)+recipe('Builds into',upgrades);
+    details.querySelector('.eq-scroll').innerHTML = item ? recipe(this.selected) : '';
+    details.querySelector('[data-buy]').hidden = !item;
+    const quotes = equipment.map(it=>purchaseQuote(it,player.inventory,player.potionCounts));
+    for (const button of root.querySelectorAll('[data-item]')) {
+      const {cost,bootLimit} = quotes[button.dataset.item];
+      button.toggleAttribute('data-limited',bootLimit);
+      button.dataset.price = cost;
+      button.querySelector('[data-cost]').textContent = cost+' G';
+    }
+    if (item) {
+      const {cost,fits,bootLimit} = quotes[this.selected];
+      details.querySelector('[data-buy]').textContent = bootLimit ? 'Boot limit reached' : fits ? 'Buy · '+cost+' G' : 'Inventory full';
+    }
     this.updateGold();
   }
 }

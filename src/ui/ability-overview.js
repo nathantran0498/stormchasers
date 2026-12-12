@@ -1,3 +1,4 @@
+import { MEIKO } from '../data/champions/meiko.js';
 import { LUCIUS } from '../data/champions/lucius.js';
 import { FREYA } from '../data/champions/freya.js';
 import { AZZANN } from '../data/champions/azzann.js';
@@ -10,6 +11,8 @@ import { ARIN } from '../data/champions/arin.js';
 // Qualitative Champion Select copy follows the original English ability text.
 // In-game tooltips retain calculated damage and live combat values.
 const OVERVIEWS = {
+  meiko:Object.fromEntries(Object.entries(MEIKO.abilities).map(([slot,ab],i)=>
+    [slot,[['Passive · Execution','Line or circle · Physical damage','Self · Defense','Piercing blade · Slow','Champion · Mark'][i],ab.description]])),
   lucius:Object.fromEntries(Object.entries(LUCIUS.abilities).map(([slot,ab],i)=>
     [slot,[['Empowered attack','Cone · Fear or slow','Champion · Polymorph','Projectile · Root','Area · Life drain'][i],ab.description]])),
   freya:Object.fromEntries(Object.entries(FREYA.abilities).map(([slot,ab],i)=>

@@ -7,6 +7,7 @@ import { visibleTo } from '../engine/vision.js';
 import { castFreya, fireboltHit, tickField } from './freya.js';
 import { castAzzann } from './azzann.js';
 import { castLesley } from './lesley.js';
+import { castMeiko } from './meiko.js';
 import { releaseCiara } from './ciara.js';
 import { releaseVerosa } from './verosa.js';
 import { trackMission } from './mission-stats.js';
@@ -61,21 +62,27 @@ export function getAbilityCost(champion, slot) {
   return ab.cost[rank - 1] ?? 0;
 }
 
-export function getAbilityMaxCooldown(champion, slot) {
-  const rank = champion.ranks[slot];
+export function getAbilityMaxCooldown(champion, slot, rank = champion.ranks[slot]) {
   if (rank <= 0) return 0;
   const ab = champion.def.abilities[slot];
-  return ab.cooldown[rank - 1] ?? 0;
+  const base = ab.cooldown[rank - 1] ?? 0;
+  return base * (100 - computeUnitStats(champion).cooldownReduction) / 100;
 }
 
 export function canCastAbility(world, champion, slot, payload = {}) {
+  if (champion?.spiritGuard) {
+    const canEnd = slot==='W' && champion.alive && world.phase==='playing' && !champion.controllerId &&
+      world.elapsedTime-champion.spiritGuard.start >= champion.def.abilities.W.minDuration-1e-9;
+    return canEnd ? {ok:true} : {ok:false,reason:'locked'};
+  }
   if(champion?.controllerId || champion?.possession)return {ok:false,reason:'possessed'};
   if(champion?.championId==='azzann'){
     if(slot==='W' && !champion.auraNext && champion.hp<computeUnitStats(champion).maxHp*.15)return {ok:false,reason:'health'};
     if(slot==='Q' && isImmobilized(champion))return {ok:false,reason:'rooted'};
   }
   if (champion?.effects.some(e=>e.type==='taunt')) return {ok:false,reason:'taunted'};
-  if (world.phase !== 'playing' || !champion || !champion.alive || (isActionLocked(champion) && champion.pendingAction?.kind !== 'attack' && !(champion.championId==='barnard' && slot==='R'))) return { ok: false, reason: 'locked' };
+  const sweep = champion?.reeling && slot==='Q' && !champion.pendingAction && !isImmobilized(champion);
+  if (world.phase !== 'playing' || !champion || !champion.alive || (isActionLocked(champion) && !sweep && champion.pendingAction?.kind !== 'attack' && !(champion.championId==='barnard' && slot==='R'))) return { ok: false, reason: 'locked' };
   if (champion.effects.some(e=>e.type==='polymorph'||e.type==='fear')) return {ok:false,reason:'locked'};
   const rank = champion.ranks[slot];
   if (rank <= 0) return { ok: false, reason: 'unlearned' };
@@ -85,6 +92,8 @@ export function canCastAbility(world, champion, slot, payload = {}) {
   }
   if (champion.championId === 'arin' && slot === 'E' && champion.phantom)
     return isImmobilized(champion) ? {ok:false, reason:'rooted'} : {ok:true};
+  if (slot==='E' && champion.thrownBlade?.anchored)
+    return isImmobilized(champion) ? {ok:false,reason:'rooted'} : {ok:true};
   if (champion.cooldowns[slot] > 0) return { ok: false, reason: 'cooldown' };
 
   const cost = getAbilityCost(champion, slot);
@@ -123,10 +132,12 @@ function triggerCastEquipment(world, champion) {
     applyTimedEffect(champion,{type:'wellPrimed',remaining:4},champion);
   }
   const spire = champion.inventory?.includes('wardglass');
-  if ((!spire && !champion.inventory?.includes('amberward')) || world.elapsedTime < (champion.amberReadyAt ?? 0)) return;
-  const ap = computeUnitStats(champion).abilityPower;
+  const mantle = champion.inventory?.includes('citrine');
+  if ((!spire && !mantle && !champion.inventory?.includes('amberward')) || world.elapsedTime < (champion.amberReadyAt ?? 0)) return;
+  const {abilityPower:ap,armor} = computeUnitStats(champion);
+  const amount = Math.max(spire ? 65 + .15 * ap : 40 + .1 * ap, mantle ? 60 + .15 * ap + .25 * armor : 0);
   applyTimedEffect(champion, {
-    type:'amberShield', shieldAgainst:'all', tag:'amberVeil', amount:spire ? 65 + .15 * ap : 40 + .1 * ap, remaining:2
+    type:'amberShield', shieldAgainst:'all', tag:'amberVeil', amount, remaining:2
   }, champion);
   champion.amberReadyAt = world.elapsedTime + 16;
 }
@@ -134,6 +145,15 @@ function triggerCastEquipment(world, champion) {
 export function castAbility(world, champion, slot, payload = {}) {
   const check = canCastAbility(world, champion, slot, payload);
   if (!check.ok) return check;
+  if (champion.spiritGuard) {
+    delete champion.spiritGuard;
+    champion.visualEvent=null;
+    return {ok:true};
+  }
+  const reel = slot==='E' && champion.thrownBlade?.anchored;
+  const sweep = slot==='Q' && Boolean(champion.reeling);
+  if (reel) payload={x:champion.thrownBlade.x,y:champion.thrownBlade.y};
+  if (sweep || (champion.championId==='meiko' && slot==='W')) payload={};
   const freeDash=champion.championId==='lesley' && slot==='R' && world.elapsedTime<champion.dashUntil;
   if (champion.championId === 'arin' && slot === 'E' && champion.phantom) {
     cancelPendingAction(champion);
@@ -147,7 +167,7 @@ export function castAbility(world, champion, slot, payload = {}) {
   const ab = champion.def.abilities[slot];
   cancelPendingAction(champion);
   trackMission(champion,'casts');
-  if (!freeDash) {
+  if (!freeDash && !reel) {
     champion.mana -= getAbilityCost(champion, slot);
     champion.cooldowns[slot] = getAbilityMaxCooldown(champion, slot);
   }
@@ -162,14 +182,16 @@ export function castAbility(world, champion, slot, payload = {}) {
     }
   }
 
-  if ((champion.championId==='azzann' && slot==='W') || (champion.championId==='lesley' && ab.castTime===0) || (champion.championId==='barnard' && slot==='R') || (champion.championId==='ciara' && slot==='W')) {
+  if ((champion.championId==='meiko' && slot==='W') || (champion.championId==='azzann' && slot==='W') || (champion.championId==='lesley' && ab.castTime===0) || (champion.championId==='barnard' && slot==='R') || (champion.championId==='ciara' && slot==='W')) {
     champion.visualEvent={type:'cast',slot,phase:'release',time:world.elapsedTime,duration:.45};
     triggerCastEquipment(world,champion);
     releaseAbility(world,champion,slot,rank,payload);
     return {ok:true};
   }
-  const windup = ab.castTime ?? 0.25;
+  const windup = reel ? ab.dashWindup : ab.castTime ?? 0.25;
   const castPayload = { ...payload };
+  if (slot === "Q" && ["ciara","meiko"].includes(champion.championId)) castPayload.castCooldown = champion.cooldowns.Q;
+  if (champion.championId==='meiko') Object.assign(castPayload,{reel,sweep});
   if (champion.championId === 'slayther' && slot === 'R') {
     const target = world.findUnitById(payload.targetId);
     castPayload.landing = { x: target.x, y: target.y };
@@ -180,6 +202,7 @@ export function castAbility(world, champion, slot, payload = {}) {
     kind: 'ability', slot, rank, payload: castPayload, releaseAt: world.elapsedTime + windup,
   };
   champion.visualEvent = { type: 'cast', slot, phase: 'windup', time: world.elapsedTime, windup, duration: windup + 0.3 };
+  if (champion.championId==='meiko') Object.assign(champion.visualEvent,{reel,sweep});
   return { ok: true };
 }
 
@@ -199,7 +222,8 @@ export function updateAbilityCasts(world) {
     }
     if (world.elapsedTime + 1e-9 < action.releaseAt) continue;
     cancelPendingAction(champion);
-    if (!champion.alive || isActionLocked(champion)) continue;
+    if (!champion.alive || (isActionLocked(champion) &&
+        !(champion.reeling && action.payload.sweep && !isImmobilized(champion)))) continue;
     const butcheringLeap = champion.championId === 'slayther' && action.slot === 'R';
     // Ordinary targeted casts retain their initial range check. Sustained locks were validated above.
     if (action.payload.targetId && !butcheringLeap) {
@@ -219,6 +243,7 @@ function releaseAbility(world, champion, slot, rank, payload) {
   const ab = champion.def.abilities[slot];
   const stats = computeUnitStats(champion);
   const key = `${champion.championId}_${slot}`;
+  if (champion.championId==='meiko') return castMeiko(world,champion,slot,rank,payload);
   if (champion.championId==='lucius') return castLucius(world,champion,slot,rank,payload);
   if (champion.championId==='freya') return castFreya(world,champion,slot,rank,payload);
   if(champion.championId==='azzann')return castAzzann(world,champion,slot,rank,payload);

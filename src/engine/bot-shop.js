@@ -72,6 +72,7 @@ export function planPurchase(bot, now) {
     if (item?.price == null || owned.some(part => includesPart(part,key))) continue;
     if (item.tier === 0 && bot.inventory.some(Boolean)) continue;
     const quote = purchaseQuote(item,bot.inventory);
+    if (quote.bootLimit) continue;
     if (quote.fits) return {key, cost:quote.cost};
     if (starter >= 0) return {key, cost:quote.cost-saleValue(owned[starter]), sell:starter};
   }

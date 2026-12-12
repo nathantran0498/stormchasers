@@ -17,8 +17,15 @@ import { computeUnitStats } from '../engine/stats.js';
 import {
   canRankUpAbility,
   getAbilityCost,
+  getAbilityMaxCooldown,
   rankUpAbility,
 } from '../engine/ability-system.js';
+
+// Replacing unchanged text invalidates layout on every animation frame.
+function setText(element, value) {
+  const text = String(value);
+  if (element.textContent !== text) element.textContent = text;
+}
 
 function itemTooltip(item) {
   return '<strong>'+escapeHtml(item.name)+'</strong><small>'+item.price+' G</small>' +
@@ -258,15 +265,19 @@ export class HudUI {
     let extra = '';
     if (slot !== 'P') {
       const displayRank = Math.max(1, rank);
-      extra += `<div class="tip-meta">${rank === 0 ? 'Rank 1 preview · ' : ''}Cooldown: ${ab.cooldown[displayRank - 1]}s${player.def.resourceType==='None'?'':' • Cost: '+ab.cost[displayRank - 1]+' Mana'}</div>`;
+      extra += `<div class="tip-meta">${rank === 0 ? 'Rank 1 preview · ' : ''}Cooldown: ${Number(getAbilityMaxCooldown(player,slot,displayRank).toFixed(3))}s${player.def.resourceType==='None'?'':' • Cost: '+ab.cost[displayRank - 1]+' Mana'}</div>`;
     }
 
-    tip.innerHTML = `
+    const tooltip = `
       <div class="tip-title">${slot} — ${ab.name} ${slot !== 'P' ? `(Rank ${rank}/${ab.maxRank})` : ''}</div>
       ${extra}
       <div class="tip-desc">${describeAbility(player, slot)}</div>
       <div class="tip-meta">Damage shown before armor and magic resistance.</div>
     `;
+    if (tooltip !== this.lastTooltip) {
+      tip.innerHTML = tooltip;
+      this.lastTooltip = tooltip;
+    }
     tip.classList.remove('hidden');
   }
 
@@ -298,70 +309,72 @@ export class HudUI {
           button.removeAttribute('aria-describedby');
         }
       }
-      button.draggable = Boolean(key);
+      if (button.draggable !== Boolean(key)) button.draggable = Boolean(key);
       const quantity = slotQuantity(player, Number(button.dataset.itemSlot));
       const countText = key === 'potion' ? String(quantity) : '';
       const count = button.querySelector('.slot-count');
       if (count.textContent !== countText) count.textContent = countText;
-      button.setAttribute('aria-disabled', key !== 'potion' || !player.alive || player.potionUntil > world.elapsedTime);
+      const disabled = String(key !== 'potion' || !player.alive || player.potionUntil > world.elapsedTime);
+      if (button.getAttribute('aria-disabled') !== disabled) button.setAttribute('aria-disabled', disabled);
     }
     const recall = this.root.querySelector('#hud-recall');
     recall.disabled = !player.alive || player.recallEnd != null;
-    recall.textContent = player.recallEnd == null ? 'Recall · B' : Math.max(0, player.recallEnd - world.elapsedTime).toFixed(1)+' s';
-    this.root.querySelector('#hud-gold').textContent = Math.floor(player.gold)+' G';
-    this.root.querySelector('#stat-arp').textContent = formatPenetration(stats.armorPen, stats.armorPenPct);
-    this.root.querySelector('#stat-mrp').textContent = formatPenetration(stats.magicPen, stats.magicPenPct);
-    this.root.querySelector('#stat-crit').textContent = stats.critChance+'%';
+    setText(recall, player.recallEnd == null ? 'Recall · B' : Math.max(0, player.recallEnd - world.elapsedTime).toFixed(1)+' s');
+    setText(this.root.querySelector('#hud-gold'), Math.floor(player.gold)+' G');
+    setText(this.root.querySelector('#stat-arp'), formatPenetration(stats.armorPen, stats.armorPenPct));
+    setText(this.root.querySelector('#stat-mrp'), formatPenetration(stats.magicPen, stats.magicPenPct));
+    setText(this.root.querySelector('#stat-crit'), stats.critChance+'%');
     // Top bar
-    this.root.querySelector('#hud-blue-kills').textContent = world.champions.filter(c => c.team === 'blue').reduce((sum,c) => sum+c.kills,0);
-    this.root.querySelector('#hud-red-kills').textContent = world.champions.filter(c => c.team === 'red').reduce((sum,c) => sum+c.kills,0);
-    this.root.querySelector('#hud-kda').textContent = `${player.kills}/${player.deaths}/${player.assists ?? 0}`;
+    setText(this.root.querySelector('#hud-blue-kills'), world.champions.filter(c => c.team === 'blue').reduce((sum,c) => sum+c.kills,0));
+    setText(this.root.querySelector('#hud-red-kills'), world.champions.filter(c => c.team === 'red').reduce((sum,c) => sum+c.kills,0));
+    setText(this.root.querySelector('#hud-kda'), `${player.kills}/${player.deaths}/${player.assists ?? 0}`);
     this.updateScoreboard(world);
-    this.root.querySelector('#hud-cs').textContent = `${player.cs}`;
+    setText(this.root.querySelector('#hud-cs'), `${player.cs}`);
     const countdown = this.root.querySelector('#hud-wave-countdown');
     const remaining = Math.ceil(world.nextWaveTime - world.elapsedTime - 1e-9);
     countdown.hidden = world.waveCount > 0 || remaining > 30 || remaining <= 0;
-    if (!countdown.hidden) countdown.textContent = 'Minions in ' + remaining + 's';
+    if (!countdown.hidden) setText(countdown, 'Minions in ' + remaining + 's');
     const mins = Math.floor(world.elapsedTime / 60);
     const secs = Math.floor(world.elapsedTime % 60);
-    this.root.querySelector('#hud-timer').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-    this.root.querySelector('#btn-cam-lock').textContent = this.camera.locked
+    setText(this.root.querySelector('#hud-timer'), `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`);
+    setText(this.root.querySelector('#btn-cam-lock'), this.camera.locked
       ? 'Cam: Locked (Y)'
-      : 'Cam: Free (Y)';
+      : 'Cam: Free (Y)');
 
     // Portrait & stats
     const portraitImage = this.root.querySelector('#hud-portrait');
     const asset = getChampionAsset(player.championId);
     const portraitSource = player.ascension ? asset.ascended : asset.portrait;
     if (portraitImage.src !== portraitSource) portraitImage.src = portraitSource;
-    portraitImage.alt = player.name;
-    portraitImage.title = `${player.name} · Attack range ${formatDistance(stats.attackRange)} · Movement speed ${Math.round(stats.moveSpeed)}`;
-    this.root.querySelector('#hud-level').textContent = `${player.level}`;
+    if (portraitImage.alt !== player.name) portraitImage.alt = player.name;
+    const title = `${player.name} · Attack range ${formatDistance(stats.attackRange)} · Movement speed ${Math.round(stats.moveSpeed)}`;
+    if (portraitImage.title !== title) portraitImage.title = title;
+    setText(this.root.querySelector('#hud-level'), `${player.level}`);
     const xpPct = Number.isFinite(player.xpToNext)
       ? Math.min(100, (player.xp / player.xpToNext) * 100)
       : 100;
     this.root.querySelector('#hud-xp-fill').style.width = `${xpPct}%`;
 
-    this.root.querySelector('#stat-ad').textContent = Math.round(stats.attackDamage);
-    this.root.querySelector('#stat-ap').textContent = Math.round(stats.abilityPower);
-    this.root.querySelector('#stat-arm').textContent = Math.round(stats.armor);
-    this.root.querySelector('#stat-mr').textContent = Math.round(stats.magicResist);
-    this.root.querySelector('#stat-as').textContent = stats.attackSpeed.toFixed(2);
-    this.root.querySelector('#stat-ms').textContent = Math.round(stats.moveSpeed);
+    setText(this.root.querySelector('#stat-ad'), Math.round(stats.attackDamage));
+    setText(this.root.querySelector('#stat-ap'), Math.round(stats.abilityPower));
+    setText(this.root.querySelector('#stat-arm'), Math.round(stats.armor));
+    setText(this.root.querySelector('#stat-mr'), Math.round(stats.magicResist));
+    setText(this.root.querySelector('#stat-as'), stats.attackSpeed.toFixed(2));
+    setText(this.root.querySelector('#stat-ms'), Math.round(stats.moveSpeed));
 
     // Health & Mana
     const hpPct = Math.max(0, Math.min(100, (player.hp / stats.maxHp) * 100));
     const manaPct = stats.maxMana?Math.max(0, Math.min(100, (player.mana / stats.maxMana) * 100)):0;
     this.root.querySelector('.mana-bar').style.display=player.def.resourceType==='None'?'none':'';
     this.root.querySelector('#hud-hp-fill').style.width = `${hpPct}%`;
-    this.root.querySelector('#hud-hp-text').textContent = `${Math.ceil(player.hp)} / ${stats.maxHp}`;
+    setText(this.root.querySelector('#hud-hp-text'), `${Math.ceil(player.hp)} / ${stats.maxHp}`);
     this.root.querySelector('#hud-mana-fill').style.width = `${manaPct}%`;
-    this.root.querySelector('#hud-mana-text').textContent = `${Math.floor(player.mana)} / ${stats.maxMana}`;
+    setText(this.root.querySelector('#hud-mana-text'), `${Math.floor(player.mana)} / ${stats.maxMana}`);
 
     // Skill points banner
     const spEl = this.root.querySelector('#hud-skill-points');
     if (player.skillPoints > 0) {
-      spEl.textContent = `LEVEL UP! +${player.skillPoints} Skill Point`;
+      setText(spEl, `LEVEL UP! +${player.skillPoints} Skill Point`);
       spEl.classList.remove('hidden');
     } else {
       spEl.classList.add('hidden');
@@ -371,7 +384,7 @@ export class HudUI {
     showCooldown(this.root.querySelector('[data-cd="P"]'), passiveSeconds);
     if(player.championId==='lesley'){
       const tag=this.root.querySelector('.ab-passive-tag');
-      tag.textContent=passiveSeconds===0?'LOADED':'PASSIVE';
+      setText(tag, passiveSeconds===0?'LOADED':'PASSIVE');
       tag.classList.toggle('round-loaded',passiveSeconds===0);
     }
 
@@ -379,9 +392,12 @@ export class HudUI {
     for (const slot of ['Q', 'W', 'E', 'R']) {
       const rank = player.ranks[slot];
       const dashAgain = slot==='R' && world.elapsedTime < player.dashUntil;
-      const cd = dashAgain ? Math.max(0,player.dashAfter-world.elapsedTime) :
+      const guard = slot==='W' && player.spiritGuard;
+      const reel = slot==='E' && player.thrownBlade?.anchored && !player.pendingAction?.payload?.reel;
+      const cd = guard ? Math.max(0, guard.start + player.def.abilities.W.minDuration - world.elapsedTime) :
+        reel ? 0 : dashAgain ? Math.max(0,player.dashAfter-world.elapsedTime) :
         slot === 'E' && player.phantom ? 0 : player.cooldowns[slot];
-      const cost = dashAgain ? 0 : getAbilityCost(player, slot);
+      const cost = (guard || reel || dashAgain) ? 0 : getAbilityCost(player, slot);
 
       const rankUpBtn = this.root.querySelector(`[data-rankup="${slot}"]`);
       if (rankUpBtn) {
@@ -399,9 +415,9 @@ export class HudUI {
       castBtn.classList.toggle('is-aiming', this.uiState.pendingCastSlot === slot);
 
       if (rank > 0) {
-        costEl.textContent = dashAgain ? (cd>0?'WAIT':'RECAST') : slot === 'E' && player.phantom ? 'SWAP' : `${cost}`;
+        const costText = guard ? (cd>0?'HOLD':'END') : reel ? 'DASH' : dashAgain ? (cd>0?'WAIT':'RECAST') : slot === 'E' && player.phantom ? 'SWAP' : `${cost}`;
         const toggle=player.championId==='azzann' && slot==='W';
-        if(toggle)costEl.textContent=player.auraNext?'ON':'OFF';
+        setText(costEl, toggle ? (player.auraNext ? 'ON' : 'OFF') : costText);
         costEl.classList.toggle('hidden',player.def.resourceType==='None' && !toggle);
       } else {
         costEl.classList.add('hidden');
@@ -424,7 +440,7 @@ export class HudUI {
         this.lastRecap = player.deathRecap;
         this.root.querySelector('#recap-rows').innerHTML = recapRows(world,player);
       }
-      this.root.querySelector('#respawn-clock').textContent = `YOU ARE DEAD • Respawning in ${Math.ceil(player.respawnTimer)}s`;
+      setText(this.root.querySelector('#respawn-clock'), `YOU ARE DEAD • Respawning in ${Math.ceil(player.respawnTimer)}s`);
       respawnEl.classList.remove('hidden');
     } else {
       respawnEl.classList.add('hidden');
@@ -432,10 +448,14 @@ export class HudUI {
 
     // Event Feed
     const feedEl = this.root.querySelector('#hud-feed');
-    feedEl.innerHTML = world.feed
+    const feed = world.feed
       .slice(0, 4)
       .map((f) => `<div class="feed-item tone-${['normal', 'highlight'].includes(f.tone) ? f.tone : 'normal'}">${escapeHtml(f.text)}</div>`)
       .join('');
+    if (feed !== this.lastFeed) {
+      feedEl.innerHTML = feed;
+      this.lastFeed = feed;
+    }
     if (this.uiState.hoveredAbilitySlot) this.renderTooltip(world, this.uiState.hoveredAbilitySlot);
 
   }

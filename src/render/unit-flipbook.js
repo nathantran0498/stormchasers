@@ -56,6 +56,7 @@ export function prepareUnitFrames(image, rows, team = 'blue', start = 0, count =
     const x = Math.max(6 - bounds.left * scale, Math.min(UNIT_FRAME_SIZE / 2 - bodyAnchor * scale, UNIT_FRAME_SIZE - 6 - (bounds.left + bounds.width) * scale));
     frame.getContext('2d').drawImage(canvas, x,
       UNIT_FOOT_Y - (bounds.top + bounds.height) * scale, canvas.width * scale, canvas.height * scale);
+    frame.spriteBounds = getSpriteBounds(frame);
     return frame;
   });
   variants.set(key, frames);
@@ -67,15 +68,28 @@ export function drawUnitFrames(ctx, blend, frames, offset, phase, height, loop =
   const position = Math.max(0, Math.min(loop ? 9.99999 : 9, phase));
   const first = Math.floor(position), mix = position - first;
   const next = loop ? (first + 1) % UNIT_FRAME_COUNT : Math.min(9, first + 1);
-  const target = blend.getContext('2d');
-  target.clearRect(0, 0, UNIT_FRAME_SIZE, UNIT_FRAME_SIZE);
-  target.globalCompositeOperation = 'source-over'; target.globalAlpha = 1 - mix;
-  target.drawImage(frames[offset + first], 0, 0);
-  target.globalCompositeOperation = 'lighter'; target.globalAlpha = mix;
-  target.drawImage(frames[offset + next], 0, 0);
-  target.globalAlpha = 1; target.globalCompositeOperation = 'source-over';
+  const a = frames[offset + first], b = frames[offset + next];
   const scale = height / UNIT_BODY_HEIGHT;
-  ctx.drawImage(blend, -UNIT_FRAME_SIZE / 2 * scale, -UNIT_FOOT_Y * scale, UNIT_FRAME_SIZE * scale, UNIT_FRAME_SIZE * scale);
+  if (!mix || a === b) {
+    ctx.drawImage(a, -UNIT_FRAME_SIZE / 2 * scale, -UNIT_FOOT_Y * scale,
+      UNIT_FRAME_SIZE * scale, UNIT_FRAME_SIZE * scale);
+    return;
+  }
+  // Only composite the occupied area, including a transparent sampling gutter.
+  const p = a.spriteBounds, q = b.spriteBounds;
+  const x = Math.max(0, Math.min(p.left, q.left) - 2);
+  const y = Math.max(0, Math.min(p.top, q.top) - 2);
+  const w = Math.min(UNIT_FRAME_SIZE, Math.max(p.left+p.width, q.left+q.width) + 2) - x;
+  const h = Math.min(UNIT_FRAME_SIZE, Math.max(p.top+p.height, q.top+q.height) + 2) - y;
+  const target = blend.getContext('2d');
+  target.clearRect(x, y, w, h);
+  target.globalCompositeOperation = 'source-over'; target.globalAlpha = 1 - mix;
+  target.drawImage(a, x,y,w,h, x,y,w,h);
+  target.globalCompositeOperation = 'lighter'; target.globalAlpha = mix;
+  target.drawImage(b, x,y,w,h, x,y,w,h);
+  target.globalAlpha = 1; target.globalCompositeOperation = 'source-over';
+  ctx.drawImage(blend, x,y,w,h, (x - UNIT_FRAME_SIZE/2) * scale,
+    (y - UNIT_FOOT_Y) * scale, w * scale, h * scale);
 }
 
 export function createUnitBlendCanvas() {

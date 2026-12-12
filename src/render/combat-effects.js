@@ -315,13 +315,16 @@ export function drawWindup(ctx, world, champion) {
   ctx.beginPath();
   ctx.arc(0, 0, 12 - progress * 6, 0, TAU * progress);
   ctx.stroke();
+  // One shadow pass for all six sparks.
+  ctx.beginPath();
   for (let i = 0; i < 6; i++) {
     const angle = world.elapsedTime * 4 + i * TAU / 6;
     const radius = 18 * (1 - progress) + 3;
-    ctx.beginPath();
-    ctx.arc(Math.cos(angle) * radius, Math.sin(angle) * radius, 1.5, 0, TAU);
-    ctx.fill();
+    const x = Math.cos(angle) * radius, y = Math.sin(angle) * radius;
+    ctx.moveTo(x + 1.5, y);
+    ctx.arc(x, y, 1.5, 0, TAU);
   }
+  ctx.fill();
   ctx.restore();
 }
 

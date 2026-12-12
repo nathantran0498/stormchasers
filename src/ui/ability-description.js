@@ -15,6 +15,11 @@ export function describeAbility(champion, slot) {
   const damage = formatDamage;
   const percent = formatPercent;
   const descriptions = {
+    meiko_P: () => `Attacks and abilities build Conviction equal to 5.0% of damage before mitigation. Champions below their threshold are executed. Soulflame grants 30 attack range and ${damage(values.damage)} bonus true damage per attack for 6s.`,
+    meiko_Q: () => `Stabs in a line for ${damage(values.damage)} physical damage. Hitting a champion refunds 50.0% of the cooldown. Sweeps in a circle during the dash.`,
+    meiko_W: () => `Reduces all incoming damage except true damage by ${percent(ability.reduction[rankIndex])} for 3s. Cannot act while guarding. Recast after 1.5s to end.`,
+    meiko_E: () => `Throws a blade through enemies for ${damage(values.damage)} physical damage and slows them by ${percent(ability.slowPct)} for 1.5s. Recast within 6s of landing to dash to it.`,
+    meiko_R: () => 'Marks an enemy champion for 8s, doubling Conviction gained. If the target dies while marked, Meiko gains Soulflame for 10s.',
     lucius_P: () => `After a spell, the next basic attack deals ${damage(values.damage)} bonus magic damage, increased to ${damage(values.damage*(1+ability.bonus))} if the enemy is below ${percent(ability.threshold)} health and has a lower health percentage than Lucius.`,
     lucius_Q: () => `Deals ${damage(values.damage)} magic damage in a cone. Enemies facing Lucius flee for ${ability.duration}s. Others are slowed by ${percent(ability.slowPct)} for the same duration.`,
     lucius_W: () => `Turns a champion into a pig for ${ability.duration}s. They cannot attack or cast spells and lose ${percent(ability.shred)} magic resistance.`,

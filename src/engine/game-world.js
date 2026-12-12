@@ -2,6 +2,7 @@ import { updateAscension } from './lucius.js';
 import { visibleTo } from '../engine/vision.js';
 import { updateVoid } from './azzann.js';
 import { shotRange } from './lesley.js';
+import { updateMeiko } from './meiko.js';
 import { updateFencing } from './ciara.js';
 import { canOpenShop } from './equipment.js';
 import { updateEquipmentRecovery } from './combat.js';
@@ -160,6 +161,7 @@ export class GameWorld {
     if(this.player.controllerId)return;
     const actor=this.findUnitById(this.player.possession?.hostId) ?? this.player;
     if (actor.effects.some(e=>e.type==='taunt'||e.type==='fear')) return;
+    if (actor.spiritGuard) return;
     if (!targetUnit) {
       this.selectedTargetId = null;
       return;
@@ -227,6 +229,7 @@ export class GameWorld {
     updateRitualMotion(this);
     updateTempleMotion(this,clampedDt);
     updateFencing(this);
+    updateMeiko(this);
     for(const c of this.champions) if(c.ascension) updateAscension(this,c);
     updateAbilityCasts(this);
     updateVoid(this);

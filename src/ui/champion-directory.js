@@ -18,11 +18,11 @@ const bios = {
 const roster = [...CHAMPION_LIST].sort((a,b)=>a.name.localeCompare(b.name,'en'));
 
 export function directoryMarkup(role) {
-  const visible = roster.filter(c=>role==='All' || c.role===role || (role==='Fighter' && c.role==='Warrior'));
+  const visible = roster.filter(c=>role==='All' || c.role===role || c.roles?.includes(role) || (role==='Fighter' && c.role==='Warrior'));
   return `<main class="cd-main"><h1>Champions</h1><div class="cd-filters" role="group" aria-label="Filter champions by role">
     ${roles.map(r=>`<button data-role="${r}" aria-pressed="${r===role}">${r}</button>`).join('')}</div>
     <div class="cd-grid">${visible.map(c=>`<a class="cd-card" href="#champions/${c.id}">
-      <img src="${getChampionAsset(c.id).card ?? getChampionAsset(c.id).portrait}" alt=""><span class="cd-caption"><small>${c.role}</small><strong>${c.name}</strong><span>${c.title}</span></span></a>`).join('')}</div>
+      <img src="${getChampionAsset(c.id).card ?? getChampionAsset(c.id).portrait}" alt=""><span class="cd-caption"><small>${c.roles?.join(' · ') ?? c.role}</small><strong>${c.name}</strong><span>${c.title}</span></span></a>`).join('')}</div>
     ${visible.length?'':`<p role="status">No ${role.toLowerCase()} champions are available yet.</p>`}</main>`;
 }
 
@@ -30,7 +30,7 @@ export function championMarkup(c) {
   const art = getChampionAsset(c.id);
   return `<main class="cd-main"><a href="#champions" class="cd-back">← All champions</a>
     <section class="cd-profile"><img class="cd-art" src="${art.splash ?? art.portrait}" alt="${c.name}">
-    <div><small>${c.role}</small><h1>${c.name}</h1><h2>${c.title}</h2><p>${c.biography ?? bios[c.id]}</p>${c.id==='antares' ? '<blockquote>“He was not a knight who has survived the ages. He was something the ages themselves have failed to bury!” <cite>— Anonymous survived explorer</cite></blockquote>' : ''}</div></section>
+    <div><small>${c.roles?.join(' · ') ?? c.role}</small><h1>${c.name}</h1><h2>${c.title}</h2><p>${c.biography ?? bios[c.id]}</p>${c.id==='antares' ? '<blockquote>“He was not a knight who has survived the ages. He was something the ages themselves have failed to bury!” <cite>— Anonymous survived explorer</cite></blockquote>' : ''}</div></section>
     <section class="cd-kit"><h2>Abilities</h2>${['P','Q','W','E','R'].map(slot=>{
       const overview=getAbilityOverview(c.id,slot);
       return `<article><img src="${getAbilityIcon(c.id,slot)}" alt=""><div><small>${slot==='P'?'Passive':slot} · ${overview.targeting}</small>

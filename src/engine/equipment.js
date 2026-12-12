@@ -57,7 +57,10 @@ export function purchaseQuote(item, inventory, potionCounts = {}) {
   }
   const stackSlot = item.key === 'potion'
     ? inventory.findIndex((key,i) => key === 'potion' && (potionCounts[i] ?? 1) < POTION_STACK_LIMIT) : -1;
-  return {cost, slots, stackSlot, fits: stackSlot >= 0 || slots.length > 0 || !inventoryFull(inventory)};
+  // Boots consumed by this upgrade no longer occupy the footwear slot.
+  const bootLimit = !!item.footwear && inventory.some((key,i) =>
+    itemsByKey.get(key)?.footwear && !slots.includes(i));
+  return {cost, slots, stackSlot, bootLimit, fits: !bootLimit && ( stackSlot >= 0 || slots.length > 0 || !inventoryFull(inventory))};
 }
 
 export function buyItem(world, key, p = world?.player) {
@@ -152,7 +155,7 @@ export function minionGold(type, time) {
 }
 
 export function equipmentBonuses(unit) {
-  const totals = {lifeSteal:0, manaRegenPct:0, ad:0, ap:0, ar:0, mr:0, hp:0, mp:0, as:0, crit:0, armorPen:0, magicPen:0, armorPenPct:0, magicPenPct:0};
+  const totals = {ms:0, cdr:0, lifeSteal:0, manaRegenPct:0, ad:0, ap:0, ar:0, mr:0, hp:0, mp:0, as:0, crit:0, armorPen:0, magicPen:0, armorPenPct:0, magicPenPct:0};
   for (const key of unit.inventory ?? []) {
     if (key == null) continue;
     for (const [stat, value] of Object.entries(itemsByKey.get(key).stats)) totals[stat] += value;

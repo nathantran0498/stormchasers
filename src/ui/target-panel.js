@@ -44,7 +44,7 @@ export class TargetPanelUI {
       badges.push(`<span class="tp-badge shred">${formatPercent(shred.pct)} Armor reduction</span>`);
     }
 
-    this.root.innerHTML = `
+    const markup = `
       <div class="tp-head">
         <span class="tp-name">${unit.name}${unit.level ? ` (Lv.${unit.level})` : ''}</span>
         <span class="tp-team team-${unit.team}">${teamLabel}</span>
@@ -61,5 +61,9 @@ export class TargetPanelUI {
       </div>
       ${badges.length > 0 ? `<div class="tp-badges">${badges.join('')}</div>` : ''}
     `;
+    if (markup !== this.lastMarkup) {
+      this.root.innerHTML = markup;
+      this.lastMarkup = markup;
+    }
   }
 }

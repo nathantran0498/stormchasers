@@ -56,7 +56,7 @@ export function releaseCiara(world,c,slot,rank,point) {
   if(slot==='Q'){
     if(isImmobilized(c)) return;
     const goal=getMovementDestination(world,c,point.x,point.y);
-    c.fencingDash={fromX:c.x,fromY:c.y,x:goal.x,y:goal.y,cursorX:point.x,cursorY:point.y,start:world.elapsedTime,damage:values.damage,rank};
+    c.fencingDash={fromX:c.x,fromY:c.y,x:goal.x,y:goal.y,cursorX:point.x,cursorY:point.y,start:world.elapsedTime,damage:values.damage,rank,castCooldown:point.castCooldown};
   }else if(slot==='W') {
     c.effects.push({type:'retorquere',angle:c.facing,remaining:ab.duration});
   }else if(slot==='E'){
@@ -117,6 +117,6 @@ export function updateFencing(world) {
     fencingHit(world,c,target,'pierce');
     if (target.kind === 'champion') fencingHit(world,c,target,'refund');
     dealDamage(world,c,target,dash.damage,'physical',{slot:'Q'});
-    if(target.kind==='champion')c.cooldowns.Q=Math.max(0,c.cooldowns.Q-c.def.abilities.Q.cooldown[dash.rank-1]*.5);
+    if(target.kind==='champion')c.cooldowns.Q=Math.max(0,c.cooldowns.Q-(dash.castCooldown ?? c.def.abilities.Q.cooldown[dash.rank-1])*.5);
   }
 }

@@ -24,7 +24,16 @@ export class MinimapRenderer {
     ctx.fillStyle = '#090e17';
     ctx.fillRect(0, 0, size, size);
 
-    ctx.save(); ctx.scale(scale, scale); drawTerrainArt(ctx);
+    if (this.background?.width !== size) {
+      this.background = document.createElement('canvas');
+      this.background.width = this.background.height = size;
+      const layer = this.background.getContext('2d');
+      layer.scale(scale, scale);
+      drawTerrainArt(layer);
+    }
+    ctx.drawImage(this.background, 0, 0);
+    ctx.save();
+    ctx.scale(scale, scale);
     const sources = visionSources(world,world.player.team);
     drawFog(ctx,sources); ctx.restore();
     const seen = u => visibleTo(world,world.player.team,u,sources);

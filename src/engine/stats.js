@@ -77,7 +77,7 @@ export function computeUnitStats(unit) {
     const msBonusPct = getMaxEffectValue(unit, 'msBonus', 'pct');
     const moveSpeed = Math.max(
       COMBAT.MIN_MOVE_SPEED,
-      s.moveSpeed * (1 + msBonusPct) * (1 - slowPct)
+      (s.moveSpeed + bonus.ms) * (1 + msBonusPct) * (1 - slowPct)
     );
 
     const frostbite = unit.effects.find((e) => e.type === 'frostbite');
@@ -91,13 +91,14 @@ export function computeUnitStats(unit) {
       attackDamage,
       abilityPower,
       armor,
+      cooldownReduction: bonus.cdr,
       lifeSteal: bonus.lifeSteal + (unit.inventory?.includes('bloodhearth') && unit.hp < maxHp / 2 ? 6 : 0),
       critChance: Math.min(100, bonus.crit),
       baseArmor,
       magicResist,
       attackSpeed,
       attackRange: unit.championId === 'slayther' && unit.effects.some((effect) => effect.type === 'slaytherW')
-        ? unit.def.abilities.W.attackRange : s.attackRange,
+        ? unit.def.abilities.W.attackRange : s.attackRange + (unit.championId==='meiko' && unit.effects.some(e=>e.type==='soulflame') ? unit.def.abilities.P.bonusRange : 0),
       moveSpeed,
       armorPen: bonus.armorPen,
       magicPen: bonus.magicPen,

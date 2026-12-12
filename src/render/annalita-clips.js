@@ -16,9 +16,13 @@ export function drawAnnalitaClip(ctx, state, row, time, event, stride) {
     : annalitaTile(row, elapsed, time - (event?.time ?? time), event, stride);
   const image = ANNALITA_ACTIONS.image;
   const width = image.naturalWidth / 10, height = image.naturalHeight / 11;
-  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-  ctx.drawImage(image, (tile % 10) * width, Math.floor(tile / 10) * height,
-    width, height, 0, 0, width, height);
+  if (state.cachedTile !== tile || state.sheet !== image) {
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.drawImage(image, (tile % 10) * width, Math.floor(tile / 10) * height,
+      width, height, 0, 0, width, height);
+    state.sheet = image;
+    state.cachedTile = tile;
+  }
   return tile < 6 ? { left: 86, top: 96, width: 126, height: 192 }
     : { left: 0, top: 0, width, height };
 }

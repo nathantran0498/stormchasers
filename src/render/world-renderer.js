@@ -1,3 +1,5 @@
+import { drawJudgment, drawMeikoEvent, drawSoulflame, drawSpiritGuard, drawReel as drawMeikoReel } from './meiko-effects.js';
+import { drawSecondBlade } from './meiko-motion.js';
 import { drawHellishField, drawGaze, drawGoldClaw, drawLuciusEvent, drawHex } from './lucius-effects.js';
 import { drawBlaze, drawInfernoEvent, drawInfernoGround } from './inferno.js';
 import { drawFog } from './fog.js';
@@ -31,7 +33,7 @@ import { drawChemicalPool } from './chemical-pool.js';
 import { ChampionSprite } from './champion-sprite.js';
 import { drawTurretSprite, drawTurretDestruction } from './structure-sprite.js';
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
-import { drawTerrainArt, drawFountainSteps } from './terrain-art.js';
+import { TerrainCache, drawFountainSteps } from './terrain-art.js';
 
 import { drawRime, drawSolidPillar } from './frost-magic.js';
 
@@ -39,6 +41,7 @@ export class WorldRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    this.terrain = new TerrainCache();
     this.championSprite = new ChampionSprite();
     this.minionSprite = new MinionSprite();
   }
@@ -105,13 +108,23 @@ export class WorldRenderer {
     }
 
     // Draw structures, minions, champions sorted by Y for crisp overlap
+    // Cull artwork only. Vision, turret indicators and effects still need
+    // sources outside the viewport. Leave space for bars and raised units.
+    const halfWidth = w / (2 * camera.zoom);
+    const halfHeight = h / (2 * camera.zoom * GROUND_Y_SCALE);
+    const inView = unit => {
+      if (unit.kind !== 'structure' && unit.kind !== 'minion') return true;
+      const margin = unit.kind === 'structure' ? NEXUS_DRAW_SIZE + 64 : 220;
+      return Math.abs(unit.x-camera.x) <= halfWidth + margin &&
+        Math.abs(unit.y-camera.y) <= halfHeight + margin / GROUND_Y_SCALE;
+    };
     const units = [
       ...world.structures,...world.voidStones,
       ...world.zones.filter(z => z.kind === 'pillar_of_ice'),
       ...world.minions.filter((m) => m.alive || world.elapsedTime - m.visualEvent?.time < m.visualEvent?.duration),
       ...world.champions.filter((c) => (!c.possession || world.elapsedTime-c.possession.start<.2) && (c.alive ||
         (world.elapsedTime - c.visualEvent?.time < 2.4))),
-    ].sort((a, b) => a.y - b.y);
+    ].filter(inView).sort((a, b) => a.y - b.y);
 
     for (const c of world.champions) if (c.alive && c.phantom) drawPhantom(ctx,c,world.elapsedTime);
     for (const u of units) {
@@ -139,6 +152,7 @@ export class WorldRenderer {
       ctx.restore();
     }
 
+    for (const c of world.champions) if (c.thrownBlade || c.reeling) drawSecondBlade(ctx,c);
     this.drawProjectiles(ctx, world);
     this.drawVfx(ctx, world);
 
@@ -187,10 +201,7 @@ export class WorldRenderer {
   }
 
   drawMapTerrain(ctx, camera, world) {
-    const halfWidth = this.canvas.width / (2 * camera.zoom);
-    const halfHeight = this.canvas.height / (2 * camera.zoom * GROUND_Y_SCALE);
-    drawTerrainArt(ctx, camera.x - halfWidth, camera.y - halfHeight,
-      camera.x + halfWidth, camera.y + halfHeight);
+    this.terrain.draw(ctx);
 
     // Healing ground remains readable while preserving the plaza's stonework.
     for (const team of ['blue', 'red']) {
@@ -236,23 +247,39 @@ export class WorldRenderer {
   }
 
   drawTurretRanges(ctx, world) {
-    const player = world.player;
+    const {a, d, e, f} = ctx.getTransform();
     for (const s of world.structures) {
-      if (!s.alive || s.structureKind !== 'turret') continue;
-      if (s.team === player.team) continue;
-      const targetingPlayer = player && s.attackTargetId === player.id;
+      if (!s.alive || s.structureKind !== 'turret' || s.team === world.player.team) continue;
+      const x = s.x * a + e, y = s.y * d + f;
+      const rx = Math.ceil(s.attackRange * a) + 10, ry = Math.ceil(s.attackRange * d) + 10;
+      if (x + rx < 0 || y + ry < 0 || x - rx > ctx.canvas.width || y - ry > ctx.canvas.height) continue;
+
+      // The dashed outline and its shadow only change on zoom or aggro.
+      const targeting = s.attackTargetId === world.player.id;
+      if (this.ranges?.radius !== s.attackRange || this.ranges.a !== a || this.ranges.d !== d) {
+        this.ranges = {radius: s.attackRange, a, d};
+      }
+      const key = targeting ? 'locked' : 'normal';
+      if (!this.ranges[key]) {
+        const ring = document.createElement('canvas');
+        ring.width = rx * 2;
+        ring.height = ry * 2;
+        const layer = ring.getContext('2d');
+        layer.setTransform(a, 0, 0, d, rx, ry);
+        layer.setLineDash([14, 8]);
+        layer.lineCap = 'round';
+        layer.strokeStyle = targeting ? 'rgba(255, 72, 88, 0.72)' : 'rgba(255, 135, 130, 0.76)';
+        layer.lineWidth = (targeting ? 2.4 : 1.5) / a;
+        layer.shadowColor = '#420d17';
+        layer.shadowBlur = 3;
+        layer.beginPath();
+        layer.arc(0, 0, s.attackRange, 0, Math.PI * 2);
+        layer.stroke();
+        this.ranges[key] = ring;
+      }
       ctx.save();
-      ctx.setLineDash([14, 8]);
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = targetingPlayer
-        ? 'rgba(255, 72, 88, 0.72)'
-        : 'rgba(255, 135, 130, 0.76)';
-      ctx.lineWidth = (targetingPlayer ? 2.4 : 1.5) / ctx.getTransform().a;
-      ctx.shadowColor = '#420d17';
-      ctx.shadowBlur = 3;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.attackRange, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.resetTransform();
+      ctx.drawImage(this.ranges[key], Math.round(x)-rx, Math.round(y)-ry);
       ctx.restore();
     }
   }
@@ -266,7 +293,8 @@ export class WorldRenderer {
     if (!ab) return;
 
     ctx.save();
-    const range = ab.range || ab.radius || 0;
+    const sweep = player.reeling && slot==='Q';
+    const range = sweep ? player.def.abilities.E.sweepRadius : ab.range || ab.radius || 0;
     if (range > 0) {
       ctx.strokeStyle = 'rgba(130, 215, 255, 0.35)';
       ctx.fillStyle = 'rgba(130, 215, 255, 0.06)';
@@ -279,6 +307,14 @@ export class WorldRenderer {
 
     if (uiState.pendingCastSlot && uiState.mouseWorld) {
       const mw = uiState.mouseWorld;
+      if (player.championId==='meiko' && ab.width && !sweep && !(slot==='E' && player.thrownBlade)) {
+        ctx.save();
+        ctx.translate(player.x,player.y);
+        ctx.rotate(Math.atan2(mw.y-player.y,mw.x-player.x));
+        const length = slot==='Q' ? range : Math.min(range,Math.hypot(mw.x-player.x,mw.y-player.y));
+        ctx.strokeRect(0,-ab.width/2,length,ab.width);
+        ctx.restore();
+      }
       if (player.championId==='lucius' && (slot==='E'||slot==='Q')) {
         ctx.translate(player.x,player.y);
         ctx.rotate(Math.atan2(mw.y-player.y,mw.x-player.x));
@@ -355,16 +391,20 @@ export class WorldRenderer {
   }
 
   drawShadow(ctx, radius) {
-    const shadow = ctx.createRadialGradient(0, 0, 1, 0, 0, radius);
-    shadow.addColorStop(0, 'rgba(0,0,0,0.48)');
-    shadow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.save();
-    ctx.scale(1, GROUND_Y_SCALE);
-    ctx.fillStyle = shadow;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    // The same soft falloff is shared by every ground shadow.
+    if (!this.shadow) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 256;
+      const layer = canvas.getContext('2d');
+      const gradient = layer.createRadialGradient(128,128,0,128,128,128);
+      gradient.addColorStop(0, 'rgba(0,0,0,0.48)');
+      gradient.addColorStop(1, 'rgba(0,0,0,0)');
+      layer.fillStyle = gradient;
+      layer.fillRect(0, 0, 256, 256);
+      this.shadow = canvas;
+    }
+    const ry = radius * GROUND_Y_SCALE;
+    ctx.drawImage(this.shadow, -radius, -ry, 2 * radius, 2 * ry);
   }
 
   drawMinion(ctx, world, minion) {
@@ -406,7 +446,13 @@ export class WorldRenderer {
       ctx.filter='brightness('+(1+.42*progress)+')';
     }
     if(c.championId==='lesley') drawTempoBuff(ctx,c,world.elapsedTime);
+    const meiko=c.alive && c.championId==='meiko';
+    if (meiko && c.spiritGuard) drawSpiritGuard(ctx,c,world.elapsedTime,false);
+    if (meiko && c.reeling) drawMeikoReel(ctx,c);
     this.championSprite.draw(ctx, world, c);
+    if (meiko && c.spiritGuard) drawSpiritGuard(ctx,c,world.elapsedTime,true);
+    if (meiko && c.effects.some(e=>e.type==='soulflame') && !c.effects.some(e=>e.type==='polymorph'))
+      drawSoulflame(ctx,c,this.championSprite.states.get(c),world.elapsedTime);
     ctx.restore();
     if (c.alive && c.championId==='verosa') {
       const pose = this.championSprite.states.get(c);
@@ -418,7 +464,7 @@ export class WorldRenderer {
     if (toxin) drawToxinOrbit(ctx, c, toxin, height, world.elapsedTime, true);
     drawChampionBuffs(ctx, world, c);
     if (c.championId === 'ciara') drawFencingStance(ctx, world, c, this.championSprite.states.get(c));
-    else if (c.championId!=='lucius' && c.championId!=='freya' && c.championId!=='barnard' && !(c.championId==='lesley' && c.pendingAction?.slot==='E')) drawWindup(ctx, world, c);
+    else if (c.championId!=='meiko' && c.championId!=='lucius' && c.championId!=='freya' && c.championId!=='barnard' && !(c.championId==='lesley' && c.pendingAction?.slot==='E')) drawWindup(ctx, world, c);
     if (rooted) {
       ctx.strokeStyle = '#ffd266';
       ctx.lineWidth = 2;
@@ -553,6 +599,8 @@ export class WorldRenderer {
     ctx.font = 'bold 10px "Be Vietnam Pro", sans-serif';
     ctx.fillText(String(c.level), x - 8, y + 10.5);
 
+    if (c.conviction || c.verdict) drawJudgment(ctx,c,world.elapsedTime,x,y,w,stats.maxHp);
+
     // Status Badges (Frostbite / Toxin)
     this.drawStatusBadges(ctx, c, x, y + 17);
   }
@@ -593,6 +641,10 @@ export class WorldRenderer {
 
   drawVfx(ctx, world) {
     for (const v of world.vfx) {
+      if (v.type==='meiko') {
+        drawMeikoEvent(ctx,v);
+        continue;
+      }
       if (v.type==='radiant' && v.style==='E') continue;
       const t = Math.min(1, v.elapsed / v.duration);
       const alpha = 1 - t;

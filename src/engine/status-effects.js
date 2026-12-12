@@ -8,6 +8,12 @@ import { DAMAGE_TYPES } from '../data/constants.js';
 import { getReevaToxinDpsPerStack } from './stats.js';
 
 export const CONTROL_TYPES = new Set(['stun','stasis','slow','root','airborne','reeled','taunt','polymorph','fear']);
+// Displacement and stasis keep their scripted timing.
+const REDUCIBLE_CONTROL = new Set(['slow','root','stun','fear','taunt','polymorph']);
+function controlDuration(unit, seconds) {
+  return unit.inventory?.includes('nullmagic') ? seconds * .75 : seconds;
+}
+
 export function parriesFrom(unit,source) {
   const guard=unit.effects?.find(e=>e.type==='retorquere');
   return guard && source && source.team!==unit.team &&
@@ -47,7 +53,7 @@ export function isImmobilized(unit) {
 }
 
 export function isActionLocked(unit) {
-  return Boolean(unit.fencingDash) || Boolean(unit.ritualMotion) || forcedMotion(unit) || hasStatus(unit, 'stasis') || hasStatus(unit, 'stun') || Boolean(unit.activeLeap) || Boolean(unit.pendingAction);
+  return Boolean(unit.spiritGuard || unit.reeling) || Boolean(unit.fencingDash) || Boolean(unit.ritualMotion) || forcedMotion(unit) || hasStatus(unit, 'stasis') || hasStatus(unit, 'stun') || Boolean(unit.activeLeap) || Boolean(unit.pendingAction);
 }
 
 // A mobile cast still occupies the action slot until release.
@@ -78,6 +84,9 @@ export function applyTimedEffect(unit, effect, source) {
 
   if (effect.type!=='slow' && CONTROL_TYPES.has(effect.type) && parryControl(unit,source)) return;
   if (CONTROL_TYPES.has(effect.type) && hasStatus(unit,'ccImmune')) return;
+  if (REDUCIBLE_CONTROL.has(effect.type)) {
+    effect = {...effect,remaining:controlDuration(unit,effect.remaining)};
+  }
   if (['stun','stasis','airborne','reeled','taunt','polymorph','fear'].includes(effect.type)) cancelPendingAction(unit);
 
   if(effect.type==='fear'||effect.type==='polymorph') {unit.attackTargetId=null;unit.recallEnd=null;unit.moveTarget=null;}
@@ -258,7 +267,7 @@ export function updateUnitEffects(world, unit, dt, applyDamageFn) {
       world.pushVfx({type:'lucius',style:'restore',x:unit.x,y:unit.y,anchor:unit.id,duration:.42});
     if (eff.type==='spellproof' && eff.remaining<=1e-9) startPlateCooldown(world,unit);
     if (eff.type==='airborne' && eff.remaining<=1e-9) {
-      nextEffects.push({type:'slow',tag:'stormLanding',pct:eff.pct,remaining:eff.slowDuration});
+      nextEffects.push({type:'slow',tag:'stormLanding',pct:eff.pct,remaining:controlDuration(unit,eff.slowDuration)});
       continue;
     }
     if (eff.remaining > 1e-9) {

@@ -23,6 +23,10 @@ export function drawFog(ctx, sources) {
     mask.canvas.height = height;
   }
 
+  // Keep the blur kernel clear of the viewport edge. Distant allies
+  // still grant vision on the minimap and in the simulation.
+  const left = -e / a - pad * step, top = -f / d - pad * step;
+  const right = left + width * step, bottom = top + height * step;
   mask.fillStyle = '#2d3036';
   mask.fillRect(0, 0, width, height);
   mask.save();
@@ -32,6 +36,8 @@ export function drawFog(ctx, sources) {
   mask.beginPath();
   for (const unit of sources) {
     const radius = sightRadius(unit);
+    if (unit.x + radius < left || unit.x - radius > right ||
+        unit.y + radius < top || unit.y - radius > bottom) continue;
     mask.moveTo(unit.x + radius, unit.y);
     mask.arc(unit.x, unit.y, radius, 0, 2 * Math.PI);
   }
