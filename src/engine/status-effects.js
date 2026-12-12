@@ -7,7 +7,7 @@ import { trackMission } from './mission-stats.js';
 import { DAMAGE_TYPES } from '../data/constants.js';
 import { getReevaToxinDpsPerStack } from './stats.js';
 
-export const CONTROL_TYPES = new Set(['stun','stasis','slow','root','airborne','reeled','taunt']);
+export const CONTROL_TYPES = new Set(['stun','stasis','slow','root','airborne','reeled','taunt','polymorph','fear']);
 export function parriesFrom(unit,source) {
   const guard=unit.effects?.find(e=>e.type==='retorquere');
   return guard && source && source.team!==unit.team &&
@@ -78,8 +78,9 @@ export function applyTimedEffect(unit, effect, source) {
 
   if (effect.type!=='slow' && CONTROL_TYPES.has(effect.type) && parryControl(unit,source)) return;
   if (CONTROL_TYPES.has(effect.type) && hasStatus(unit,'ccImmune')) return;
-  if (['stun','stasis','airborne','reeled','taunt'].includes(effect.type)) cancelPendingAction(unit);
+  if (['stun','stasis','airborne','reeled','taunt','polymorph','fear'].includes(effect.type)) cancelPendingAction(unit);
 
+  if(effect.type==='fear'||effect.type==='polymorph') {unit.attackTargetId=null;unit.recallEnd=null;unit.moveTarget=null;}
   const existing = unit.effects.find(
     (e) => e.type === effect.type && e.tag === effect.tag
   );
@@ -253,6 +254,8 @@ export function updateUnitEffects(world, unit, dt, applyDamageFn) {
       }
     }
 
+    if (eff.type==='polymorph' && eff.remaining<=1e-9)
+      world.pushVfx({type:'lucius',style:'restore',x:unit.x,y:unit.y,anchor:unit.id,duration:.42});
     if (eff.type==='spellproof' && eff.remaining<=1e-9) startPlateCooldown(world,unit);
     if (eff.type==='airborne' && eff.remaining<=1e-9) {
       nextEffects.push({type:'slow',tag:'stormLanding',pct:eff.pct,remaining:eff.slowDuration});

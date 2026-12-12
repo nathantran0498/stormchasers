@@ -92,12 +92,12 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         page.screenshot(path='/tmp/stormchasers-home.png')
         page.locator('#mode-1v1').click()
         expect(page.locator('#btn-start-match')).to_be_disabled()
-        assert page.locator('.bp-champion-name').all_text_contents()==['Annalita','Antares','Arin',"Az'zann",'Barnard','Ciara','Freya','Lesley','Reeva','Slayther','Verosa']
+        assert page.locator('.bp-champion-name').all_text_contents()==['Annalita','Antares','Arin',"Az'zann",'Barnard','Ciara','Freya','Lesley','Lucius','Reeva','Slayther','Verosa']
         assert page.locator('[data-pick-enemy]').count()==0
-        assert not re.search(r'Annalita|Antares|Arin|Az.zann|Barnard|Ciara|Freya|Lesley|Reeva|Slayther|Verosa',page.locator('.bp-enemy').inner_text())
+        assert not re.search(r'Annalita|Antares|Arin|Az.zann|Barnard|Ciara|Freya|Lesley|Lucius|Reeva|Slayther|Verosa',page.locator('.bp-enemy').inner_text())
         assert page.locator('.bp-enemy img').count()==0
         checks=0
-        for hero in ['annalita','antares','arin','azzann','barnard','ciara','freya','lesley','reeva','slayther','verosa']:
+        for hero in ['annalita','antares','arin','azzann','barnard','ciara','freya','lesley','lucius','reeva','slayther','verosa']:
             page.locator(f'[data-pick-player={hero}]').click()
             check_images(page,hero+' blind pick at 2x DPI')
             page.locator('.bp-heading h1').hover()
@@ -108,7 +108,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
                 expect(page.locator('#bp-ability-tooltip')).to_be_visible()
                 description=page.locator('#bp-ability-tooltip').inner_text()
                 assert not re.search(r'\d|%|cooldown|mana|năng lượng|hồi chiêu|\bAD\b|\bAP\b',description,re.I),description
-                assert not re.search(r'Annalita|Antares|Arin|Az.zann|Barnard|Ciara|Freya|Lesley|Reeva|Slayther|Verosa',page.locator('.bp-enemy').inner_text())
+                assert not re.search(r'Annalita|Antares|Arin|Az.zann|Barnard|Ciara|Freya|Lesley|Lucius|Reeva|Slayther|Verosa',page.locator('.bp-enemy').inner_text())
                 checks+=1
         page.locator('[data-pick-player=reeva]').click()
         page.locator('[data-overview=W]').focus()
@@ -122,7 +122,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         expect(page.locator('.sc-loading-card')).to_have_count(2)
         expect(page.locator('.sc-loading-card.blue h2')).to_have_text('Reeva')
         check_images(page,'loading at 2x DPI')
-        assert page.locator('.sc-loading-card.red h2').inner_text() in ['Annalita','Antares','Arin',"Az'zann",'Barnard','Ciara','Freya','Lesley','Reeva','Slayther','Verosa']
+        assert page.locator('.sc-loading-card.red h2').inner_text() in ['Annalita','Antares','Arin',"Az'zann",'Barnard','Ciara','Freya','Lesley','Lucius','Reeva','Slayther','Verosa']
         page.screenshot(path='/tmp/stormchasers-loading.png')
         expect(page.locator('#world-canvas')).to_be_visible(timeout=10000)
         check_images(page,'in-game HUD at 2x DPI')

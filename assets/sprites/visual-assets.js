@@ -25,6 +25,9 @@ export const LESLEY_ACTIONS = loadImage('../art/lesley-actions.webp');
 export const CIARA_ACTIONS = loadImage('../art/ciara-actions.webp');
 export const VEROSA_ACTIONS = loadImage('../art/verosa-actions.webp');
 export const RITUAL_FX = loadImage('../art/barnard-ritual-fx.webp');
+export const LUCIUS_FX=loadImage('../art/lucius-fx.webp');
+export const LUCIUS_ACTIONS=loadImage('../art/lucius-actions.webp');
+export const LUCIUS_MOTION=loadImage('../art/lucius-motion.webp');
 export const BARNARD_RUN = loadImage('../art/barnard-run.webp');
 export const BARNARD_ACTIONS = loadImage('../art/barnard-actions.webp');
 export const TEMPLE_FX = loadImage('../art/antares-temple-vfx.webp');
@@ -55,7 +58,7 @@ export const CHEMICAL_POOL_SHEET = loadImage('../art/chemical-pool.png');
 export const UNIT_SHEET = loadImage('../art/units-atlas.png');
 
 export const visualAssetsReady = Promise.all([
-  GLORY_GLASS.ready, VOID_FX.ready, VOID_STONE.ready, FREYA_FX.ready, FREYA_ACTIONS.ready, AZZANN_ACTIONS.ready, LESLEY_ACTIONS.ready, LESLEY_LOCK.ready, CIARA_ACTIONS.ready, CIARA_RUN.ready, CIARA_THRUSTS.ready, CIARA_ORNAMENTS.ready, CIARA_BALLROOM.ready, CIARA_CASTS.ready, VEROSA_ACTIONS.ready, RITUAL_FX.ready, BARNARD_ACTIONS.ready, BARNARD_RUN.ready, TEMPLE_FX.ready, ANTARES_ACTIONS.ready, ARIN_ACTIONS.ready, TERRAIN.ready, RAVINE.ready, ANNALITA_PORTRAIT.ready, ANNALITA_SHEET.ready, ANNALITA_ACTIONS.ready, SLAYTHER_ACTIONS.ready, UNIT_SHEET.ready, SLAYTHER_SHEET.ready, REEVA_SHEET.ready, REEVA_ACTIONS.ready, CHEMICAL_ART.ready, PORTRAIT_SHEET.ready, SIEGE_ACTIONS.blue.ready, SIEGE_ACTIONS.red.ready, MELEE_MINION_SHEET.ready, CASTER_MINION_SHEET.ready, TURRET_DESTRUCTION_SHEET.ready, FROST_ART.ready, AXE_ART.ready, VFX_SHEET.ready, CHEMICAL_POOL_SHEET.ready,
+  LUCIUS_FX.ready, LUCIUS_ACTIONS.ready, LUCIUS_MOTION.ready, GLORY_GLASS.ready, VOID_FX.ready, VOID_STONE.ready, FREYA_FX.ready, FREYA_ACTIONS.ready, AZZANN_ACTIONS.ready, LESLEY_ACTIONS.ready, LESLEY_LOCK.ready, CIARA_ACTIONS.ready, CIARA_RUN.ready, CIARA_THRUSTS.ready, CIARA_ORNAMENTS.ready, CIARA_BALLROOM.ready, CIARA_CASTS.ready, VEROSA_ACTIONS.ready, RITUAL_FX.ready, BARNARD_ACTIONS.ready, BARNARD_RUN.ready, TEMPLE_FX.ready, ANTARES_ACTIONS.ready, ARIN_ACTIONS.ready, TERRAIN.ready, RAVINE.ready, ANNALITA_PORTRAIT.ready, ANNALITA_SHEET.ready, ANNALITA_ACTIONS.ready, SLAYTHER_ACTIONS.ready, UNIT_SHEET.ready, SLAYTHER_SHEET.ready, REEVA_SHEET.ready, REEVA_ACTIONS.ready, CHEMICAL_ART.ready, PORTRAIT_SHEET.ready, SIEGE_ACTIONS.blue.ready, SIEGE_ACTIONS.red.ready, MELEE_MINION_SHEET.ready, CASTER_MINION_SHEET.ready, TURRET_DESTRUCTION_SHEET.ready, FROST_ART.ready, AXE_ART.ready, VFX_SHEET.ready, CHEMICAL_POOL_SHEET.ready,
 ]);
 
 export function drawSheetCell(ctx, image, column, row, columns, rows, width, height, anchorY = 0.92) {

@@ -330,7 +330,8 @@ export class HudUI {
 
     // Portrait & stats
     const portraitImage = this.root.querySelector('#hud-portrait');
-    const portraitSource = getChampionAsset(player.championId).portrait;
+    const asset = getChampionAsset(player.championId);
+    const portraitSource = player.ascension ? asset.ascended : asset.portrait;
     if (portraitImage.src !== portraitSource) portraitImage.src = portraitSource;
     portraitImage.alt = player.name;
     portraitImage.title = `${player.name} · Attack range ${formatDistance(stats.attackRange)} · Movement speed ${Math.round(stats.moveSpeed)}`;

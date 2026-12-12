@@ -1,3 +1,4 @@
+import { drawHellishField, drawGaze, drawGoldClaw, drawLuciusEvent, drawHex } from './lucius-effects.js';
 import { drawBlaze, drawInfernoEvent, drawInfernoGround } from './inferno.js';
 import { drawFog } from './fog.js';
 import { visibleTo, visionSources } from '../engine/vision.js';
@@ -84,11 +85,14 @@ export class WorldRenderer {
       if (event.type === 'ballroom' || event.type === 'duetCrossing') drawBallroom(ctx,event);
     }
     for (const c of world.champions) {
+      if(c.ascension) drawHellishField(ctx,c,world.elapsedTime);
+      if(c.pendingAction?.slot==='W' && c.championId==='lucius') drawHex(ctx,world,c);
       drawVoidGround(ctx,world,c);
       if (c.alive && c.championId==='verosa' && c.pendingAction?.slot==='R')
         drawSolarSeal(ctx,c,world.elapsedTime);
     }
     for (const effect of world.vfx) {
+      if(effect.type==='lucius' && effect.style==='gaze') drawGaze(ctx,effect);
       if(effect.type==='void' && (effect.style==='cone' || effect.style==='shift'))drawVoidGroundEvent(ctx,effect,effect.elapsed/effect.duration);
       if (effect.type==='radiant' && effect.style==='E') drawSweepGround(ctx,effect);
       if (effect.type==='exorcism' && effect.slot==='R') drawCleanseGround(ctx,effect);
@@ -275,6 +279,19 @@ export class WorldRenderer {
 
     if (uiState.pendingCastSlot && uiState.mouseWorld) {
       const mw = uiState.mouseWorld;
+      if (player.championId==='lucius' && (slot==='E'||slot==='Q')) {
+        ctx.translate(player.x,player.y);
+        ctx.rotate(Math.atan2(mw.y-player.y,mw.x-player.x));
+        ctx.strokeStyle='rgba(155,230,255,.85)';
+        ctx.beginPath();
+        if(slot==='Q'){
+          ctx.moveTo(0,0);
+          ctx.arc(0,0,range,-ab.halfAngle,ab.halfAngle);
+          ctx.closePath();
+        } else ctx.rect(0,-ab.projectileRadius,range,2*ab.projectileRadius);
+        ctx.fill();
+        ctx.stroke();
+      }
       if (ab.radius && (ab.targetType === 'point')) {
         ctx.strokeStyle = 'rgba(130, 235, 255, 0.75)';
         ctx.fillStyle = 'rgba(130, 235, 255, 0.16)';
@@ -399,7 +416,7 @@ export class WorldRenderer {
     if (toxin) drawToxinOrbit(ctx, c, toxin, height, world.elapsedTime, true);
     drawChampionBuffs(ctx, world, c);
     if (c.championId === 'ciara') drawFencingStance(ctx, world, c, this.championSprite.states.get(c));
-    else if (c.championId!=='freya' && c.championId!=='barnard' && !(c.championId==='lesley' && c.pendingAction?.slot==='E')) drawWindup(ctx, world, c);
+    else if (c.championId!=='lucius' && c.championId!=='freya' && c.championId!=='barnard' && !(c.championId==='lesley' && c.pendingAction?.slot==='E')) drawWindup(ctx, world, c);
     if (rooted) {
       ctx.strokeStyle = '#ffd266';
       ctx.lineWidth = 2;
@@ -447,7 +464,7 @@ export class WorldRenderer {
     const w = 84;
     const x = c.x - w / 2;
     const height = getChampionDrawHeight(c.championId);
-    const y = c.y - height - (c.championId === 'freya' ? 24 : 12);
+    const y = c.y - height - (c.championId==='lucius' ? 32 : c.championId === 'freya' ? 24 : 12);
 
     const action = c.pendingAction;
     if (action && c.visualEvent?.windup) {
@@ -576,7 +593,8 @@ export class WorldRenderer {
     }
     for (const projectile of world.projectiles) {
       if(projectile.abilityKey==='lesley_Q')drawSeekingTrail(ctx,projectile);
-      if (projectile.abilityKey==='barnard_Q') drawAmulet(ctx,projectile);
+      if (projectile.abilityKey==='lucius_E') drawGoldClaw(ctx,projectile);
+      else if (projectile.abilityKey==='barnard_Q') drawAmulet(ctx,projectile);
       else if (projectile.abilityKey==='antares_Q') drawSpearhook(ctx,projectile);
       else if (projectile.abilityKey?.startsWith('arin_')) drawShadowProjectile(ctx,world,projectile,this.championSprite.states.get(world.champions.find(c=>c.id===projectile.ownerId)));
       else drawCombatProjectile(ctx, world, projectile);
@@ -591,7 +609,8 @@ export class WorldRenderer {
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      if (v.type==='inferno' || (v.type==='impact' && v.style==='freya')) drawInfernoEvent(ctx,world,v,t);
+      if (v.type==='lucius') drawLuciusEvent(ctx,world,v,t);
+      else if (v.type==='inferno' || (v.type==='impact' && v.style==='freya')) drawInfernoEvent(ctx,world,v,t);
       else if(v.type==='void')drawVoidBurst(ctx,world,v,t);
       else if (v.type==='frontier') drawFrontierEvent(ctx,v,t);
       else if (v.type === 'fencing') drawFencingEvent(ctx,v,t);

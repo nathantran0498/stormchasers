@@ -5,7 +5,7 @@ import { escapeHtml } from './html.js';
 function avatar(champion) {
   if (!champion) return '';
   const name = getChampionDef(champion.championId).name;
-  return `<span class="announcer-portrait" data-team="${champion.team}"><img src="${getChampionAsset(champion.championId).portrait}" alt="${name} (${champion.team} team)" /></span>`;
+  return `<span class="announcer-portrait" data-team="${champion.team}"><img src="${getChampionAsset(champion.championId)[champion.ascended?'ascended':'portrait']}" alt="${name} (${champion.team} team)" /></span>`;
 }
 
 export class BattleAnnouncerUI {

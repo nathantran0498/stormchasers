@@ -15,6 +15,11 @@ export function describeAbility(champion, slot) {
   const damage = formatDamage;
   const percent = formatPercent;
   const descriptions = {
+    lucius_P: () => `After a spell, the next basic attack deals ${damage(values.damage)} bonus magic damage, increased to ${damage(values.damage*(1+ability.bonus))} if the enemy is below ${percent(ability.threshold)} health and has a lower health percentage than Lucius.`,
+    lucius_Q: () => `Deals ${damage(values.damage)} magic damage in a cone. Enemies facing Lucius flee for ${ability.duration}s. Others are slowed by ${percent(ability.slowPct)} for the same duration.`,
+    lucius_W: () => `Turns a champion into a pig for ${ability.duration}s. They cannot attack or cast spells and lose ${percent(ability.shred)} magic resistance.`,
+    lucius_E: () => `Grabs the first enemy champion, dealing ${damage(values.damage)} magic damage and rooting them for ${ability.duration}s.`,
+    lucius_R: () => `For ${ability.duration}s, drains ${percent(ability.fraction[rankIndex])} of each nearby enemy champion’s maximum health as magic damage every ${ability.interval}s, healing for ${percent(ability.healFraction)} of damage dealt. Takedowns add ${ability.extension}s.`,
     freya_P: () => `Spells burn enemies for ${damage(values.damage)} magic damage per second for 4s. Further hits refresh the duration.`,
     freya_Q: () => `Deals ${damage(values.damage)} magic damage to the first enemy hit. If burning, nearby enemies within ${ability.blastRadius} units take the same damage.`,
     freya_W: () => `Deals ${damage(values.damage)} magic damage within ${ability.radius} units of the eruption. Burning enemies are slowed by ${percent(ability.slowPct)} for 1.5s.`,

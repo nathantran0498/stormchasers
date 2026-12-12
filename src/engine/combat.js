@@ -1,3 +1,4 @@
+import { contractDamage, luciusEvent } from './lucius.js';
 import { recordIncomingDamage } from './bot-shop.js';
 import { visibleTo } from '../engine/vision.js';
 import { trackMission } from './mission-stats.js';
@@ -428,6 +429,11 @@ function awardChampionTakedown(world, champion, victim, gold, xp) {
     const fraction = champion.def.abilities.P.takedownHeal[passiveTier(champion.level)];
     healUnit(world, champion, missing * fraction);
   }
+  if (champion.alive && champion.ascension) {
+    const seconds=champion.def.abilities.R.extension;
+    champion.ascension.end+=seconds;
+    luciusEvent(world,'extend',champion,1.05,{seconds});
+  }
   champion.gold += gold;
   const earnsXp = champion.level < LEVELING.MAX_LEVEL;
   if (earnsXp) grantXp(world, champion, xp);
@@ -441,6 +447,7 @@ export function handleUnitDeath(world, victim, killer) {
   if (!victim.alive) return;
   cancelPendingAction(victim);
   victim.alive = false;
+  delete victim.contractReady;
   if(victim.kind==='voidStone')return;
   if(victim.championId==='azzann')leaveStone(world,victim);
   if (victim.championId==='lesley') Object.assign(victim,{markedTarget:null,tempoShot:false,dashUntil:0});
@@ -525,6 +532,7 @@ export function handleUnitDeath(world, victim, killer) {
     victim.assistHits = {};
 
     recordChampionDeath(world, victim, killer);
+    delete victim.ascension;
     world.addFeedMessage(
       `${killer ? killer.name : 'Structure'} eliminated ${victim.name}!`,
       victim.team === TEAMS.RED ? 'good' : 'bad'
@@ -592,7 +600,7 @@ function alertDefendingMinions(world, attacker, target) {
 export function tryBasicAttack(world, attacker, target) {
   if (world.phase !== 'playing' || !attacker.alive || !canTargetUnit(world, attacker, target) ||
       !visibleTo(world,attacker.controllerId ? world.findUnitById(attacker.controllerId)?.team : attacker.team,target)) return false;
-  if (isActionLocked(attacker)) return false;
+  if (isActionLocked(attacker) || attacker.effects.some(e=>e.type==='polymorph'||e.type==='fear')) return false;
   if (attacker.attackCooldown > 0) return false;
 
   const stats = computeUnitStats(attacker);
@@ -739,7 +747,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
 
   if (attacker.championId === 'ciara') {
     fencingHit(world,attacker,target,'thrust',attacker.visualEvent?.beat);
-  } else if (!['azzann','arin','barnard'].includes(attacker.championId)) {
+  } else if (!['azzann','arin','barnard','lucius'].includes(attacker.championId)) {
     world.pushVfx({
     type: 'slash',
     style: attacker.championId ?? attacker.minionType,
@@ -760,8 +768,13 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
     radius: axe ? (slaytherW ? 69 : 55) : 36, duration: axe ? .38 : .3,
   });
   }
+  const bonusClaw=attacker.championId==='lucius' ? contractDamage(attacker,target) : 0;
   const postDamage = dealDamage(world, attacker, target, rawDmg * (critical ? 1.8 : 1), DAMAGE_TYPES.PHYSICAL, {basic:true, critical,slot:slaytherW?"W":"AA"});
 
+  if (attacker.championId==='lucius' && postDamage>0) {
+    luciusEvent(world,'cut',target,.34,{side:target.x<attacker.x?-1:1,empowered:bonusClaw>0});
+  }
+  if (bonusClaw && target.alive && postDamage>0) dealDamage(world,attacker,target,bonusClaw,'magic',{slot:'P'});
   if (attacker.championId==='arin' && postDamage>0) {
     world.pushVfx({type:'shadowSlash',style:'claw',x:target.x,y:target.y,side:target.x<attacker.x?-1:1,
       height:target.kind==='champion'?49:27,duration:.31});
@@ -904,7 +917,7 @@ export function updateProjectiles(world, dt, onSkillshotHitFn) {
       const owner = world.findUnitById(p.ownerId);
       const contacts = [];
       for (const enemy of world.getEnemiesOf(p.team)) {
-        if (p.abilityKey==='barnard_Q' && enemy.kind!=='champion') continue;
+        if ((p.abilityKey==='barnard_Q'||p.abilityKey==='lucius_E') && enemy.kind!=='champion') continue;
         if (p.hitIds.has(enemy.id) || !canTargetUnit(world, { team: p.team }, enemy)) continue;
         let contact;
         if (p.kind === 'frostWave') {

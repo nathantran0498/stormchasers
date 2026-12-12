@@ -1,3 +1,4 @@
+import { LUCIUS } from './lucius.js';
 /**
  * Champion registry. Add new champion data modules here.
  */
@@ -15,7 +16,7 @@ import { SLAYTHER } from './slayther.js';
 import { REEVA } from './reeva.js';
 
 export const CHAMPIONS = {
-  freya:FREYA,
+  lucius:LUCIUS, freya:FREYA,
   azzann:AZZANN,
   lesley:LESLEY,
   ciara:CIARA,
@@ -28,7 +29,7 @@ export const CHAMPIONS = {
   reeva: REEVA,
 };
 
-export const CHAMPION_LIST = [ANNALITA, SLAYTHER, REEVA, ARIN, ANTARES, BARNARD, VEROSA, CIARA, LESLEY, AZZANN, FREYA];
+export const CHAMPION_LIST = [ANNALITA, SLAYTHER, REEVA, ARIN, ANTARES, BARNARD, VEROSA, CIARA, LESLEY, AZZANN, FREYA, LUCIUS];
 
 export function getChampionDef(id) {
   return CHAMPIONS[id] || null;

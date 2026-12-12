@@ -1,3 +1,4 @@
+import { updateAscension } from './lucius.js';
 import { visibleTo } from '../engine/vision.js';
 import { updateVoid } from './azzann.js';
 import { shotRange } from './lesley.js';
@@ -38,7 +39,7 @@ import { updateTempleMotion } from './antares.js';
 import { updateArinShadows } from './arin.js';
 import { updateAbilityCasts, onAbilityProjectileHit, updateChampionLeaps, updateZones } from './ability-system.js';
 import {
-  moveUnitToward,
+  fleeInTerror, moveUnitToward,
   updateBotChampionsAI,
   updateMinionsAI,
   updateTurretsAI,
@@ -138,7 +139,7 @@ export class GameWorld {
   issuePlayerMove(x, y) {
     if(this.player.controllerId)return;
     const actor=this.findUnitById(this.player.possession?.hostId) ?? this.player;
-    if (actor.effects.some(e=>e.type==='taunt')) return;
+    if (actor.effects.some(e=>e.type==='taunt'||e.type==='fear')) return;
     if (this.phase !== 'playing' || !actor.alive) return;
     if (actor.pendingAction?.kind === 'attack') cancelPendingAction(actor);
     if (actionBlocksMovement(actor)) return;
@@ -158,7 +159,7 @@ export class GameWorld {
   issuePlayerSelectAndAttack(targetUnit) {
     if(this.player.controllerId)return;
     const actor=this.findUnitById(this.player.possession?.hostId) ?? this.player;
-    if (actor.effects.some(e=>e.type==='taunt')) return;
+    if (actor.effects.some(e=>e.type==='taunt'||e.type==='fear')) return;
     if (!targetUnit) {
       this.selectedTargetId = null;
       return;
@@ -178,7 +179,7 @@ export class GameWorld {
   }
 
   startRecall(p = this.player) {
-    if (p.possession || p.controllerId || this.phase !== 'playing' || !p.alive || p.effects.some(e=>e.type==='taunt') || p.recallEnd != null || isActionLocked(p) || isImmobilized(p)) return false;
+    if (p.possession || p.controllerId || this.phase !== 'playing' || !p.alive || p.effects.some(e=>e.type==='taunt') || p.recallEnd != null || p.effects.some(e=>e.type==='fear'||e.type==='polymorph') || isActionLocked(p) || isImmobilized(p)) return false;
     cancelPendingAction(p);
     p.moveTarget = null;
     p.attackTargetId = null;
@@ -189,7 +190,7 @@ export class GameWorld {
   stopPlayerActions() {
     if(this.player.controllerId)return;
     const actor=this.findUnitById(this.player.possession?.hostId) ?? this.player;
-    if (!actor || actor.effects.some(e=>e.type==='taunt')) return;
+    if (!actor || actor.effects.some(e=>e.type==='taunt'||e.type==='fear')) return;
     actor.recallEnd = null;
     cancelPendingAction(actor);
     actor.moveTarget = null;
@@ -226,6 +227,7 @@ export class GameWorld {
     updateRitualMotion(this);
     updateTempleMotion(this,clampedDt);
     updateFencing(this);
+    for(const c of this.champions) if(c.ascension) updateAscension(this,c);
     updateAbilityCasts(this);
     updateVoid(this);
     if (this.phase !== 'playing') {
@@ -368,6 +370,7 @@ export class GameWorld {
 
       if (c.possession || actionBlocksMovement(c)) continue;
 
+      if (fleeInTerror(this,c,stats,dt)) continue;
       // Player movement & basic attack target execution
       const taunter=this.findUnitById(c.effects.find(e=>e.type==='taunt')?.sourceId);
       if (taunter?.alive || c.isPlayer || c.controllerId) {

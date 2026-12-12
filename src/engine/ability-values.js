@@ -15,7 +15,7 @@ export function getAbilityValues(champion, slot, rank = Math.max(1, champion.ran
   const damage = valueAtRank(ability.baseDamage) + (ability.perLevel ?? 0) * (champion.level - 1)
     + valueAtRank(ability.adRatio) * stats.attackDamage
     + valueAtRank(ability.mrRatio) * stats.magicResist
-    + valueAtRank(ability.apRatio) * stats.abilityPower;
+    + valueAtRank(ability.apRatio) * stats.abilityPower + (ability.casterHealthRatio ?? 0)*stats.maxHp;
   const empoweredDamage = valueAtRank(ability.empoweredBaseDamage) + valueAtRank(ability.empoweredApRatio) * stats.abilityPower;
   const perStackDamage = valueAtRank(ability.perStackBaseDamage) + valueAtRank(ability.perStackAdRatio) * stats.attackDamage;
   const threshold = valueAtRank(ability.baseThreshold) + valueAtRank(ability.adRatio) * stats.attackDamage;

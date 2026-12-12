@@ -18,11 +18,11 @@ const bios = {
 const roster = [...CHAMPION_LIST].sort((a,b)=>a.name.localeCompare(b.name,'en'));
 
 export function directoryMarkup(role) {
-  const visible = roster.filter(c=>role==='All' || c.role===role);
+  const visible = roster.filter(c=>role==='All' || c.role===role || (role==='Fighter' && c.role==='Warrior'));
   return `<main class="cd-main"><h1>Champions</h1><div class="cd-filters" role="group" aria-label="Filter champions by role">
     ${roles.map(r=>`<button data-role="${r}" aria-pressed="${r===role}">${r}</button>`).join('')}</div>
     <div class="cd-grid">${visible.map(c=>`<a class="cd-card" href="#champions/${c.id}">
-      <img src="${getChampionAsset(c.id).portrait}" alt=""><span class="cd-caption"><small>${c.role}</small><strong>${c.name}</strong><span>${c.title}</span></span></a>`).join('')}</div>
+      <img src="${getChampionAsset(c.id).card ?? getChampionAsset(c.id).portrait}" alt=""><span class="cd-caption"><small>${c.role}</small><strong>${c.name}</strong><span>${c.title}</span></span></a>`).join('')}</div>
     ${visible.length?'':`<p role="status">No ${role.toLowerCase()} champions are available yet.</p>`}</main>`;
 }
 

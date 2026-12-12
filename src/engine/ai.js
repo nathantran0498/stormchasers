@@ -17,11 +17,23 @@ import { actionBlocksMovement, isActionLocked, isImmobilized, isUntargetable } f
 import { canTargetUnit, tryBasicAttack } from './combat.js';
 import { canCastAbility, canRankUpAbility, castAbility, rankUpAbility } from './ability-system.js';
 
+export function fleeInTerror(world,unit,stats,dt) {
+  const fear=unit.effects.find(e=>e.type==='fear');
+  if(!fear) return false;
+  const source=world.findUnitById(fear.sourceId);
+  if(source && !isImmobilized(unit)){
+    const angle=angleBetween(source,unit);
+    moveUnitToward(unit,unit.x+100*Math.cos(angle),unit.y+100*Math.sin(angle),stats.moveSpeed,dt,null,world);
+  }
+  return true;
+}
+
 export function updateMinionsAI(world, dt) {
   for (const m of world.minions) {
     if (!m.alive) continue;
 
     const stats = computeUnitStats(m);
+    if(fleeInTerror(world,m,stats,dt)) continue;
     const forced = world.findUnitById(m.championAggroId);
     const defending = visibleTo(world,m.team,forced) && canTargetUnit(world, m, forced) && dist(m, forced) <= MINION_AGGRO_RANGE;
     if (!defending) m.championAggroId = null;
@@ -149,7 +161,7 @@ function perception(world,bot) {
 
 export function updateBotChampionsAI(world, dt) {
   for (const bot of world.champions) {
-    if (world.phase !== 'playing' || bot.controllerId || bot.possession || bot.effects.some(e=>e.type==='taunt') ||
+    if (world.phase !== 'playing' || bot.controllerId || bot.possession || bot.effects.some(e=>e.type==='taunt'||e.type==='fear') ||
         bot.isPlayer || !bot.alive || bot.recallEnd != null) continue;
     const ctx = perception(world,bot);
     const {home,enemies,rivals,hostiles,friends,towers,incoming,unsafe} = ctx;

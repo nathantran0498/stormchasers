@@ -1,3 +1,4 @@
+import { castLucius, grabHit } from './lucius.js';
 import { visibleTo } from '../engine/vision.js';
 /**
  * Data-driven ability validation, casting, skillshots, ground zones, and leaps.
@@ -75,6 +76,7 @@ export function canCastAbility(world, champion, slot, payload = {}) {
   }
   if (champion?.effects.some(e=>e.type==='taunt')) return {ok:false,reason:'taunted'};
   if (world.phase !== 'playing' || !champion || !champion.alive || (isActionLocked(champion) && champion.pendingAction?.kind !== 'attack' && !(champion.championId==='barnard' && slot==='R'))) return { ok: false, reason: 'locked' };
+  if (champion.effects.some(e=>e.type==='polymorph'||e.type==='fear')) return {ok:false,reason:'locked'};
   const rank = champion.ranks[slot];
   if (rank <= 0) return { ok: false, reason: 'unlearned' };
   if (champion.championId==='lesley') {
@@ -217,6 +219,7 @@ function releaseAbility(world, champion, slot, rank, payload) {
   const ab = champion.def.abilities[slot];
   const stats = computeUnitStats(champion);
   const key = `${champion.championId}_${slot}`;
+  if (champion.championId==='lucius') return castLucius(world,champion,slot,rank,payload);
   if (champion.championId==='freya') return castFreya(world,champion,slot,rank,payload);
   if(champion.championId==='azzann')return castAzzann(world,champion,slot,rank,payload);
   if (champion.championId === 'lesley') return castLesley(world,champion,slot,rank,payload);
@@ -528,6 +531,7 @@ function castReevaR(world, caster, ab, rank, stats) {
 
 export function onAbilityProjectileHit(world, proj, target, owner) {
   if (!owner) return;
+  if (proj.abilityKey==='lucius_E') return grabHit(world,owner,target,proj.damage);
   if (proj.abilityKey==='freya_Q') return fireboltHit(world,owner,target,proj.damage);
   if (proj.abilityKey?.startsWith('lesley_')) {
     dealDamage(world,owner,target,proj.damage,DAMAGE_TYPES.PHYSICAL,{slot:proj.abilityKey.slice(-1)});

@@ -9,7 +9,7 @@ export function createAnnouncerState() {
 }
 
 function portrait(champion) {
-  return champion ? { championId: champion.championId, team: champion.team } : null;
+  return champion ? { championId: champion.championId, team: champion.team, ...(champion.ascension ? {ascended:true} : {}) } : null;
 }
 
 function enqueue(state, event) {
