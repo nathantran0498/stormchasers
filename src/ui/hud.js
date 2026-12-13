@@ -183,6 +183,12 @@ export class HudUI {
 
   hide() {
     this.toggleScoreboard(false);
+    // Rank-up and cast handlers are bound to the player for this match.
+    this.root.querySelector('#hud-abilities-row').replaceChildren();
+    this.root.querySelector('#hud-tooltip').classList.add('hidden');
+    this.lastBoundChampId = null;
+    this.lastRecap = null;
+    this.announcer.reset();
     this.root.classList.add('hidden');
   }
 

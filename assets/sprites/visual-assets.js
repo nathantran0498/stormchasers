@@ -15,6 +15,32 @@ function loadImage(path, champion) {
     },
     async prepare(density) {
       if (this.density!==density) this.release();
+      // Decode directly from compressed bytes for team matches. Avoid first
+      // pinning a full HTML image in the browser's decoded-image cache.
+      if (density < 1 && !ready && typeof createImageBitmap === 'function') {
+        const pending = fetch(url).then(response => {
+          if (!response.ok) throw new Error('Could not load '+url);
+          return response.blob();
+        }).then(blob => createImageBitmap(blob, {
+          resizeWidth: 3200 * density, // ten 320px cells, preserve aspect ratio
+          resizeQuality: 'high',
+        }));
+        ready = pending;
+        try {
+          const bitmap = await pending;
+          if (ready !== pending) { bitmap.close(); return; }
+          if (bitmap.width === 3200 * density) {
+            image = bitmap;
+            this.density = density;
+            return;
+          }
+          bitmap.close();
+        } catch {
+          if (ready !== pending) return;
+          // Some browsers lack bitmap resizing or WebP blob decoding.
+        }
+        ready = null;
+      }
       const source = await this.ready;
       if (density===1 || this.density===density || source!==image) return;
       // All action cells are divisible by four, so 3/4 retains exact cell edges.
@@ -37,11 +63,13 @@ function loadImage(path, champion) {
         image = new Image();
         const current = image;
         const loaded = new Promise((resolve,reject)=>{
-          current.onload = resolve;
+          current.onload = () => resolve();
           current.onerror = () => reject(new Error('Could not load '+url));
           current.src = url;
         });
-        ready = loaded.then(() => champion ? current.decode() : current).then(() => current, error => {
+        ready = loaded.finally(() => {
+          current.onload = current.onerror = null;
+        }).then(() => champion ? current.decode() : current).then(() => current, error => {
           if (current === image) sheet.release();
           throw error;
         });
@@ -111,7 +139,7 @@ export async function prepareMatchAssets(ids, {fullResolution=false}={}) {
     if (!picks.has(id)) for (const sheet of sheets) sheet.release();
   }
   // Limit simultaneous decodes of large atlases during the loading screen.
-  const compact = !fullResolution && (picks.size>6 || (picks.size>2 && globalThis.navigator?.deviceMemory<=4));
+  const compact = !fullResolution && picks.size > 2;
   const queue = [...picks].flatMap(id=>byChampion.get(id) ?? []);
   async function decodeNext() {
     while (queue.length) await queue.pop().prepare(compact ? .75 : 1);

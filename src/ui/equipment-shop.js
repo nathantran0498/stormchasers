@@ -96,7 +96,13 @@ export class EquipmentShop {
       if (el && !el.contains(e.relatedTarget)) hide();
     });
     dialog.addEventListener('scroll',hide,true);
-    dialog.addEventListener('close',()=>{ clearTimeout(this.navigation); hide(); });
+    dialog.addEventListener('close', () => {
+      if (dialog.open) return; // A queued close may follow an immediate reopen.
+      clearTimeout(this.navigation);
+      hide();
+      this.tipButton = null;
+      this.world = null;
+    });
     dialog.addEventListener('dblclick',e=>{
       const button=e.target.closest('[data-item]');
       if (!button) return;

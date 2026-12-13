@@ -35,14 +35,14 @@ const worldCanvas = document.getElementById('world-canvas');
 const minimapCanvas = document.getElementById('minimap-canvas');
 
 const camera = new Camera();
-const worldRenderer = new WorldRenderer(worldCanvas);
+let worldRenderer = null;
 const minimapRenderer = new MinimapRenderer(minimapCanvas);
 
 let world = null;
 let latestSave = null;
 try { latestSave = readSummoner(window.localStorage); } catch { /* Session can still run without browser storage. */ }
 
-let endSaved = false;
+let frameId = null;
 let toastTimer;
 
 const uiState = {
@@ -163,6 +163,7 @@ window.addEventListener('keydown', event => {
 let budget = new FrameBudget();
 let lastMinimap = -Infinity;
 function resizeCanvas() {
+  if (!worldRenderer) return;
   const {innerWidth:w,innerHeight:h} = window;
   worldRenderer.renderScale = budget.scale;
   worldCanvas.width = Math.max(1,Math.round(w*budget.scale));
@@ -171,7 +172,6 @@ function resizeCanvas() {
   lastMinimap = -Infinity;
 }
 window.addEventListener('resize', resizeCanvas);
-resizeCanvas();
 
 function showToast(message) {
   let toast = document.getElementById('save-toast');
@@ -210,6 +210,7 @@ function startMatch(config) {
 
 function activateWorld(nextWorld) {
   world = nextWorld;
+  worldRenderer = new WorldRenderer(worldCanvas);
   budget = new FrameBudget();
   resizeCanvas();
   input.resetPointer();
@@ -218,56 +219,68 @@ function activateWorld(nextWorld) {
   camera.locked = true;
   camera.snapTo(world.player);
 
-  endSaved = false;
   champSelect.hide();
   gameScreen.classList.remove('hidden');
-  hud.lastBoundChampId = null;
   hud.show();
   endScreen.reset();
   hud.update(world);
   targetPanel.update(world);
+  lastTime = performance.now();
+  frameId = requestAnimationFrame(frame);
+}
+
+// Dispose before the next roster starts decoding. A sprite's cached pose
+// holds its sheet even if the global sheet handle has already been released.
+function releaseBattle() {
+  if (frameId !== null) cancelAnimationFrame(frameId);
+  frameId = null;
+  if (shop.dialog.open) shop.dialog.close();
+  world = null;
+  worldRenderer = null;
+  releaseMatchAssets();
+  draggedSlot = null;
+  input.resetPointer();
 }
 
 function returnToHome() {
-  if (shop.dialog.open) shop.dialog.close();
-  world = null;
-  releaseMatchAssets();
-  input.resetPointer();
+  if (world) releaseBattle();
   endScreen.reset();
   hud.hide();
   gameScreen.classList.add('hidden');
+  worldCanvas.width = worldCanvas.height = 0;
   champSelect.showHome();
 }
 
-
-let lastTime = performance.now();
+let lastTime;
 function frame(now) {
+  frameId = null;
   const interval = now - lastTime;
-  const dt = Math.min(0.05, interval / 1000);
+  const dt = Math.max(0, Math.min(0.05, interval / 1000));
   lastTime = now;
 
-  if (world) {
-    if (world.phase==='playing' && !document.hidden && budget.sample(interval)) resizeCanvas();
-    world.step(dt);
-    if (shop.dialog.open && !canOpenShop(world)) shop.dialog.close();
-    if (shop.dialog.open && shop.lastGold !== Math.floor(world.player.gold)) shop.updateGold();
-    camera.update(dt, world.player, input.getPanInput(), input.spaceHeld);
-    input.updatePointer();
-    worldRenderer.render(world, camera, uiState);
-    if (now-lastMinimap >= 1000/20 - .5) {
-      minimapRenderer.render(world, camera);
-      lastMinimap = now;
-    }
-    hud.update(world);
-    targetPanel.update(world);
-
-    if (world.phase === 'ended') {
-      if (!endSaved) { persistSave(finishMatch(latestSave,world)); endSaved = true; }
-      endScreen.show(world);
-    }
+  if (world.phase==='playing' && !document.hidden && budget.sample(interval)) resizeCanvas();
+  world.step(dt);
+  if (shop.dialog.open && !canOpenShop(world)) shop.dialog.close();
+  if (shop.dialog.open && shop.lastGold !== Math.floor(world.player.gold)) shop.updateGold();
+  camera.update(dt, world.player, input.getPanInput(), input.spaceHeld);
+  input.updatePointer();
+  worldRenderer.render(world, camera, uiState);
+  if (now-lastMinimap >= 1000/20 - .5) {
+    minimapRenderer.render(world, camera);
+    lastMinimap = now;
   }
+  hud.update(world);
+  targetPanel.update(world);
 
-  requestAnimationFrame(frame);
+  if (world.phase === 'ended') {
+    persistSave(finishMatch(latestSave,world));
+    endScreen.show(world);
+    // Leave the final canvas frame behind the results without simulating
+    // or redrawing it for as long as the player stays on this screen.
+    releaseBattle();
+    return;
+  }
+  frameId = requestAnimationFrame(frame);
 }
 
 // Split the CPU-heavy frame extraction into separate tasks. The lobby can
@@ -305,8 +318,6 @@ Promise.all([
   champSelectRoot.removeAttribute('role');
   if (latestSave) champSelect.showHome(latestSave.profile);
   else champSelect.showLogin();
-  lastTime = performance.now();
-  requestAnimationFrame(frame);
 }).catch((error) => {
   console.error(error);
   champSelectRoot.textContent = 'Game resources could not load. Refresh to try again.';

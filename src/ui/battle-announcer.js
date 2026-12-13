@@ -11,6 +11,12 @@ function avatar(champion) {
 export class BattleAnnouncerUI {
   constructor(root) {
     this.root = root;
+    this.reset();
+  }
+
+  reset() {
+    this.root.replaceChildren();
+    this.root.classList.add('hidden');
     this.world = null;
     this.eventId = null;
   }
