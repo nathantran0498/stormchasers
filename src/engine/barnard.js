@@ -79,7 +79,7 @@ export function basicHitRitual(world,attacker,target) {
       const blocked=hasMagicShield(target);
       const bonus=(e ? e.fraction*computeUnitStats(target).maxHp : 0)+
         (fortified ? getAbilityValues(attacker,'P').strike : 0);
-      dealDamage(world,attacker,target,bonus,'magic',{slot:e?'E':'P'});
+      dealDamage(world,attacker,target,bonus,'magic',{slot:e?'E':'P',hinders:Boolean(e)});
       if (e && !blocked) applyTimedEffect(target,{type:'stun',tag:'reciprocate',remaining:1.5}, attacker);
     }
   }

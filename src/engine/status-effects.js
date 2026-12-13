@@ -11,7 +11,7 @@ export const CONTROL_TYPES = new Set(['stun','stasis','slow','root','airborne','
 // Displacement and stasis keep their scripted timing.
 const REDUCIBLE_CONTROL = new Set(['slow','root','stun','fear','taunt','polymorph']);
 function controlDuration(unit, seconds) {
-  return unit.inventory?.includes('nullmagic') ? seconds * .75 : seconds;
+  return seconds * (unit.inventory?.includes('nullmagic') ? .75 : 1) * (unit.runes?.active.tenacity ? .95 : 1);
 }
 
 export function parriesFrom(unit,source) {
@@ -78,12 +78,21 @@ export function empowerBasicAttacks(champion, effect) {
 /**
  * Adds or refreshes a timed effect (slow, root, stasis, armorShred, msBonus, etc.).
  */
+export function allyPower(source,unit) {
+  return source!==unit && source?.team===unit.team && source?.runes?.active.benevolence ? 1.08 : 1;
+}
+
 export function applyTimedEffect(unit, effect, source) {
+  if (effect.amount!=null && effect.shieldAgainst && !effect.adjusted)
+    effect={...effect,amount:effect.amount*(unit.runes?.active.grace ? 1.075 : 1)*allyPower(source,unit)};
   if (!unit.effects || !unit.alive) return;
   if (unit.kind === 'structure') return; // Structures are immune to CC/debuffs
 
   if (effect.type!=='slow' && CONTROL_TYPES.has(effect.type) && parryControl(unit,source)) return;
   if (CONTROL_TYPES.has(effect.type) && hasStatus(unit,'ccImmune')) return;
+  if (source?.runes?.active.iron && unit.kind==='champion' && unit.team!==source.team &&
+      ((CONTROL_TYPES.has(effect.type) && effect.type!=='slow') || effect.tag==='kama'))
+    source.runes.hardControl=true;
   if (REDUCIBLE_CONTROL.has(effect.type)) {
     effect = {...effect,remaining:controlDuration(unit,effect.remaining)};
   }
@@ -97,6 +106,11 @@ export function applyTimedEffect(unit, effect, source) {
   if (existing) {
     existing.remaining = Math.max(existing.remaining, effect.remaining);
     if (effect.pct !== undefined) {
+      // Merged slows and haste display the source of the strongest modifier.
+      if (source && (effect.type === 'slow' || effect.type === 'msBonus') && effect.pct >= (existing.pct ?? 0)) {
+        existing.sourceId = source.id;
+        if (effect.item) existing.item = effect.item;
+      }
       existing.pct = Math.max(existing.pct || 0, effect.pct);
     }
     return;
@@ -242,7 +256,7 @@ export function updateUnitEffects(world, unit, dt, applyDamageFn) {
         // Apply 12s Frostbite immunity upon expiration
         nextEffects.push({
           type: 'frostbiteImmunity',
-          tag: 'frostbiteImmunity',
+          tag: 'frostbiteImmunity', sourceId:eff.sourceId,
           remaining: eff.immunityDuration,
         });
         continue;
@@ -267,7 +281,7 @@ export function updateUnitEffects(world, unit, dt, applyDamageFn) {
       world.pushVfx({type:'lucius',style:'restore',x:unit.x,y:unit.y,anchor:unit.id,duration:.42});
     if (eff.type==='spellproof' && eff.remaining<=1e-9) startPlateCooldown(world,unit);
     if (eff.type==='airborne' && eff.remaining<=1e-9) {
-      nextEffects.push({type:'slow',tag:'stormLanding',pct:eff.pct,remaining:controlDuration(unit,eff.slowDuration)});
+      nextEffects.push({type:'slow',tag:'stormLanding',sourceId:eff.sourceId,pct:eff.pct,remaining:controlDuration(unit,eff.slowDuration)});
       continue;
     }
     if (eff.remaining > 1e-9) {

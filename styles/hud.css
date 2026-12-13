@@ -583,7 +583,123 @@
 .recap-row > span { min-width:74px; }
 .recap-row > span small { display:block; color:#c9ad80; font-size:10px; }
 .recap-skill { background:#263039; color:#eee; border:1px solid #756952; padding:2px; min-width:32px; }
-.recap-skill img { width:28px; height:28px; display:block; }
+.hud-status > .rune-sigil { width:100%; height:100%; }
+.recap-skill .rune-sigil,.recap-skill img { width:28px; height:28px; display:block; }
 .recap-skill small { position:absolute; top:1px; left:1px; background:#10161d; font-size:8px; }
 .recap-skill b { font-size:11px; }
 .recap-skill .hud-item-tip { top:100%; bottom:auto; text-align:left; }
+
+/* Reserve no layout space in the deck. Extra rows grow toward the map. */
+.hud-status-strip {
+  position: absolute;
+  inset: auto 0 calc(100% + 28px);
+  display: flex;
+  align-items: flex-end;
+  gap: 9px;
+  pointer-events: none;
+  z-index: 4;
+}
+.hud-center-deck:has(.hud-skill-points:not(.hidden)) .hud-status-strip {
+  bottom: calc(100% + 58px);
+}
+.hud-buffs, .hud-debuffs {
+  display: flex;
+  gap: 5px;
+  flex-flow: row wrap-reverse;
+  flex: 1 1 auto;
+  min-width: 0;
+  --rim: #50afff;
+}
+.hud-debuffs {
+  --rim: #ff525b;
+  flex-direction: row-reverse;
+}
+.hud-status {
+  position: relative;
+  flex: none;
+  pointer-events: auto;
+  cursor: help;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 1px;
+  border-radius: 6px 2px;
+  border: 2.6px solid var(--rim);
+  background: #071320;
+  box-shadow: 0 0 0 1.5px #07111c, 0 3px 7px #000b;
+}
+.hud-status > img, .hud-status > .eq-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 3px 1px;
+  box-shadow: none;
+}
+.hud-status b:not(:empty) {
+  position:absolute;
+  bottom:-3px;
+  right:-3px;
+  background:#061223;
+  border:1px solid var(--rim);
+  border-radius:4px;
+  padding:0 3px;
+  font-size:14px;
+  line-height:1.1;
+  font-variant-numeric: tabular-nums;
+  color:white;
+}
+.hud-status-tip {
+  display: none;
+  position: absolute;
+  width: min(225px, 60vw);
+  padding: 10px 13px;
+  left: -3px;
+  bottom: calc(100% + 11px);
+  box-sizing: border-box;
+  pointer-events: none;
+  border-radius: 8px 2px;
+  border: 1px solid #88744a;
+  border-top: 2px solid var(--rim);
+  background: linear-gradient(145deg,#162936fa,#070e19fc);
+  box-shadow: 0 5px 15px #000a;
+  color: #f2ecde;
+  font-size: 12px;
+  line-height: 1.5;
+  transform: scale(calc(1 / var(--deck-scale)));
+  transform-origin: left bottom;
+}
+.hud-debuffs .hud-status-tip { left:auto; right:-3px; transform-origin:right bottom; }
+.hud-status-tip strong { font-size: 14px; color:#ffe2a5; }
+.hud-status-tip small { font-weight: 700; font-size:11px; color:var(--rim); margin-bottom:5px; }
+.hud-status-tip em:not(:empty) { font-style:normal; font-size:11px; margin-top:6px; border-top:1px solid #485461; padding-top:4px; color:#bed2dc; }
+.hud-status:is(:hover,:focus-visible) { z-index: 1; outline: 2px solid #f4e6b6; outline-offset:1px; }
+.hud-status:is(:hover,:focus-visible) .hud-status-tip { display: grid; }
+.hud-tooltip { z-index: 6; }
+.hud-equipment:has(.hud-item-cell:hover) { position: relative; z-index: 6; }
+@media (max-width: 680px) {
+  .hud-status { width: 29px; height: 29px; }
+  .hud-buffs,.hud-debuffs { gap: 4px; }
+}
+/* Distinguish simultaneous modifiers that share the same ability art. */
+.hud-status[data-effect="slow"] { --symbol: "▼"; }
+.hud-status[data-effect="msBonus"] { --symbol: "▲"; }
+.hud-status[data-effect="armorShred"] { --symbol: "◆"; }
+.hud-status[data-effect="root"] { --symbol: "×"; }
+.hud-status[data-effect="tempoSpeed"] { --symbol: "»"; }
+.hud-status[data-effect="tempoShot"] { --symbol: "✦"; }
+.hud-status::after {
+  content: var(--symbol, none);
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  border: 1px solid var(--rim);
+  border-radius: 50%;
+  width: 15px;
+  height: 15px;
+  color: white;
+  background: #091422;
+  font: 700 12px/15px Arial,sans-serif;
+  text-align: center;
+}

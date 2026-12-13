@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { GameWorld } from '../src/engine/game-world.js';
 import { createMinion } from '../src/engine/entities.js';
 import { updateMinionsAI, updateTurretsAI } from '../src/engine/ai.js';
-import { dealDamage, tryBasicAttack } from '../src/engine/combat.js';
+import { dealDamage, tryBasicAttack, updateProjectiles } from '../src/engine/combat.js';
 import { LANE_COMBAT_RANGE, TURRET_ATTACK_RANGE } from '../src/data/constants.js';
 import { CHAMPION_ACTION_ROWS, CHAMPION_ATLAS_GUIDES, CHAMPION_FRAME_COUNT, championActionPhase } from '../src/render/champion-animation.js';
 
@@ -166,3 +166,37 @@ test('turret defense checks living hostile minions and both champions must be in
   world.champions.push({...world.enemyBot,id:'other',level:1});
   updateTurretsAI(world,0); assert.equal(t.attackDamage,250);
 });
+
+for (const team of ['blue','red']) {
+  test(team+' turret flashes once at the moving victim on contact, without altering the shot',()=>{
+    const {world,structure:t,minion}=setup();
+    t.team=team;
+    t.attackCooldown=0;
+    const victim=team==='red'?world.player:minion;
+    victim.team=team==='red'?'blue':'red';
+    const hp=victim.hp;
+    const impacts=()=>world.vfx.filter(v=>v.type==='impact' && v.style==='turret');
+    assert.ok(tryBasicAttack(world,t,victim));
+    const [shot]=world.projectiles;
+    assert.equal(shot.radius,12);
+    assert.equal(shot.speed,920);
+    assert.equal(shot.damage,185);
+    world.elapsedTime=.05;
+    updateProjectiles(world,.05);
+    assert.equal(impacts().length,0);
+    assert.equal(victim.hp,hp);
+    victim.y+=25;
+    world.elapsedTime=.25;
+    updateProjectiles(world,.2);
+    assert.ok(victim.hp<hp);
+    assert.equal(impacts().length,1);
+    const [flash]=impacts();
+    assert.deepEqual([flash.x,flash.y,flash.team,flash.targetKind],[victim.x,victim.y,team,victim.kind]);
+    const after=victim.hp;
+    world.elapsedTime+=.4;
+    updateProjectiles(world,.4);
+    world.updateVfx(.4);
+    assert.equal(impacts().length,0);
+    assert.equal(victim.hp,after);
+  });
+}

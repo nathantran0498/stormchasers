@@ -1,3 +1,5 @@
+import { createFountainDefenses, updateFountainDefenses } from './fountain.js';
+import { equipRunes, updateRunes } from './runes.js';
 import { updateAscension } from './lucius.js';
 import { visibleTo } from '../engine/vision.js';
 import { updateVoid } from './azzann.js';
@@ -47,7 +49,7 @@ import {
 } from './ai.js';
 
 export class GameWorld {
-  constructor({ playerChampionId, enemyChampionId, allies = [], opponents = [] }) {
+  constructor({ playerChampionId, enemyChampionId, allies = [], opponents = [], runes }) {
     resetEntityIds();
 
     this.phase = 'playing'; // 'playing' | 'ended'
@@ -87,8 +89,12 @@ export class GameWorld {
       });
     }
 
+    // Headless scenarios and older saves can still opt out of the draft.
+    if (runes) for (const c of this.champions) equipRunes(c,c.isPlayer ? runes : null);
+
     // Wave spawner state
     this.nextWaveTime = MINION_WAVE_CONFIG.initialDelay;
+    this.fountainDefenses=createFountainDefenses();
     this.voidStones=[];
     this.waveCount = 0;
     this.pendingSpawns = [];
@@ -109,6 +115,7 @@ export class GameWorld {
     for (const c of this.champions) if (c.id === id) return c;
     for (const m of this.minions) if (m.id === id) return m;
     for (const s of this.structures) if (s.id === id) return s;
+    for (const f of this.fountainDefenses) if (f.id === id) return f;
     return null;
   }
 
@@ -246,6 +253,8 @@ export class GameWorld {
     resolveBodyCollisions(this);
     updateZones(this, clampedDt);
     updateProjectiles(this, clampedDt, onAbilityProjectileHit);
+    updateFountainDefenses(this,clampedDt);
+    updateRunes(this,dealDamage);
 
     for (const p of this.champions) {
       if (p.undoSlots?.length && !canOpenShop(this, p)) {
@@ -353,7 +362,7 @@ export class GameWorld {
       updateEquipmentRecovery(this, c, stats, dt);
 
       // Base regen
-      c.hp = Math.min(stats.maxHp, c.hp + stats.hpRegen * dt * (1 - stats.healReduction));
+      c.hp = Math.min(stats.maxHp, c.hp + stats.hpRegen * dt * (1 - stats.healReduction) * stats.healingBonus);
       c.mana = Math.min(stats.maxMana, c.mana + stats.manaRegen * dt);
 
       // Fountain healing
@@ -364,7 +373,7 @@ export class GameWorld {
         c.fountainElapsed = Math.max(0, elapsed - ticks * RESPAWN.FOUNTAIN_TICK_SECONDS);
         if (ticks > 0) {
           const fraction = ticks * RESPAWN.FOUNTAIN_RESTORE_FRACTION;
-          c.hp = Math.min(stats.maxHp, c.hp + stats.maxHp * fraction);
+          c.hp = Math.min(stats.maxHp, c.hp + stats.maxHp * fraction * stats.healingBonus);
           c.mana = Math.min(stats.maxMana, c.mana + stats.maxMana * fraction);
         }
       } else {

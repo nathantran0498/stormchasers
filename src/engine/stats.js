@@ -53,17 +53,26 @@ export function computeUnitStats(unit) {
     const levelsGained = unit.level - 1;
     const growthFactor = levelsGained * (0.7195 + 0.0165 * levelsGained);
 
-    const maxHp = Math.round(s.maxHp + bonus.hp + s.hpPerLevel * growthFactor);
-    const maxMana = unit.def.resourceType==='None'?0:Math.round(s.maxMana + bonus.mp + s.manaPerLevel * growthFactor);
-    const hpRegen = s.hpRegen + s.hpRegenPerLevel * growthFactor;
-    const manaRegen = (s.manaRegen + s.manaRegenPerLevel * growthFactor) * (1 + bonus.manaRegenPct / 100);
-    const attackDamage = s.attackDamage + bonus.ad + s.adPerLevel * growthFactor;
-    const abilityPower = s.abilityPower + bonus.ap;
-    const baseArmor = s.armor + bonus.ar + s.armorPerLevel * growthFactor + getMaxEffectValue(unit,'wardArmor','value');
-    const magicResist = (s.magicResist + bonus.mr + s.mrPerLevel * growthFactor)
-      * (1 + getMaxEffectValue(unit,'spellproof','pct')) * (1-getMaxEffectValue(unit,'polymorph','pct'));
+    const runes=unit.runes?.active;
+    const surge=runes?.changer && unit.effects.some(e=>e.type==='gamechanger') ? 10 : 0;
+    const resolve=runes?.resolve && unit.effects.some(e=>e.type==='runeResolve') ? 1.05 : 1;
+    const iron=runes?.iron && unit.effects.some(e=>e.type==='ironclad') ? 15 : 0;
+    const maxHp = Math.round(s.maxHp + bonus.hp + (runes?.vitality ? 15+7*levelsGained : 0) + s.hpPerLevel * growthFactor);
+    const maxMana = unit.def.resourceType==='None'?0:Math.round(s.maxMana + bonus.mp + (runes?.reserve?100:0) + s.manaPerLevel * growthFactor);
+    const hpRegen = s.hpRegen + (runes?.renew?3:0) + s.hpRegenPerLevel * growthFactor;
+    const manaRegen = (s.manaRegen + s.manaRegenPerLevel * growthFactor) * (1 + bonus.manaRegenPct / 100 + (runes?.wellspring ? .5 : 0));
+    let attackDamage = s.attackDamage + bonus.ad + (runes?.might?5:0) + s.adPerLevel * growthFactor;
+    let abilityPower = s.abilityPower + bonus.ap + surge + (runes?.insight?9:0);
+    if (runes?.adaptive) {
+      if (abilityPower>attackDamage) abilityPower+=12;
+      else attackDamage+=8;
+    }
+    const baseArmor = s.armor + bonus.ar + surge + iron + (runes?.plate?6:0) + s.armorPerLevel * growthFactor + getMaxEffectValue(unit,'wardArmor','value');
+    const magicResist = (s.magicResist + bonus.mr + iron + (runes?.ward?6:0) + s.mrPerLevel * growthFactor)
+      * resolve * (1 + getMaxEffectValue(unit,'spellproof','pct')) * (1-getMaxEffectValue(unit,'polymorph','pct'));
 
-    const asBonusRatio = (s.asGrowthPctPerLevel / 100) * growthFactor;
+    const asBonusRatio = (s.asGrowthPctPerLevel / 100) * growthFactor + (runes?.tempo ? .06 : 0)
+      + (runes?.rapid ? getMaxEffectValue(unit,'rapidFire','pct') : 0);
     const attackSpeed = clamp(
       s.attackSpeed * (1 + asBonusRatio + bonus.as / 100 + getMaxEffectValue(unit,'frenzy','pct') + getMaxEffectValue(unit,'tempoSpeed','pct')),
       COMBAT.MIN_ATTACK_SPEED,
@@ -71,13 +80,15 @@ export function computeUnitStats(unit) {
     );
 
     const armorShredPct = getMaxEffectValue(unit, 'armorShred', 'pct');
-    const armor = Math.max(0, baseArmor * (1 + (unit.def.abilities.W.armorBonus?.[unit.ranks.W-1] ?? 0)) * (1 - armorShredPct));
+    const armor = Math.max(0, baseArmor * resolve * (1 + (unit.def.abilities.W.armorBonus?.[unit.ranks.W-1] ?? 0)) * (1 - armorShredPct));
 
-    const slowPct = getMaxEffectValue(unit, 'slow', 'pct');
-    const msBonusPct = getMaxEffectValue(unit, 'msBonus', 'pct');
+    const wayfarer=runes?.wayfarer && unit.effects.some(e=>e.type==='wayfarer');
+    const slowPct = getMaxEffectValue(unit, 'slow', 'pct') * (runes?.traction ? .9 : 1) * (wayfarer ? .6 : 1);
+    const msBonusPct = getMaxEffectValue(unit, 'msBonus', 'pct') + (wayfarer ? .25 : 0);
+    const travel=(runes?.stride ? 5 : 0) + (runes?.roam && !unit.runes.combatUntil ? 10 : 0);
     const moveSpeed = Math.max(
       COMBAT.MIN_MOVE_SPEED,
-      (s.moveSpeed + bonus.ms) * (1 + msBonusPct) * (1 - slowPct)
+      (s.moveSpeed + bonus.ms + surge + travel) * (1 + msBonusPct) * (1 - slowPct)
     );
 
     const frostbite = unit.effects.find((e) => e.type === 'frostbite');
@@ -91,8 +102,8 @@ export function computeUnitStats(unit) {
       attackDamage,
       abilityPower,
       armor,
-      cooldownReduction: bonus.cdr,
-      lifeSteal: bonus.lifeSteal + (unit.inventory?.includes('bloodhearth') && unit.hp < maxHp / 2 ? 6 : 0),
+      cooldownReduction: bonus.cdr + (runes?.haste ? 5 : 0),
+      lifeSteal: bonus.lifeSteal + (runes?.leech ? 3 : 0) + (unit.inventory?.includes('bloodhearth') && unit.hp < maxHp / 2 ? 6 : 0),
       critChance: Math.min(100, bonus.crit),
       baseArmor,
       magicResist,
@@ -100,8 +111,10 @@ export function computeUnitStats(unit) {
       attackRange: unit.championId === 'slayther' && unit.effects.some((effect) => effect.type === 'slaytherW')
         ? unit.def.abilities.W.attackRange : s.attackRange + (unit.championId==='meiko' && unit.effects.some(e=>e.type==='soulflame') ? unit.def.abilities.P.bonusRange : 0),
       moveSpeed,
-      armorPen: bonus.armorPen,
-      magicPen: bonus.magicPen,
+      armorPen: bonus.armorPen + (runes?.pierce ? 4 : 0),
+      magicPen: bonus.magicPen + (runes?.pierce ? 4 : 0),
+      incomingBonus:runes?.grace ? 1.075 : 1,
+      healingBonus:(runes?.grace ? 1.075 : 1)*(runes?.defy && unit.hp<.4*maxHp ? 1.06 : 1),
       armorPenPct: getSlaytherArmorPen(unit) + bonus.armorPenPct / 100,
       magicPenPct: bonus.magicPenPct / 100,
       healReduction,

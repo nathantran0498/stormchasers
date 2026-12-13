@@ -1,0 +1,135 @@
+.rn-edit,.rn-panel button { cursor:pointer; color:inherit; }
+.rn-edit {
+  display:flex; align-items:center; gap:5px; width:100%; padding:6px 14px;
+  border:1px solid #52646b; background:#0c1924; color:#e3d7bc;
+  font-weight:700; font-size:13px;
+}
+.rn-edit .rune-sigil { width:28px; }
+.rn-edit span { margin-left:6px; }
+.rn-edit b { margin-left:auto; font-size:9px; letter-spacing:2px; color:#e2c281; }
+.rn-edit:hover { border-color:#e2c281; background:#152832; }
+.rn-panel {
+  width:min(960px,96vw); max-width:none; max-height:94dvh; color:#f0e9d7; padding:0;
+  border:1px solid #a58c57; box-shadow:0 15px 80px #000b,inset 0 0 0 4px #09111a,inset 0 0 0 5px #293740;
+  background:radial-gradient(ellipse at 40% -30%,#25445177,transparent 65%),#08131d;
+  scrollbar-color:#6e7065 #0a1520;
+}
+.rn-panel::backdrop { background:#020910cc; backdrop-filter:blur(5px); }
+.rn-panel header,.rn-panel footer { display:flex; align-items:center; justify-content:space-between; padding:18px 26px; gap:14px; }
+.rn-panel header { border-bottom:1px solid #37404a; }
+.rn-panel h2 { margin:3px 0 0; font-size:23px; font-weight:600; }
+.rn-time { font-size:16px; color:#efcf8f; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.rn-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:18px 24px; gap:22px; }
+.rn-columns section { display:flex; flex-direction:column; }
+.rn-label,.rn-effect h3 { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.rn-label { font-weight:700; font-size:12px; text-transform:uppercase; letter-spacing:1.7px; }
+.rn-label small,.rn-effect small { font-size:11px; font-weight:500; letter-spacing:0; text-transform:none; color:#9db6c7; }
+/* The current keystone stays anchored while its alternatives unfold to the right. */
+.rune-sigil {
+  display:inline-block; flex:none; aspect-ratio:1; border-radius:50%;
+  background:url('../assets/icons/runes.webp') 0 0 / 200% 200% no-repeat;
+}
+.sigil-trance { background-position:100% 0; }
+.sigil-finisher { background-position:0 100%; }
+.sigil-changer { background-position:100% 100%; }
+.rn-track {
+  position:relative; display:flex; align-items:center; margin-top:8px; min-height:96px;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 13%,#09121e),#09121e44);
+}
+.rn-current {
+  display:flex; align-items:center; gap:7px; background:none; border:0; padding:6px 8px;
+  font-size:28px; font-weight:300;
+}
+.rn-current .rune-sigil {
+  width:77px; filter:drop-shadow(0 0 7px color-mix(in srgb,var(--accent) 48%,transparent));
+}
+.rn-current:hover .rune-sigil,.rn-tabs button:hover .rune-sigil { transform:scale(1.05); }
+.rn-current span:last-child { color:var(--accent); }
+.rn-current[aria-expanded=true] span:last-child { transform:rotate(180deg); }
+.rn-track:has([aria-expanded=true]) { flex:1; min-height:225px; }
+.rn-track:has([aria-expanded=true]) + .rn-effect { display:none; }
+.rn-current[aria-expanded=true] { width:24%; flex-direction:column; padding-inline:0; }
+.rn-current[aria-expanded=true] .rn-hint { margin:0; font-size:0; text-align:center; }
+.rn-current[aria-expanded=true] .rn-hint strong { font-size:11px; }
+.rn-current[aria-expanded=true] .rune-sigil { max-width:85%; }
+.rn-current[aria-expanded=true] span:last-child { line-height:1; }
+.rn-hint { text-align:left; font-size:12px; color:#afc3d3; margin-left:7px; }
+.rn-hint strong { display:block; margin-bottom:3px; font-size:18px; color:var(--accent); }
+.rn-current[aria-expanded=false] { flex:1; }
+.rn-current[aria-expanded=false] span:last-child { margin-left:auto; margin-right:10px; }
+.rn-track:has([aria-expanded=false]) + .rn-effect h3 { font-size:0; }
+.rn-track:has([aria-expanded=false]) + .rn-effect h3::before {
+  content:"KEYSTONE"; font-size:10px; letter-spacing:1.6px; color:var(--accent);
+}
+.rn-tabs:not([hidden]) {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px;
+  flex:1; background:#08131d; padding:4px; align-self:stretch;
+  border:1px solid #968052; box-shadow:0 10px 28px #02060ce0;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .rn-tabs:not([hidden]) { animation:runes-open .2s ease-out; }
+  @keyframes runes-open { from {clip-path:inset(0 100% 0 0);opacity:.25} to {clip-path:inset(0);opacity:1} }
+}
+.rn-tabs button,.rn-minors button {
+  background:#101e2b; color:#a9becb; border:1px solid #263745; font-size:11px;
+  transition:background-color .15s,border-color .15s;
+}
+.rn-tabs button { display:flex; flex-direction:column; align-items:center; padding:4px 0; justify-content:center; line-height:1.2; font-weight:600; font-size:10px; }
+.rn-tabs .rune-sigil { margin-bottom:4px; width:42px; }
+.rn-tabs button:hover { color:#fff7da; border-color:var(--gem); background:color-mix(in srgb,var(--gem) 12%,#08131d); }
+.rn-effect { padding:13px 14px; border-top:2px solid var(--accent); background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 8%,#0b1721),#0c1823); flex:1; min-height:129px; }
+.rn-effect h3 { color:var(--accent); margin:0; font-size:16px; }
+.rn-panel p { margin:6px 0 0; line-height:1.54; font-size:12px; color:#c7d6df; }
+.rn-minors { margin-top:12px; display:grid; gap:6px; grid-auto-rows:1fr; }
+.rn-minors button { padding:7px 11px; display:flex; gap:14px; align-items:center; text-align:left; font-size:11.5px; line-height:1.4; min-height:68px; }
+.rn-minors b { display:block; font-size:12px; margin-bottom:2px; color:#d3dce3; }
+.rn-minors i { flex:none; display:grid; place-items:center; width:21px; height:21px; border:1px solid #536879; font-style:normal; font-weight:bold; font-size:14px; border-radius:50%; }
+.rn-minors button:hover,.rn-minors button[aria-pressed=true] { border-color:color-mix(in srgb,var(--accent) 62%,#223343); color:#e0e9ef; background:color-mix(in srgb,var(--accent) 8%,#0a1722); }
+.rn-minors button[aria-pressed=true] b { color:var(--accent); }
+.rn-minors button[aria-pressed=true] i { color:#081521; border-color:var(--accent); background:var(--accent); }
+.rn-panel footer { border-top:1px solid #37404a; padding-block:13px; }
+.rn-panel footer p { color:#96afbf; font-size:11px; margin:0; }
+.rn-panel footer .sc-primary { min-width:130px; }
+.rn-panel footer .sc-text-button { color:#dfc181; }
+@media(max-width:800px) {
+  .bp-lock-action .rn-edit { max-width:210px; }
+  .bp-lock-action { flex-wrap:wrap; }
+}
+@media(max-width:730px) {
+  .rn-columns { grid-template-columns:1fr; padding:13px; }
+  .rn-panel header,.rn-panel footer { position:sticky; z-index:2; top:0; background:#10202e; padding:12px 14px; }
+  .rn-panel h2 { font-size:16px; }
+  .rn-panel .sc-eyebrow { font-size:9px; }
+  .rn-panel footer { top:auto; bottom:0; }
+  .rn-panel footer p { display:none; }
+  .rn-tabs .rune-sigil { width:35px; }
+  .rn-time { font-size:13px; }
+  .rn-effect { min-height:0; }
+  .rn-minors button { min-height:55px; }
+  .bp-lock-action .rn-edit { max-width:none; }
+}
+
+@media (max-width:875px) {
+  .rn-current .rune-sigil { width:52px; }
+  .rn-current { gap:3px; padding:6px 4px; }
+
+  .rn-tabs button { font-size:9px; overflow-wrap:anywhere; }
+  .rn-track { min-height:83px; }
+}
+@media (max-height:740px) and (min-width:731px) {
+  .rn-panel header,.rn-panel footer { padding-block:9px; }
+  .rn-columns { padding-block:10px; }
+  .rn-minors button { min-height:57px; padding-block:5px; }
+}
+
+.rune-sigil:is(.sigil-echo,.sigil-oath,.sigil-wayfarer,.sigil-iron,.sigil-blood,.sigil-siege) {
+  background-image:url('../assets/icons/runes-extra.webp');
+  background-size:300% 200%;
+}
+.sigil-echo { background-position:0 -4%; }
+.sigil-oath { background-position:50% -4%; }
+.sigil-wayfarer { background-position:100% -4%; }
+.sigil-iron { background-position:0 91%; }
+.sigil-blood { background-position:50% 91%; }
+.sigil-siege { background-position:100% 91%; }
+.rn-tabs:not([hidden]) button:hover { border-color:var(--gem); }

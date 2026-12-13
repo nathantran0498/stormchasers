@@ -1,3 +1,4 @@
+import { drawTurretImpact, drawTurretShot } from './turret-effects.js';
 import { REEVA_HEIGHT } from './reeva-motion.js';
 import { rifleMuzzle } from './reeva-rifle.js';
 import { drawHookStrike } from './temple-effects.js';
@@ -31,6 +32,8 @@ export function drawCombatProjectile(ctx, world, projectile, poses) {
   }
   const owner = world.findUnitById(projectile.ownerId);
   const target = world.findUnitById(projectile.targetId);
+  if (owner?.structureKind==='turret' && target)
+    return drawTurretShot(ctx,projectile,target,hitHeight(target.kind,target.championId),world.elapsedTime);
   if (owner?.championId === 'freya') return drawFireball(ctx,world,projectile,target,poses?.get(owner)?.direction);
   const caster = (projectile.minionType ?? owner?.minionType) === 'caster';
   const siege = (projectile.minionType ?? owner?.minionType) === 'siege';
@@ -124,7 +127,7 @@ export function drawImpact(ctx, effect, progress) {
   keepArtworkUpright(ctx, effect.x, effect.y);
   const ice = effect.style === 'annalita';
   const poison = effect.abilityKey === 'reeva_Q';
-  const atTarget = ice || poison || ['caster','siege','slayther'].includes(effect.style);
+  const atTarget = ice || poison || ['caster','siege','slayther','turret'].includes(effect.style);
   const height = hitHeight(effect.targetKind, effect.targetChampion);
   // A level thrust meets the upper torso, capped by the victim's silhouette.
   const offset = effect.style === 'antares'
@@ -134,6 +137,11 @@ export function drawImpact(ctx, effect, progress) {
   const chemical = effect.style === 'reeva';
   const radius = effect.radius ?? 36;
   clipEffectDisk(ctx, 0, 0, radius);
+  if (effect.style==='turret') {
+    drawTurretImpact(ctx,effect.team,progress,radius);
+    ctx.restore();
+    return;
+  }
   if (effect.style === 'antares') {
     drawHookStrike(ctx, effect.angle, radius, progress);
     ctx.restore();

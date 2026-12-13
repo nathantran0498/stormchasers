@@ -8,9 +8,9 @@ function burning(unit, caster) {
   return unit.effects?.find(e => e.type === 'infernalBlaze' && e.sourceId === caster.id);
 }
 
-function strike(world, caster, target, slot, damage) {
+function strike(world, caster, target, slot, damage, hinders=false) {
   const passive = caster.def.abilities.P;
-  dealDamage(world, caster, target, damage, 'magic', {slot, aoe:slot !== 'Q'});
+  dealDamage(world, caster, target, damage, 'magic', {slot, area:true, hinders});
   if (!target.alive || target.kind === 'structure') return;
   if (!burning(target,caster)) world.pushVfx({type:'inferno',style:'ignite',targetId:target.id,
     x:target.x,y:target.y,duration:.32});
@@ -51,7 +51,7 @@ export function castFreya(world, caster, slot, rank, point) {
       world.pushVfx({type:'inferno',style:'rupture',x:point.x,y:point.y,radius:ab.radius,duration:.88});
       for (const target of inArea(world,caster,point,ab.radius)) {
         const slow = burning(target,caster) && !hasMagicShield(target);
-        strike(world,caster,target,slot,damage);
+        strike(world,caster,target,slot,damage,slow);
         if (slow && target.alive) applyTimedEffect(target,
           {type:'slow',tag:ab.id,pct:ab.slowPct,remaining:ab.slowDuration},caster);
       }
@@ -80,7 +80,7 @@ export function tickField(world, zone) {
   const duration = caster.def.abilities.R.shieldDuration;
   const barrier = caster.effects.find(e => e.type === 'fieldShield');
   if (barrier) {
-    barrier.amount += zone.shield;
+    barrier.amount += zone.shield * (caster.runes?.active.grace ? 1.075 : 1);
     barrier.remaining = duration;
   } else applyTimedEffect(caster,{type:'fieldShield',shieldAgainst:'all',amount:zone.shield,remaining:duration},caster);
 }

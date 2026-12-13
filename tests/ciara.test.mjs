@@ -159,3 +159,41 @@ test('blocked Crystallize never displays a false stasis message',()=>{
   assert.ok(!world.vfx.some(e=>e.text==='STASIS'));
   assert.ok(world.vfx.some(e=>e.type==='parryResult'&&e.style==='guardRing'));
 });
+
+test('Fencing Dash procs a single attack hit, keeps Q credit and consumes one Frenzy charge',()=>{
+  const {world,c,enemy}=duel();
+  c.inventory=['bow','garnetedge','wellhilt'];
+  c.mana=220;
+  c.hp-=200;
+  ciaraBasicHit(world,c,enemy);
+  cast(world,c,'E');
+  c.attackCooldown=.7;
+  const mana=c.mana, hp=c.hp;
+  cast(world,c,'Q',{x:enemy.x,y:enemy.y});
+  world.elapsedTime+=.19;
+  updateFencing(world);
+  const hits=enemy.championDamage;
+  assert.deepEqual(hits.map(h=>h.slot),['Q','P','E']);
+  assert.equal(hits[1].amount,4);
+  assert.equal(c.effects.find(e=>e.type==='flourish').stacks,2);
+  assert.equal(c.effects.find(e=>e.type==='frenzy').charges,2);
+  assert.ok(Math.abs(c.hp-hp-3-.06*hits[0].amount)<1e-6);
+  assert.equal(c.mana,mana-35+20);
+  assert.equal(c.attackCooldown,.7);
+  assert.equal(c.missionStats.abilityDamage,c.missionStats.damage);
+});
+
+test('Missing or parried Fencing Dash cannot spend Frenzy or trigger item hits',()=>{
+  for (const miss of [false,true]) {
+    const {world,c,enemy}=duel();
+    c.inventory=['redfang'];
+    cast(world,c,'E');
+    if (miss) enemy.x+=500;
+    else enemy.effects.push({type:'retorquere',remaining:.75,angle:Math.PI});
+    cast(world,c,'Q',{x:c.x+60,y:c.y});
+    world.elapsedTime+=.19;
+    updateFencing(world);
+    assert.equal(c.effects.find(e=>e.type==='frenzy').charges,3);
+    assert.ok(!c.effects.some(e=>e.type==='redfangShield'));
+  }
+});

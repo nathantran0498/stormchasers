@@ -40,7 +40,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         page=context.new_page();watch(page)
         base=f'http://127.0.0.1:{server.server_port}/'
         page.goto(base)
-        expect(page.locator('#btn-login')).to_be_visible()
+        expect(page.locator('#btn-login')).to_be_visible(timeout=15000)
         # Native portraits must retain every source pixel, not a small thumbnail.
         native=page.evaluate('''async () => {
           const {CHAMPION_ASSETS}=await import('/assets/sprites/champions.js');
@@ -81,8 +81,12 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         assert squad.locator('.bp-enemy strong').all_text_contents()==['Unknown champion']*3
         expect(squad.locator('[data-pick-player]:disabled')).to_have_count(2,timeout=21000)
         squad.locator('[data-pick-player]:enabled').first.click()
+        started=squad.evaluate('performance.now()')
         squad.locator('#btn-start-match').click()
-        expect(squad.locator('.sc-loading-card')).to_have_count(6)
+        expect(squad.locator('.rn-panel')).to_be_visible()
+        assert squad.locator('.bp-enemy img').count()==0
+        expect(squad.locator('.sc-loading-card')).to_have_count(6,timeout=19000)
+        assert squad.evaluate('performance.now()')-started>=15000
         for team in ['blue','red']:
             assert len(set(squad.locator('.sc-loading-card.'+team+' h2').all_text_contents()))==3
         expect(squad.locator('#world-canvas')).to_be_visible(timeout=10000)
@@ -117,7 +121,21 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         page.locator('[data-overview=W]').press('Escape')
         expect(page.locator('#bp-ability-tooltip')).to_be_hidden()
         page.locator('#btn-start-match').click()
-        expect(page.locator('.sc-loading h1')).to_have_text('The battlefield calls.')
+        expect(page.locator('.rn-panel')).to_be_visible()
+        expect(page.locator('[data-path]:visible')).to_have_count(0)
+        page.locator('[data-side=secondary] [data-expand]').click()
+        expect(page.locator('[data-path]:visible')).to_have_count(9)
+        page.keyboard.press('Escape')
+        expect(page.locator('[data-path]:visible')).to_have_count(0)
+        page.locator('[data-side=primary] [data-expand]').click()
+        page.locator('[data-side=primary] [data-path=trance]').click()
+        page.locator('[data-side=primary] [data-minor=impact]').click()
+        expect(page.locator('[data-side=primary] [data-minor][aria-pressed=true]')).to_have_count(2)
+        expect(page.locator('[data-side=secondary] [data-minor][aria-pressed=true]')).to_have_count(1)
+        page.locator('[data-done]').click()
+        page.locator('#btn-runes').click()
+        expect(page.locator('[data-minor=impact]')).to_have_attribute('aria-pressed','true')
+        expect(page.locator('.sc-loading h1')).to_have_text('The battlefield calls.',timeout=19000)
         assert page.locator('#champ-select-screen').evaluate('element=>element.scrollTop')==0
         expect(page.locator('.sc-loading-card')).to_have_count(2)
         expect(page.locator('.sc-loading-card.blue h2')).to_have_text('Reeva')
@@ -137,7 +155,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         page.locator('#btn-quit-match').click()
         expect(page.locator('#mode-1v1')).to_be_visible()
         page.reload()
-        expect(page.locator('.sc-welcome h1')).to_have_text('Welcome back, Bão Đông')
+        expect(page.locator('.sc-welcome h1')).to_have_text('Welcome back, Bão Đông',timeout=15000)
         page.get_by_role('link',name='Summoner',exact=True).click()
         expect(page.locator('.su-columns article')).to_have_count(3)
         expect(page.locator('.su-columns .su-empty')).to_be_visible()
@@ -152,7 +170,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         payload=json.dumps(saved,ensure_ascii=False).encode()
         mobile_context=browser.new_context(viewport={'width':390,'height':844},device_scale_factor=2)
         mobile=mobile_context.new_page();watch(mobile);mobile.goto(base)
-        expect(mobile.locator('#btn-login')).to_be_visible()
+        expect(mobile.locator('#btn-login')).to_be_visible(timeout=15000)
         check_images(mobile,'mobile login avatars at 2x DPI')
         mobile.screenshot(path='/tmp/stormchasers-login-mobile.png')
         assert mobile.locator('#summoner-name').input_value()==''

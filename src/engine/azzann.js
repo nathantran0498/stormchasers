@@ -39,6 +39,7 @@ export function castAzzann(world,c,slot,rank,aim){
     cancelPendingAction(host);
     host.moveTarget=null; host.attackTargetId=null; host.recallEnd=null;
     host.controllerId=c.id;
+    if (c.runes?.active.iron) c.runes.hardControl=true;
     world.pushVfx({type:'void',style:'enter',x:c.x,y:c.y,toX:host.x,toY:host.y,targetId:host.id,duration:.38});
     c.possession={hostId:host.id,entry:{x:c.x,y:c.y},start:world.elapsedTime,until:world.elapsedTime+3,rank,exit:{x:host.x,y:host.y}};
     c.attackTargetId=null;c.moveTarget=null;
@@ -56,7 +57,7 @@ export function castAzzann(world,c,slot,rank,aim){
   for(const enemy of areaTargets(world,c,ab.radius ?? ab.range)){
     if(slot==='E' && Math.cos(Math.atan2(enemy.y-c.y,enemy.x-c.x)-c.facing)+1e-9<Math.cos(ab.halfAngle))continue;
     const shield=hasMagicShield(enemy);
-    const dealt=dealDamage(world,c,enemy,damage,'magic',{area:true,slot});
+    const dealt=dealDamage(world,c,enemy,damage,'magic',{area:true,slot,hinders:slot==='E'});
     if(slot==='E' && dealt>0)voidWound(world,enemy,'fracture');
     if(slot==='E' && !shield)applyTimedEffect(enemy,{type:'slow',pct:ab.slowPct,remaining:1.5},c);
   }

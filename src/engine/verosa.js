@@ -22,7 +22,7 @@ export function releaseVerosa(world,c,slot,rank,payload) {
     if (slot!=='Q' && dist(c,target)>(ab.radius ?? ab.range)+target.radius) continue;
     if (slot==='E' && Math.cos(angleBetween(c,target)-c.facing)<Math.cos(ab.arcDegrees*Math.PI/360)) continue;
     const blocked=hasMagicShield(target);
-    dealDamage(world,c,target,values.damage,'magic',{slot:slot});
+    dealDamage(world,c,target,values.damage,'magic',{slot,area:slot!=='Q',hinders:true});
     if (slot==='Q') world.pushVfx({type:'radiant',style:'bash',x:target.x,y:target.y,targetId:target.id,angle:angleBetween(c,target),duration:.32});
     if (slot==='E' && target.kind==='champion') {
       healUnit(world,c,values.heal);

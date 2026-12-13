@@ -1,4 +1,4 @@
-import { canTargetUnit, dealDamage } from './combat.js';
+import { canTargetUnit, dealDamage, dealMeleeHit } from './combat.js';
 import { getAbilityValues } from './ability-values.js';
 import { applyTimedEffect, isImmobilized, parriesFrom } from './status-effects.js';
 import { getMovementDestination } from './collision.js';
@@ -98,6 +98,7 @@ export function castMeiko(world,c,slot,rank,point) {
       length:dist(c,point),hit:new Set(),damage};
   } else if (slot==='Q') {
     const sweep=point.sweep;
+    const soulflame=c.effects.some(e=>e.type==='soulflame');
     world.pushVfx({type:'meiko',style:sweep?'sweep':'thrust',x:c.x,y:c.y,angle:c.facing,
       range:sweep?c.def.abilities.E.sweepRadius:ab.range,width:ab.width,duration:sweep ? .43 : .33});
     c.visualEvent.sweep=sweep;
@@ -108,7 +109,7 @@ export function castMeiko(world,c,slot,rank,point) {
       if (sweep ? dist(c,u)>c.def.abilities.E.sweepRadius :
           along<0 || along>ab.range || Math.abs(dx*sin-dy*cos)>ab.width/2) continue;
       if (parriesFrom(u,c)) continue;
-      dealDamage(world,c,u,damage,'physical',{slot:'Q'});
+      dealMeleeHit(world,c,u,damage,{slot:'Q',onHit:true,area:true},soulflame);
       if (u.kind==='champion') refund=true;
     }
     if (refund) c.cooldowns.Q=Math.max(0,c.cooldowns.Q-(point.castCooldown ?? ab.cooldown[rank-1])/2);
@@ -143,7 +144,7 @@ export function updateMeiko(world) {
       if (blade.hit.has(u.id) || projectPointOntoSegment(u.x,u.y,blade.x,blade.y,x,y).dist>ab.width/2) continue;
       blade.hit.add(u.id);
       if (parriesFrom(u,c)) continue;
-      dealDamage(world,c,u,blade.damage,'physical',{slot:'E'});
+      dealDamage(world,c,u,blade.damage,'physical',{slot:'E',area:true,hinders:true});
       if (u.alive) applyTimedEffect(u,{type:'slow',tag:c.id,pct:ab.slowPct,remaining:ab.slowDuration},c);
     }
     Object.assign(blade,{x,y});

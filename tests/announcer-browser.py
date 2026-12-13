@@ -39,6 +39,8 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
           };
         }""")
         page.locator('#btn-start-match').click()
+        expect(page.locator('.rn-panel')).to_be_visible()
+        expect(page.locator('.sc-loading')).to_be_visible(timeout=19000)
         banner=page.locator('#battle-announcer')
         expect(banner.locator('.announcer-text')).to_have_text('has slain',timeout=6000)
         expect(banner.locator('.announcer-portrait')).to_have_count(2)

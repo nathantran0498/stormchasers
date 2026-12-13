@@ -16,7 +16,7 @@ export const MEIKO = {
       description:'Attacks and damaging abilities build Conviction on enemy champions and refresh its duration. Falling below this threshold executes them and grants Soulflame, increasing attack range and adding true damage to attacks.'},
     Q:{slot:'Q',id:'horizon_shear',name:'Horizon Shear',targetType:TARGET_TYPES.DIRECTION,range:200,width:65,castTime:.2,maxRank:5,
       cost:[0,0,0,0,0],cooldown:[6,5.5,5,4.5,4],damageType:'physical',baseDamage:[20,40,60,80,100],adRatio:[1.05,1.075,1.1,1.125,1.15],
-      description:'Thrusts forward for physical damage in a line. Hitting a champion lets Meiko thrust again sooner. During Reeling Will’s dash, sweeps in a circle instead.'},
+      description:'Thrusts forward for physical damage in a line. Hitting a champion lets Meiko thrust again sooner. During Reeling Will’s dash, sweeps in a circle instead. Both forms apply on-hit effects to each enemy struck.'},
     W:{slot:'W',id:'spirit_guard',name:'Spirit Guard',targetType:TARGET_TYPES.SELF,range:0,castTime:0,maxRank:5,
       cost:[0,0,0,0,0],cooldown:[23,22,21,20,19],duration:3,minDuration:1.5,reduction:[.4,.45,.5,.55,.6],
       description:'Holds a defensive stance that reduces incoming physical and magic damage. Meiko cannot act while guarding. Recast after a short delay to end the stance.'},

@@ -1,3 +1,4 @@
+import { primePursuit } from './runes.js';
 import { createProjectile } from './entities.js';
 import { canTargetUnit, dealDamage } from './combat.js';
 import { getAbilityValues } from './ability-values.js';
@@ -17,7 +18,7 @@ function impact(world,c,slot,damage) {
   for (const e of world.getEnemiesOf(c.team)) {
     if (!canTargetUnit(world,c,e) || dist(e,c)>ab.radius+e.radius) continue;
     const blocked=hasMagicShield(e);
-    dealDamage(world,c,e,damage,'magic',{area:true,slot});
+    dealDamage(world,c,e,damage,'magic',{area:true,slot,hinders:true});
     if (blocked) continue;
     if (slot==='R') applyTimedEffect(e,{type:'airborne',tag:'temple',remaining:ab.airTime,
       duration:ab.airTime,slowDuration:ab.slowDuration,pct:ab.slowPct}, c);
@@ -48,10 +49,11 @@ export function spearContact(world,p,target,c) {
   world.pushVfx({type:'hookContact',targetId:target.id,x:target.x,y:target.y,
     kind:target.kind,radius:32,duration:.22});
   if (target.kind==='structure' || target.effects?.some(e=>e.type==='ccImmune') || hasMagicShield(target) || isImmobilized(c)) {
-    dealDamage(world,c,target,p.damage,'magic',{slot:'Q'});
+    dealDamage(world,c,target,p.damage,'magic',{slot:'Q',hinders:true});
     return;
   }
   if (parryControl(target,c)) return;
+  primePursuit(c,world.elapsedTime);
   c.spearLink={targetId:target.id,damage:p.damage,start:world.elapsedTime};
   applyTimedEffect(target,{type:'reeled',tag:c.id,remaining:.45}, c);
 }
@@ -79,7 +81,7 @@ export function updateTempleMotion(world,dt) {
       delete c.spearLink;
       target.effects=target.effects.filter(e=>!(e.type==='reeled' && e.tag===c.id));
       const blocked=hasMagicShield(target);
-      dealDamage(world,c,target,link.damage,'magic',{slot:'Q'});
+      dealDamage(world,c,target,link.damage,'magic',{slot:'Q',hinders:true});
       if (!blocked) applyTimedEffect(target,{type:'stun',tag:'spearhook',remaining:c.def.abilities.Q.stunDuration}, c);
       world.pushVfx({type:'templeImpact',slot:'Q',x:target.x,y:target.y,radius:38,duration:.28,
         centerX:(target.x+c.x)/2,centerY:(target.y+c.y)/2});

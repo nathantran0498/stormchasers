@@ -11,10 +11,10 @@ export const CIARA = {
     moveSpeed:285,attackWindup:.24,projectileSpeed:0},
   abilities:{
     P:{slot:'P',id:'flourishing_steel',name:'Flourishing Steel',duration:4,maxStacks:4,
-      description:'Basic attacks and Fencing Dash build Flourish. Subsequent basic attacks deal stacking bonus true damage.'},
+      description:'Basic attacks and Fencing Dash build Flourish. Both deal bonus true damage based on existing stacks.'},
     Q:{slot:'Q',id:'fencing_dash',name:'Fencing Dash',targetType:TARGET_TYPES.POINT,range:240,radius:120,castTime:.14,maxRank:5,
       cost:[35,35,40,40,45],cooldown:[8,7,6,5,4],damageType:'physical',baseDamage:[20,35,50,65,80],adRatio:[1.05,1.075,1.1,1.125,1.15],
-      description:'Dashes and stabs a nearby enemy at the destination, prioritizing champions and then wounded enemies. Hitting a champion lets her dash again sooner.'},
+      description:'Dashes and stabs a nearby enemy at the destination, prioritizing champions and then wounded enemies. The stab applies on-hit effects. Hitting a champion lets her dash again sooner.'},
     W:{slot:'W',id:'retorquere',name:'Retorquere',targetType:TARGET_TYPES.DIRECTION,range:160,castTime:0,maxRank:5,
       cooldown:[26,24.5,23,21.5,20],cost:[80,85,90,95,100],duration:.75,adRatio:[1.05,1.1,1.15,1.2,1.25],damageType:'physical',
       description:'Parries damage from the chosen direction. Blocking hard crowd control from an enemy in melee range triggers a physical riposte.'},

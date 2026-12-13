@@ -46,7 +46,7 @@ export function swapShadow(world, unit) {
   const { damage } = getAbilityValues(unit, 'E');
   for (const enemy of world.getEnemiesOf(unit.team)) {
     if (canTargetUnit(world,unit,enemy) && projectPointOntoSegment(enemy.x,enemy.y,start.x,start.y,end.x,end.y).dist <= enemy.radius + 15)
-      dealDamage(world,unit,enemy,damage,'magic',{slot:'E'});
+      dealDamage(world,unit,enemy,damage,'magic',{slot:'E',area:true});
   }
   return {ok:true};
 }
@@ -84,7 +84,7 @@ export function castArin(world, unit, slot, rank, payload) {
 
 export function arinProjectileHit(world, projectile, target, owner) {
   const blocked = hasMagicShield(target);
-  dealDamage(world,owner,target,projectile.damage,'magic',{slot:projectile.abilityKey.slice(-1)});
+  dealDamage(world,owner,target,projectile.damage,'magic',{slot:projectile.abilityKey.slice(-1),hinders:projectile.abilityKey==='arin_W'});
   if (!target.alive || target.kind === 'structure') return;
   if (projectile.abilityKey === 'arin_Q') {
     applyTimedEffect(target,{type:'kunaiMark',tag:owner.id,remaining:3,damage:projectile.markDamage,

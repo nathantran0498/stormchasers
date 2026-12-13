@@ -11,7 +11,7 @@ export function luciusEvent(world,style,unit,duration,details={}) {
 
 function strike(world,c,target,damage,slot,control) {
   const shielded=hasMagicShield(target);
-  dealDamage(world,c,target,damage,'magic',{slot,area:slot==='Q'});
+  dealDamage(world,c,target,damage,'magic',{slot,area:slot==='Q',hinders:true});
   if(target.alive && !shielded) applyTimedEffect(target,control,c);
 }
 

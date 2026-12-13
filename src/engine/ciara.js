@@ -1,4 +1,4 @@
-import { canTargetUnit, dealDamage } from './combat.js';
+import { canTargetUnit, dealDamage, dealMeleeHit } from './combat.js';
 import { getAbilityValues } from './ability-values.js';
 import { empowerBasicAttacks, applyTimedEffect, isImmobilized, parriesFrom } from './status-effects.js';
 import { getMovementDestination } from './collision.js';
@@ -44,7 +44,7 @@ export function ciaraBasicHit(world,c,target) {
   const frenzy=c.effects.find(e=>e.type==='frenzy');
   if (!frenzy) return;
   frenzy.charges--;
-  if(target.alive) dealDamage(world,c,target,frenzy.damage,'physical',{slot:'E'});
+  if(target.alive) dealDamage(world,c,target,frenzy.damage,'physical',{slot:'E',hinders:!frenzy.charges});
   if (!frenzy.charges) {
     c.effects=c.effects.filter(e=>e!==frenzy);
     applyTimedEffect(target,{type:'slow',crescendo:true,tag:c.id,pct:c.def.abilities.E.slowPct,remaining:1.5},c);
@@ -111,12 +111,11 @@ export function updateFencing(world) {
       dist(e,cursor)<=c.def.abilities.Q.radius && dist(c,e)<=c.def.stats.attackRange);
     enemies.sort((a,b)=>Number(b.kind==='champion')-Number(a.kind==='champion') || a.hp-b.hp || dist(a,cursor)-dist(b,cursor));
     const target=enemies[0];
-    addFlourish(world,c,target);
-    if(!target)continue;
+    if (!target) { addFlourish(world,c); continue; }
     c.facing=angleBetween(c,target);
     fencingHit(world,c,target,'pierce');
     if (target.kind === 'champion') fencingHit(world,c,target,'refund');
-    dealDamage(world,c,target,dash.damage,'physical',{slot:'Q'});
+    dealMeleeHit(world,c,target,dash.damage,{slot:'Q',onHit:true});
     if(target.kind==='champion')c.cooldowns.Q=Math.max(0,c.cooldowns.Q-(dash.castCooldown ?? c.def.abilities.Q.cooldown[dash.rank-1])*.5);
   }
 }

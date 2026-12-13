@@ -1,3 +1,4 @@
+import { drawDefenseLocks } from './turret-effects.js';
 import { drawJudgment, drawMeikoEvent, drawSoulflame, drawSpiritGuard, drawReel as drawMeikoReel } from './meiko-effects.js';
 import { drawSecondBlade } from './meiko-motion.js';
 import { drawHellishField, drawGaze, drawGoldClaw, drawLuciusEvent, drawHex } from './lucius-effects.js';
@@ -156,6 +157,7 @@ export class WorldRenderer {
     }
 
     for (const c of world.champions) if (c.thrownBlade || c.reeling) drawSecondBlade(ctx,c);
+    drawDefenseLocks(ctx,world);
     this.drawProjectiles(ctx, world);
     this.drawVfx(ctx, world);
 

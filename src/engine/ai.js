@@ -428,6 +428,9 @@ export function moveUnitToward(unit, tx, ty, speed, dt, faceTarget = null, world
   const d = Math.hypot(dx, dy);
   if (d < 2) return true;
 
+  if (world && unit.runes?.active.rescue && world.champions.some(ally =>
+    ally!==unit && ally.alive && ally.team===unit.team && ally.hp<.4*computeUnitStats(ally).maxHp &&
+    (ally.x-unit.x)*dx+(ally.y-unit.y)*dy > .5*d*dist(unit,ally))) speed+=15;
   const step = Math.min(d, speed * dt);
   const nextPos = constrainToPlayableLane(
     unit.x + (dx / d) * step,

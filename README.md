@@ -2,7 +2,7 @@
 
 A local, browser-based HTML5 MOBA prototype inspired by League of Legends, featuring a clean modular architecture with pure simulation separated from rendering/UI and data-driven champion definitions.
 
-The battlefield uses painted forest ruins, stone paving, crystal towers, and armored melee/caster minions. All three champions use reference-based sprite atlases and chest-up portraits. Idle, running, attacks, casting, hit, stun/stasis, death, and respawn visuals follow simulation events. Sprites use key poses with transitions and horizontal mirroring. Projectile trails, weapon impacts, frost crystals, axe sweeps, and chemical effects follow each champion's abilities.
+The battlefield uses painted forest ruins, stone paving, crystal towers, and armored melee/caster minions. Champions use reference-based sprite atlases and chest-up portraits. Idle, running, attacks, casting, hit, stun/stasis, death, and respawn visuals follow simulation events. Sprites use key poses with transitions and horizontal mirroring. Projectile trails, weapon impacts, frost crystals, axe sweeps, and chemical effects follow each champion's abilities.
 
 ## Running Locally
 
@@ -17,7 +17,15 @@ Returning players enter Home with their local Summoner profile. New players choo
 
 Choose **1v1** or **3v3 — Ancient Ruin** to enter blind pick. In 3v3, five bots hover and lock their champions within 5–20 seconds. Each team locks three distinct champions. Enemy identities are revealed on the loading screen. **5v5 — Fallen Relics** is locked.
 
+Open **Runes** during blind pick or use the 15-second rune phase after everyone locks in. Select either gem to see the other nine choices. Choosing the other equipped path swaps the two. Both keystones activate in battle. Pick two bonuses from the primary path and one from the secondary path. Selecting a checked primary bonus exchanges it for the unselected one. **Recommended** restores the role defaults. The current selection applies automatically when time expires.
+
 Use **Download Summoner save** to export the profile, missions and match history. Completing a match records its result locally. Leaving an unfinished match discards its stats and mission progress.
+
+## Combat indicators
+
+- Hover or focus an icon above your abilities to see the effect and its source. Blue bonuses appear on the left and red penalties on the right. Ciara’s Fencing Dash and Meiko’s Horizon Shear apply on-hit effects while retaining their skill damage.
+- A turret draws a targeting line from its crystal to the champion it selects. The reticle closes over 0.75 seconds. Leaving its 400-unit range clears the lock. A shot already in flight still follows its target.
+- Enemy fountains lock onto each intruder independently inside the 210-unit healing radius. After 0.5 seconds the laser deals 1,000 true damage per second. Leaving the area breaks the lock.
 
 ## Controls
 

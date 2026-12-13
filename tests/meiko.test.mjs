@@ -231,3 +231,30 @@ test('expired Conviction cannot execute or stack even before the next update',()
   dealDamage(w,a,c,20,'physical',{basic:true});
   assert.equal(c.conviction[a.id],1);
 });
+
+test('Thrust and sweep each apply on-hit bonuses once per target without rolling crits or duplicating Conviction',()=>{
+  for(const sweep of [false,true]){
+    const {w,a,b,c,tick}=scene();
+    a.inventory=['titanstring','bow','storm','storm','storm','storm'];
+    a.effects.push({type:'soulflame',remaining:4});
+    a.hp-=200;
+    a.attackCooldown=1;
+    const ad=computeUnitStats(a).attackDamage;
+    const hp=a.hp;
+    if(sweep){
+      a.reeling={start:0,duration:1,x:a.x,y:a.y,fromX:a.x,fromY:a.y};
+      c.x=a.x-120;
+    }
+    assert.ok(castAbility(w,a,'Q',{x:b.x,y:b.y}).ok);
+    tick(20);
+    assert.ok(a.attackCooldown>.79);
+    assert.ok(Math.abs(a.hp-hp-6-computeUnitStats(a).hpRegen*.2)<.001);
+    for(const victim of [b,c]){
+      const damage=20+1.05*ad+.015*computeUnitStats(victim).maxHp;
+      const bonus=6+.025*ad;
+      assert.deepEqual(victim.championDamage.map(hit=>hit.slot),['Q','P']);
+      assert.equal(victim.championDamage[1].amount,bonus);
+      assert.ok(Math.abs(victim.conviction[a.id]-(damage+bonus)*.05)<1e-6);
+    }
+  }
+});

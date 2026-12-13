@@ -1,3 +1,5 @@
+import { RUNES } from '../data/runes.js';
+import { damageRunes, outgoingMultiplier, runeKill, runeTakedown } from './runes.js';
 import { contractDamage, luciusEvent } from './lucius.js';
 import { recordIncomingDamage } from './bot-shop.js';
 import { visibleTo } from '../engine/vision.js';
@@ -7,7 +9,7 @@ import { hasSeekingMark, shotRange, consumeBolster, steerSeekingRound } from './
 import { addConviction, checkConviction, finishVerdict } from './meiko.js';
 import { getAbilityValues } from './ability-values.js';
 import { ciaraBasicHit, fencingHit } from './ciara.js';
-import { parriesFrom } from './status-effects.js';
+import { allyPower, parriesFrom } from './status-effects.js';
 import { basicHitRitual } from './barnard.js';
 import { passiveTier } from '../data/champions/arin.js';
 import { minionGold, removeOneItem } from './equipment.js';
@@ -57,7 +59,7 @@ export function canTargetUnit(world, attacker, target) {
 export function healUnit(world, unit, rawAmount, label = null, source = unit) {
   if (!unit || !unit.alive || rawAmount <= 0) return 0;
   const stats = computeUnitStats(unit);
-  const effectiveHeal = rawAmount * (1 - (stats.healReduction || 0));
+  const effectiveHeal = rawAmount * (stats.healingBonus ?? 1) * allyPower(source,unit) * (1 - (stats.healReduction || 0));
   const missing = Math.max(0, stats.maxHp - unit.hp);
   const actual = Math.min(missing, effectiveHeal);
   unit.hp += actual;
@@ -127,22 +129,24 @@ export function grantXp(world, champion, amount) {
   }
 }
 
-/**
- * Applies damage to a target unit, handles mitigation, turret champion-aggro,
- * and death rewards.
- */
-function guardReduction(world, target, damageType) {
-  let reduction = 0;
+// Stand Guard picks its strongest source separately for physical and magic hits.
+const guardItems = [
+  {item:'sentinel', range:375, physical:.12, magic:.05},
+  {item:'oathwall', range:375, physical:.09, magic:.09},
+  {item:'watchplate', range:325, physical:.05, magic:.05},
+];
+export function activeGuard(world, target, damageType) {
+  let best = null;
   for (const ally of world.champions) {
-    if (!ally.alive || ally.team !== target.team) continue;
+    if (!ally.alive || ally.team !== target.team || !ally.inventory?.length) continue;
     const distance = dist(ally,target);
-    if (distance > 375) continue;
-    if (ally.inventory?.includes('sentinel'))
-      reduction = Math.max(reduction, damageType === DAMAGE_TYPES.PHYSICAL ? .12 : .05);
-    if (ally.inventory?.includes('oathwall')) reduction = Math.max(reduction,.09);
-    if (ally.inventory?.includes('watchplate') && distance <= 325) reduction = Math.max(reduction,.05);
+    for (const guard of guardItems) {
+      const pct = damageType === DAMAGE_TYPES.PHYSICAL ? guard.physical : guard.magic;
+      if (distance <= guard.range && pct > (best?.pct ?? 0) && ally.inventory.includes(guard.item))
+        best = {sourceId:ally.id, item:guard.item, pct};
+    }
   }
-  return reduction;
+  return best;
 }
 
 function triggerSupportItems(world, owner, enemy, ap) {
@@ -156,19 +160,19 @@ function triggerSupportItems(world, owner, enemy, ap) {
     if (beacon || fraction(recipient) < 1) {
       healUnit(world, recipient, beacon ? 65 + .15*ap : 35 + .10*ap, null, owner);
       if (beacon) {
-        const amount = 55 + .10*ap;
+        const amount = (55 + .10*ap)*computeUnitStats(recipient).incomingBonus*allyPower(owner,recipient);
         const shield = recipient.effects.find(e => e.type === 'kindleShield');
         if (shield) {
           if (amount >= shield.amount) shield.sourceId = owner.id;
           shield.amount = Math.max(shield.amount, amount);
           shield.remaining = 2;
-        } else applyTimedEffect(recipient, {type:'kindleShield', shieldAgainst:'all', tag:'kindle', sourceId:owner.id, remaining:2, amount}, owner);
+        } else applyTimedEffect(recipient, {type:'kindleShield', shieldAgainst:'all', tag:'kindle', sourceId:owner.id, remaining:2, amount, adjusted:true}, owner);
       }
       owner.kindleReadyAt = world.elapsedTime + 8;
     }
   }
   if ((carillon || items.includes('galebell')) && world.elapsedTime >= (owner.crosswindReadyAt ?? 0)) {
-    applyTimedEffect(enemy,{type:'slow', tag:'crosswind', remaining:1.5, pct:carillon ? .25 : .15}, owner);
+    applyTimedEffect(enemy,{type:'slow', tag:'crosswind', item:carillon?'stormchoir':'galebell', remaining:1.5, pct:carillon ? .25 : .15}, owner);
     if (carillon) {
       for (const ally of world.champions) {
         if (ally.alive && ally.team === owner.team && dist(owner,ally) <= 350)
@@ -226,17 +230,27 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
   const defenderStats = computeUnitStats(target);
   const attackerStats = attacker ? computeUnitStats(attacker) : null;
 
-  if (options.basic && target.kind === 'minion' && attacker?.inventory?.includes('amore')) rawAmount += 5;
-  if (options.basic && damageType === DAMAGE_TYPES.PHYSICAL && target.kind === 'champion' &&
+  // An on-hit spell keeps its skill damage, mission credit and mitigation rules.
+  const onHit = options.basic || options.onHit;
+  if (onHit && target.kind === 'minion' && attacker?.inventory?.includes('amore')) rawAmount += 5;
+  if (onHit && damageType === DAMAGE_TYPES.PHYSICAL && target.kind === 'champion' &&
       attacker?.team !== target.team && defenderStats.armor >= 80) {
     if (attacker?.inventory?.includes('riftballista')) rawAmount *= 1.10;
     else if (attacker?.inventory?.includes('riftbodkin')) rawAmount *= 1.05;
   }
-  if (options.basic && damageType === DAMAGE_TYPES.PHYSICAL && target.kind === 'champion' &&
+  if (onHit && damageType === DAMAGE_TYPES.PHYSICAL && target.kind === 'champion' &&
       attacker?.team !== target.team && attacker?.inventory?.includes('titanstring')) {
     const fraction = attacker.def.attackType === 'ranged' ? .03 : .015;
     rawAmount += defenderStats.maxHp * fraction;
   }
+  if (onHit && attacker?.runes?.active.harvest && target.kind==='minion') rawAmount+=5;
+  if (onHit && target.structureKind==='turret' && attacker?.runes?.siegeTarget===target.id) {
+    rawAmount+=50+.04*attackerStats.maxHp;
+    attacker.runes.ready.siege=world.elapsedTime+RUNES.siege.cooldown;
+    delete attacker.runes.siegeTarget;
+    delete attacker.runes.charging;
+  }
+  rawAmount*=outgoingMultiplier(world.elapsedTime,attacker,target,options);
   if (attacker?.championId==='meiko' && target.kind==='champion' && target.team!==attacker.team &&
       (options.basic || ['Q','E','P'].includes(options.slot))) addConviction(world,attacker,target,rawAmount);
   let finalDamage = options.isExecute
@@ -249,7 +263,9 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
   }
 
   if (attacker?.kind === 'champion' && target.kind === 'champion' && attacker.team !== target.team &&
-      !options.isExecute && damageType !== DAMAGE_TYPES.TRUE) finalDamage *= 1 - guardReduction(world,target,damageType);
+      !options.isExecute && damageType !== DAMAGE_TYPES.TRUE) {
+    finalDamage *= 1 - (activeGuard(world,target,damageType)?.pct ?? 0);
+  }
 
   if (options.basic && damageType === DAMAGE_TYPES.PHYSICAL && !options.isExecute &&
       target.inventory?.includes('fortification')) finalDamage *= .88;
@@ -311,17 +327,17 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
   if (!options.isExecute && finalDamage > 0 && attacker?.kind === 'champion' && attacker.team !== target.team &&
       target.inventory?.includes('veilwing') && target.hp-finalDamage < defenderStats.maxHp*.35 &&
       world.elapsedTime >= (target.breakawayReadyAt ?? 0)) {
-    const shield = 140 + .08 * defenderStats.maxHp;
+    const shield = (140 + .08 * defenderStats.maxHp)*defenderStats.incomingBonus;
     const absorbed = Math.min(shield,finalDamage);
     finalDamage -= absorbed;
     if (shield > absorbed) applyTimedEffect(target,{
-      type:'breakawayShield',shieldAgainst:'all',amount:shield-absorbed,remaining:3
+      type:'breakawayShield',shieldAgainst:'all',adjusted:true,amount:shield-absorbed,remaining:3
     },target);
     applyTimedEffect(target,{type:'msBonus',tag:'breakaway',pct:.2,remaining:2},target);
     target.breakawayReadyAt = world.elapsedTime + 75;
   }
   if (finalDamage <= 0) {
-    if (options.basic) basicHitRitual(world,attacker,target);
+    if (onHit) basicHitRitual(world,attacker,target);
     return 0;
   }
   if (damageType === DAMAGE_TYPES.MAGIC && attacker?.kind === 'champion' && attacker.team !== target.team &&
@@ -364,11 +380,12 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
       attacker.team !== target.team && dist(attacker,target) <= target.def.abilities.W.range) {
     target.approachDamage = (target.approachDamage ?? 0) + damageDealt;
   }
+  const healthBefore=target.hp;
   target.hp = Math.max(0, target.hp - finalDamage);
   if (target.recallEnd != null) target.recallEnd = null;
   if (target.inventory?.includes('shield')) target.shieldHealAt = world.elapsedTime + 8;
   if (attacker?.alive && attacker.inventory?.length) {
-    if (options.basic && damageType === DAMAGE_TYPES.PHYSICAL && attackerStats.lifeSteal > 0 &&
+    if (onHit && damageType === DAMAGE_TYPES.PHYSICAL && attackerStats.lifeSteal > 0 &&
         attacker.team !== target.team && (target.kind === 'minion' || target.kind === 'champion')) {
       const criticalBonus = options.critical && attacker.inventory.includes('sanguinebow') ? 6 : 0;
       healUnit(world,attacker,damageDealt * (attackerStats.lifeSteal + criticalBonus) / 100);
@@ -378,12 +395,12 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
       healUnit(world, attacker, damageDealt * ratio * (options.basic && !options.area ? 1 : .33));
     }
     if (target.kind === 'champion') {
-      if (options.basic && damageDealt > 0 && attacker.team !== target.team) {
+      if (onHit && damageDealt > 0 && attacker.team !== target.team) {
         triggerDuelingEquipment(world,attacker,target,attackerStats,options.critical);
       }
       if (attacker.team !== target.team) triggerSupportItems(world, attacker, target, attackerStats.abilityPower);
       if (attacker.inventory.includes('amore')) attacker.manaRegenUntil = world.elapsedTime + 5;
-      if (options.basic && attacker.inventory.includes('bow')) healUnit(world, attacker, 3);
+      if (onHit && attacker.inventory.includes('bow')) healUnit(world, attacker, 3);
     }
   }
   const animationActive = target.visualEvent && world.elapsedTime - target.visualEvent.time < target.visualEvent.duration;
@@ -417,7 +434,7 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
 
   // Floating combat text (skip tiny DoT spam by throttling or showing crisp numbers)
   const displayThreshold = options.isDoT ? 3 : 1;
-  if (finalDamage >= displayThreshold) {
+  if (!options.silent && finalDamage >= displayThreshold) {
     const color =
       options.isExecute
         ? '#ff2e4c'
@@ -437,17 +454,23 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
     });
   }
 
+  const bonuses=damageRunes(world,attacker,target,attackerStats,defenderStats,options,healthBefore,healUnit);
   const adjudicator = checkConviction(world,target);
   if (target.hp <= 0) {
     handleUnitDeath(world, target, adjudicator ?? attacker);
   }
 
-  if (options.basic) basicHitRitual(world,attacker,target);
+  if (onHit) basicHitRitual(world,attacker,target);
+  if (bonuses) for (const hit of bonuses) {
+    if (!target.alive) break;
+    dealDamage(world,attacker,target,hit.amount,hit.type,{slot:hit.key,rune:true});
+  }
   if (kunaiMark && target.alive) dealDamage(world,attacker,target,kunaiMark.damage,'magic',{markProc:true,slot:'Q'});
   return finalDamage;
 }
 
 function awardChampionTakedown(world, champion, victim, gold, xp) {
+  runeTakedown(champion);
   if (champion.championId === 'azzann' && champion.alive && champion.hp > 0) {
     const missing = computeUnitStats(champion).maxHp - champion.hp;
     const fraction = champion.def.abilities.P.takedownHeal[passiveTier(champion.level)];
@@ -496,6 +519,13 @@ export function handleUnitDeath(world, victim, killer) {
   delete victim.ritualMotion;
   delete victim.fortifiedHits;
   victim.effects = [];
+  if (victim.runes) {
+    delete victim.runes.chain;
+    delete victim.runes.primed;
+    victim.runes.areas={};
+    for (const key of ['charging','siegeTarget','ironEnd','hardControl','echoHits','wayHits','bloodCasts'])
+      delete victim.runes[key];
+  }
 
   if (victim.kind !== 'minion' && !voidwalker) {
     world.pushVfx({
@@ -510,7 +540,7 @@ export function handleUnitDeath(world, victim, killer) {
   }
 
   if (victim.kind === 'champion') {
-    if (killer?.team !== victim.team && (killer?.kind === 'minion' || killer?.structureKind === 'turret')) {
+    if (killer?.team !== victim.team && (killer?.kind === 'minion' || killer?.kind === 'fountain' || killer?.structureKind === 'turret')) {
       const totals = new Map();
       let winner = null;
       // On equal totals the most recent damaging hit wins.
@@ -530,7 +560,7 @@ export function handleUnitDeath(world, victim, killer) {
         const source = world.findUnitById(id);
         const amounts = {};
         for (const hit of hits.filter(h=>h.id===id)) amounts[hit.slot] = (amounts[hit.slot] ?? 0)+hit.amount;
-        if (id === killer?.id && !source?.championId) amounts.AA = (victim.environmentHits ?? [])
+        if (id === killer?.id && !source?.championId) amounts[source?.kind==='fountain'?'Laser':'AA'] = (victim.environmentHits ?? [])
           .filter(h=>h.id===id && world.elapsedTime-h.time<=10).reduce((sum,h)=>sum+h.amount,0);
         return {id,name:source?.name ?? killer?.name,championId:source?.championId,amounts};
       });
@@ -546,6 +576,7 @@ export function handleUnitDeath(world, victim, killer) {
     if (killer && killer.kind === 'champion' && killer.team !== victim.team) {
       if (killer.championId==='lesley') killer.bolsterReadyAt=0;
       killer.kills += 1;
+      runeKill(world,killer,victim);
       const xp =
         LEVELING.CHAMPION_KILL_BASE_XP + victim.level * LEVELING.CHAMPION_KILL_PER_LEVEL_XP;
       const gold = LEVELING.CHAMPION_KILL_GOLD;
@@ -582,6 +613,7 @@ export function handleUnitDeath(world, victim, killer) {
       champ.gold = Math.round((champ.gold + minionGold(victim.minionType, world.elapsedTime) * fraction) * 1000) / 1000;
       if (lastHit) {
         champ.cs += 1;
+        runeKill(world,champ,victim);
         if (victim.minionType==='siege') trackMission(champ,'siege');
       }
       grantXp(world, champ, xp);
@@ -807,10 +839,9 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
       low:target.kind==='minion',empowered:soulflame,duration:.25});
   }
   const bonusClaw=attacker.championId==='lucius' ? contractDamage(attacker,target) : 0;
-  const postDamage = dealDamage(world, attacker, target, rawDmg * (critical ? 1.8 : 1), DAMAGE_TYPES.PHYSICAL, {basic:true, critical,slot:slaytherW?"W":"AA"});
+  const postDamage = dealMeleeHit(world, attacker, target, rawDmg * (critical ? 1.8 : 1),
+    {basic:true, critical, slot:slaytherW?'W':'AA'}, soulflame);
 
-  if (soulflame && target.alive && target.kind!=='structure' && postDamage>0)
-    dealDamage(world,attacker,target,getAbilityValues(attacker,'P').damage,'true',{slot:'P'});
   if (attacker.championId==='lucius' && postDamage>0) {
     luciusEvent(world,'cut',target,.34,{side:target.x<attacker.x?-1:1,empowered:bonusClaw>0});
   }
@@ -820,7 +851,6 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
       height:target.kind==='champion'?49:27,duration:.31});
   }
   if(attacker.championId==='azzann' && postDamage>0)voidWound(world,target,'claw');
-  if (attacker.championId==='ciara') ciaraBasicHit(world,attacker,target);
   if (slaytherW && postDamage > 0) {
     const healRatio =
       target.kind === 'champion' ? slaytherW.championHealRatio : slaytherW.nonChampionHealRatio;
@@ -828,15 +858,26 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
   }
 }
 
+// Snapshot Soulflame before the strike so a kill cannot empower the same sweep.
+export function dealMeleeHit(world, attacker, target, raw, options, soulflame = false) {
+  const blocked = options.onHit && attacker.championId === 'ciara' && parriesFrom(target,attacker);
+  const dealt = dealDamage(world,attacker,target,raw,DAMAGE_TYPES.PHYSICAL,options);
+  if (soulflame && target.alive && target.kind !== 'structure' && dealt > 0)
+    dealDamage(world,attacker,target,getAbilityValues(attacker,'P').damage,'true',{slot:'P'});
+  if (attacker.championId === 'ciara' && !blocked) ciaraBasicHit(world,attacker,target);
+  return dealt;
+}
+
 export function resolveBasicAttackProjectileHit(world, proj, target) {
   const attacker = world.findUnitById(proj.ownerId);
-  const style = attacker?.championId ?? proj.minionType ?? attacker?.minionType ?? 'physical';
+  const turret = attacker?.structureKind === 'turret';
+  const style = turret ? 'turret' : attacker?.championId ?? proj.minionType ?? attacker?.minionType ?? 'physical';
   if(proj.bolsterLevel)world.pushVfx({type:'frontier',style:'impact',marked:proj.markedShot,x:target.x,y:target.y,
     height:target.kind==='champion'?target.def.stats.radius*2:22,duration:.32});
   const contact = style === 'caster' || style === 'siege' ? proj : target;
   world.pushVfx({
     type: 'impact', style, team: proj.team, targetKind: target.kind, targetChampion: target.championId,
-    x: contact.x, y: contact.y, radius: 30, duration: 0.3,
+    x: contact.x, y: contact.y, radius: turret ? 46 : 30, duration: turret ? 0.34 : 0.3,
   });
 
   if (proj.reevaEActive && attacker && attacker.kind === 'champion') {

@@ -15,8 +15,8 @@ export function describeAbility(champion, slot) {
   const damage = formatDamage;
   const percent = formatPercent;
   const descriptions = {
-    meiko_P: () => `Attacks and damaging abilities build Conviction equal to ${percent(ability.fraction)} of damage before mitigation. Each hit refreshes the ${ability.convictionDuration}s duration. Champions below their threshold are executed. Soulflame grants 30 attack range and ${damage(values.damage)} bonus true damage per attack for 6s.`,
-    meiko_Q: () => `Stabs in a line for ${damage(values.damage)} physical damage. Hitting a champion refunds 50.0% of the cooldown. Sweeps in a circle during the dash.`,
+    meiko_P: () => `Attacks and damaging abilities build Conviction equal to ${percent(ability.fraction)} of damage before mitigation. Each hit refreshes the ${ability.convictionDuration}s duration. Champions below their threshold are executed. Soulflame grants 30 attack range and ${damage(values.damage)} bonus true damage per attack or Horizon Shear hit for 6s.`,
+    meiko_Q: () => `Stabs in a line for ${damage(values.damage)} physical damage. Hitting a champion refunds 50.0% of the cooldown. Sweeps in a circle during the dash. Both forms apply on-hit effects once per target.`,
     meiko_W: () => `Reduces all incoming damage except true damage by ${percent(ability.reduction[rankIndex])} for 3s. Cannot act while guarding. Recast after 1.5s to end.`,
     meiko_E: () => `Throws a blade through enemies for ${damage(values.damage)} physical damage and slows them by ${percent(ability.slowPct)} for 1.5s. Recast within 6s of landing to dash to it.`,
     meiko_R: () => `Marks an enemy champion for ${ability.duration}s. Conviction builds twice as fast and cannot expire while marked. If the target dies during the mark, Meiko gains Soulflame for ${ability.soulDuration}s.`,
@@ -41,9 +41,9 @@ export function describeAbility(champion, slot) {
     lesley_E: () => `Kneels and locks onto an enemy champion within ${ability.range} units. Leaving range before firing breaks the lock. The homing shot deals ${damage(values.damage)} physical damage to the first enemy unit hit.`,
     lesley_R: () => `Dash and prime Bolster Shot. Gain ${percent(ability.attackSpeed[rankIndex])} attack speed and ${percent(ability.moveSpeed[rankIndex])} movement speed for 6s. Dash again between 1.5s and 8s after the first cast.`,
     ciara_P: () => {const tier=passiveTier(champion.level)+1;return `Attacks and Fencing Dash grant Flourish for ${ability.duration}s, up to four stacks. The next attack deals ${2+2*tier} true damage at one stack, plus ${tier} for each additional stack.`;},
-    ciara_Q: () => `Dashes and stabs for ${damage(values.damage)} physical damage, prioritizing champions and then low-health enemies. A champion hit refunds 50.0% of the cooldown.`,
+    ciara_Q: () => `Dashes and stabs for ${damage(values.damage)} physical damage, prioritizing champions and then low-health enemies. The stab applies on-hit effects. A champion hit refunds 50.0% of the cooldown.`,
     ciara_W: () => `Parries incoming damage from the chosen direction. Blocking hard control from a caster in melee range triggers a riposte for ${damage(values.damage)} physical damage.`,
-    ciara_E: () => `The next three attacks within 6s gain ${percent(ability.asBonus[rankIndex])} attack speed and deal ${damage(values.damage)} bonus physical damage each. The third slows for 1.5s.`,
+    ciara_E: () => `The next three attacks within 6s gain ${percent(ability.asBonus[rankIndex])} attack speed and deal ${damage(values.damage)} bonus physical damage each. Fencing Dash also consumes a hit. The third hit slows for 1.5s.`,
     ciara_R: () => `For ${ability.duration[rankIndex]}s inside the circle, damage is reduced by ${percent(ability.inside[rankIndex])} against attackers inside and ${percent(ability.outside[rankIndex])} against attackers outside.`,
     verosa_P: () => `After casting, deflects ${percent(ability.fraction)} of incoming damage back to attackers as magic damage for ${ability.duration}s.`,
     verosa_Q: () => `Bashes an enemy for ${damage(values.damage)} magic damage and stuns for 1.5s.`,

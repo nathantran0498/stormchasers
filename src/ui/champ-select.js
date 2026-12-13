@@ -1,3 +1,5 @@
+import { recommendedRunes } from '../data/runes.js';
+import { openRunePicker, runeButton } from './rune-picker.js';
 import { TeamDraft } from './team-draft.js';
 import { summonerPage } from './summoner-page.js';
 import { parseSummoner, summonerLevel } from '../persistence/summoner.js';
@@ -14,6 +16,17 @@ const ROSTER = [...CHAMPION_LIST].sort((a, b) => a.name.localeCompare(b.name, 'e
 const AVATARS = ['emblem', ...ROSTER.map(champion => champion.id)];
 const SLOTS = ['P', 'Q', 'W', 'E', 'R'];
 const avatarSource = id => id === 'emblem' ? EMBLEM : getChampionAsset(id).portrait;
+function pickArt(id, loading=false) {
+  const asset=getChampionAsset(id);
+  const focus={freya:'24% top',meiko:'55% top',lesley:'24% 32%',azzann:'61% 28%'};
+  // On dense displays the close-cropped cards don't cover the pick panel.
+  if ((['freya','meiko'].includes(id) && window.devicePixelRatio>1) || (!loading && !asset.card && focus[id])) {
+    return `src="${asset.splash}" style="object-position:${focus[id]}"`;
+  }
+  const limit=!loading && id==='lucius' && window.devicePixelRatio>1.5
+    ? `;max-height:${674/window.devicePixelRatio}px;max-width:${674/window.devicePixelRatio}px;margin:auto;mask-image:linear-gradient(black 75%,transparent)` : '';
+  return `src="${asset.card ?? asset.portrait}" style="object-position:${asset.card?'center top':'center 35%'}${limit}"`;
+}
 const logo = (large = false) => `<div class="sc-brand ${large ? 'sc-brand-large' : ''}"><img src="${EMBLEM}" alt="Stormchasers emblem" /><div><span class="sc-wordmark">STORMCHASERS</span><span class="sc-brand-sub">BEYOND THE STORM</span></div></div>`;
 const lock = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 
@@ -60,6 +73,9 @@ export class ChampSelectUI {
   }
 
   showPick(size = this.size ?? 1) {
+    clearTimeout(this.timer);
+    this.runes = null;
+    this.runeDeadline = null;
     this.size = size;
     this.draft = size === 3 ? new TeamDraft(ROSTER.map(c => c.id)) : null;
     if (this.draft) this.scheduleBots(this.draft);
@@ -113,7 +129,7 @@ export class ChampSelectUI {
     action.disabled = player.locked || !player.pick;
     if (player.locked) action.textContent = 'LOCKED IN';
     if (draft.complete) {
-      this.showLoading({playerChampionId:player.pick, enemyChampionId:draft.red[0].pick,
+      this.startRunePhase({playerChampionId:player.pick, enemyChampionId:draft.red[0].pick,
         allies:draft.blue.slice(1).map(s=>s.pick), opponents:draft.red.slice(1).map(s=>s.pick)});
     }
   }
@@ -244,12 +260,13 @@ export class ChampSelectUI {
     this.root.innerHTML = `<div class="sc-shell sc-pick-shell">${this.header('BLIND PICK')}
       <div class="bp-heading"><button class="sc-text-button" id="btn-back-home">← Game modes</button><div><span class="sc-eyebrow">${this.size}v${this.size} · ANCIENT RUIN</span><h1>Choose your champion</h1></div><span class="bp-blind-note">${lock}<span>Your opponent's pick stays hidden<br />until the loading screen.</span></span></div>
       <main class="bp-arena">
-        ${this.draft ? this.teamSeats("blue") : `<section class="bp-side bp-player ${champion ? 'has-pick' : ''}" aria-label="Your selection"><div class="bp-team-label"><span class="bp-team-dot"></span>BLUE TEAM <span>YOU</span></div><div class="bp-stage">${champion ? `<img class="bp-selected-art" style="object-position:${getChampionAsset(champion.id).card?'center top':champion.id==='lesley'?'24% 32%':champion.id==='azzann'?'61% 28%':'center 35%'}" src="${getChampionAsset(champion.id).card ?? (['azzann','lesley'].includes(champion.id) ? getChampionAsset(champion.id).splash : getChampionAsset(champion.id).portrait)}" alt="${champion.name}" />` : `<img class="bp-wait-emblem" src="${EMBLEM}" alt="" /><span class="bp-awaiting">Waiting for your selection</span>`}</div><div class="bp-player-caption"><span class="sc-eyebrow">${h(this.profile.name)}</span><h2>${champion ? champion.name : 'No champion selected'}</h2><p>${champion ? `${champion.title} · ${champion.roles?.join(' · ') ?? champion.role}` : 'Select a portrait to explore their abilities.'}</p></div></section>`}
+        ${this.draft ? this.teamSeats("blue") : `<section class="bp-side bp-player ${champion ? 'has-pick' : ''}" aria-label="Your selection"><div class="bp-team-label"><span class="bp-team-dot"></span>BLUE TEAM <span>YOU</span></div><div class="bp-stage">${champion ? `<img class="bp-selected-art" ${pickArt(champion.id)} alt="${champion.name}" />` : `<img class="bp-wait-emblem" src="${EMBLEM}" alt="" /><span class="bp-awaiting">Waiting for your selection</span>`}</div><div class="bp-player-caption"><span class="sc-eyebrow">${h(this.profile.name)}</span><h2>${champion ? champion.name : 'No champion selected'}</h2><p>${champion ? `${champion.title} · ${champion.roles?.join(' · ') ?? champion.role}` : 'Select a portrait to explore their abilities.'}</p></div></section>`}
         <section class="bp-roster" aria-labelledby="roster-heading"><div class="bp-roster-top"><h2 id="roster-heading">AVAILABLE CHAMPIONS</h2><span>${ROSTER.length} CHAMPIONS</span></div><div class="bp-champion-grid">${ROSTER.map(c => `<button class="bp-champion ${c.id === this.selectedPlayerId ? 'is-selected' : ''}" data-pick-player="${c.id}" aria-pressed="${c.id === this.selectedPlayerId}" style="--champ-color:${c.themeColor}"><span class="bp-portrait-square"><img src="${getChampionAsset(c.id).portrait}" alt="" /><span class="bp-pick-check" aria-hidden="true">✓</span></span><span class="bp-champion-name">${c.name}</span></button>`).join('')}</div><div class="bp-roster-foot"><span class="bp-compass" aria-hidden="true">✧</span><p>Every champion.<br />A different way to play.</p></div></section>
         ${this.draft ? this.teamSeats("red") : `<section class="bp-side bp-enemy" aria-label="Opponent selection is hidden"><div class="bp-team-label"><span class="bp-team-dot"></span>RED TEAM <span>OPPONENT</span></div><div class="bp-stage bp-unknown"><div class="bp-unknown-ring"><span aria-hidden="true">?</span></div><span class="bp-awaiting">Pick hidden</span></div><div class="bp-player-caption"><span class="sc-eyebrow">AI OPPONENT</span><h2>Unknown champion</h2><p>Trust your pick. Shape your playstyle.</p></div></section>`}
       </main>
-      <footer class="bp-bottom"><section class="bp-kit" aria-label="Passive and abilities">${champion ? `<div class="bp-kit-title"><strong>${champion.name}</strong><span>Hover or focus an ability to learn more</span></div><div class="bp-ability-list">${SLOTS.map(slot => `<button class="bp-ability" data-overview="${slot}" aria-label="${slot === 'P' ? 'Passive' : slot} — ${champion.abilities[slot].name}" aria-describedby="bp-ability-tooltip"><img src="${getAbilityIcon(champion.id, slot)}" alt="" /><span class="bp-ability-key">${slot}</span><span class="bp-ability-name">${champion.abilities[slot].name}</span></button>`).join('')}</div><div class="bp-ability-tooltip hidden" id="bp-ability-tooltip" role="tooltip"><strong id="bp-tip-name"></strong><span id="bp-tip-targeting"></span><p id="bp-tip-description"></p></div>` : '<div class="bp-empty-kit"><span aria-hidden="true">◇</span><p>Select a champion to explore their passive and abilities.</p></div>'}</section><div class="bp-lock-action"><span>${champion ? 'READY FOR BATTLE?' : 'AWAITING YOUR SELECTION'}</span><button class="sc-button sc-primary" id="btn-start-match" ${champion ? '' : 'disabled'}>LOCK IN <b aria-hidden="true">→</b></button></div></footer>
+      <footer class="bp-bottom"><section class="bp-kit" aria-label="Passive and abilities">${champion ? `<div class="bp-kit-title"><strong>${champion.name}</strong><span>Hover or focus an ability to learn more</span></div><div class="bp-ability-list">${SLOTS.map(slot => `<button class="bp-ability" data-overview="${slot}" aria-label="${slot === 'P' ? 'Passive' : slot} — ${champion.abilities[slot].name}" aria-describedby="bp-ability-tooltip"><img src="${getAbilityIcon(champion.id, slot)}" alt="" /><span class="bp-ability-key">${slot}</span><span class="bp-ability-name">${champion.abilities[slot].name}</span></button>`).join('')}</div><div class="bp-ability-tooltip hidden" id="bp-ability-tooltip" role="tooltip"><strong id="bp-tip-name"></strong><span id="bp-tip-targeting"></span><p id="bp-tip-description"></p></div>` : '<div class="bp-empty-kit"><span aria-hidden="true">◇</span><p>Select a champion to explore their passive and abilities.</p></div>'}</section><div class="bp-lock-action"><button id="btn-runes" class="rn-edit" aria-label="Edit runes">${runeButton(this.runes ?? recommendedRunes(champion))}</button><button class="sc-button sc-primary" id="btn-start-match" ${champion ? '' : 'disabled'}>LOCK IN <b aria-hidden="true">→</b></button></div></footer>
     </div>`;
+    this.root.querySelector('#btn-runes').onclick=()=>this.editRunes();
     this.root.querySelector('#btn-back-home').addEventListener('click', () => this.showHome());
     this.root.querySelectorAll('[data-pick-player]').forEach(button => button.addEventListener('click', () => {
       this.selectedPlayerId = button.dataset.pickPlayer;
@@ -268,8 +285,43 @@ export class ChampSelectUI {
       }
       // Decide only at lock-in: no enemy identity exists in the blind-pick DOM.
       const enemy = ROSTER[Math.floor(Math.random() * ROSTER.length)];
-      this.showLoading({ playerChampionId: this.selectedPlayerId, enemyChampionId: enemy.id });
+      this.startRunePhase({ playerChampionId: this.selectedPlayerId, enemyChampionId: enemy.id });
     });
+  }
+
+  editRunes() {
+    const champion=this.selectedPlayerId && getChampionDef(this.selectedPlayerId);
+    const dialog=this.root.querySelector('.rn-panel[open]') ??
+      openRunePicker(this.root,champion,this.runes ?? recommendedRunes(champion),page=>{
+        this.runes=page;
+        this.root.querySelector('#btn-runes').innerHTML=runeButton(page);
+      });
+    if (this.screen==='runes') dialog.querySelector('.rn-time').textContent=this.runeTimeLabel();
+  }
+
+  runeTimeLabel() {
+    return 'Battle in ' + Math.max(0,Math.ceil((this.runeDeadline-performance.now())/1000))+'s';
+  }
+
+  startRunePhase(config) {
+    if (this.screen!=='pick') return;
+    this.screen='runes';
+    this.runes ??= recommendedRunes(getChampionDef(config.playerChampionId));
+    this.runeDeadline=performance.now()+15000;
+    for (const button of this.root.querySelectorAll('[data-pick-player], #btn-start-match')) button.disabled=true;
+    this.root.querySelector('.bp-heading h1').textContent='Champions locked';
+    this.editRunes();
+    const tick=()=>{
+      if (this.screen!=='runes') return;
+      const left=this.runeDeadline-performance.now();
+      if (left<=0) {
+        this.showLoading({...config,runes:this.runes});
+        return;
+      }
+      for(const el of this.root.querySelectorAll('.rn-time, #btn-start-match')) el.textContent=this.runeTimeLabel();
+      this.timer=setTimeout(tick,Math.min(left,250));
+    };
+    tick();
   }
 
   bindOverviews(champion) {
@@ -298,7 +350,7 @@ export class ChampSelectUI {
     const enemy = getChampionDef(config.enemyChampionId);
     const cards = [[player, this.profile.name, 'blue'], ...(config.allies ?? []).map(id=>[getChampionDef(id),'AI ally','blue']),
       [enemy, 'AI opponent', 'red'], ...(config.opponents ?? []).map(id=>[getChampionDef(id),'AI opponent','red'])];
-    this.root.innerHTML = `<main class="sc-loading sc-shell">${logo()}<span class="sc-eyebrow">${this.size}v${this.size} · ANCIENT RUIN</span><h1>The battlefield calls.</h1><p class="sc-muted">Picks locked. Meet your opponent.</p><div class="sc-loading-versus ${config.allies ? 'sc-team-loading' : ''}">${cards.map(([champion, name, team], index) => `${index === this.size ? '<span class="sc-versus" aria-hidden="true">VS</span>' : ''}<section class="sc-loading-card ${team}"><img src="${getChampionAsset(champion.id).card ?? getChampionAsset(champion.id).portrait}" alt="${champion.name}" /><span>${h(name)}</span><h2>${champion.name}</h2><p>${champion.title}</p></section>`).join('')}</div><div class="sc-loading-track" role="progressbar" aria-label="Preparing match" aria-valuemin="0" aria-valuemax="100"><span></span></div><p class="sc-loading-tip">Right-click to move or attack · Q / W / E / R to cast · Y to toggle camera lock · P for shop at your fountain</p></main>`;
+    this.root.innerHTML = `<main class="sc-loading sc-shell">${logo()}<span class="sc-eyebrow">${this.size}v${this.size} · ANCIENT RUIN</span><h1>The battlefield calls.</h1><p class="sc-muted">Picks locked. Meet your opponent.</p><div class="sc-loading-versus ${config.allies ? 'sc-team-loading' : ''}">${cards.map(([champion, name, team], index) => `${index === this.size ? '<span class="sc-versus" aria-hidden="true">VS</span>' : ''}<section class="sc-loading-card ${team}"><img ${pickArt(champion.id,true)} alt="${champion.name}" /><span>${h(name)}</span><h2>${champion.name}</h2><p>${champion.title}</p></section>`).join('')}</div><div class="sc-loading-track" role="progressbar" aria-label="Preparing match" aria-valuemin="0" aria-valuemax="100"><span></span></div><p class="sc-loading-tip">Right-click to move or attack · Q / W / E / R to cast · Y to toggle camera lock · P for shop at your fountain</p></main>`;
     this.root.scrollTop = 0;
     clearTimeout(this.timer);
     const delay = new Promise(resolve => { this.timer = setTimeout(resolve, 2200); });

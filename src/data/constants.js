@@ -14,6 +14,7 @@ export const LANE_COMBAT_RANGE = 380;
 export const TURRET_BASE_DAMAGE = 185;
 export const TURRET_ATTACK_SPEED = 0.833;
 export const TURRET_LOCK_SECONDS = 0.75;
+export const FOUNTAIN_LASER = Object.freeze({lockSeconds:0.5, dps:1000});
 
 export function turretDamageAtLevel(level) {
   return TURRET_BASE_DAMAGE + (315 - TURRET_BASE_DAMAGE) * (Math.max(1, Math.min(18, level)) - 1) / 17;

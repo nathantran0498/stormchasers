@@ -13,6 +13,7 @@ import { releaseVerosa } from './verosa.js';
 import { trackMission } from './mission-stats.js';
 import { releaseBarnard, validWardTarget, amuletHit } from './barnard.js';
 import { releaseAntares, spearContact } from './antares.js';
+import { primePursuit, runeCast } from './runes.js';
 import { castArin, arinProjectileHit, swapShadow } from './arin.js';
 import { DAMAGE_TYPES, getMaxRankAtLevel, TARGET_TYPES } from '../data/constants.js';
 import {
@@ -129,7 +130,7 @@ export function canCastAbility(world, champion, slot, payload = {}) {
 function triggerCastEquipment(world, champion) {
   if ((champion.inventory?.includes('wellhilt') || champion.inventory?.includes('runewell')) &&
       world.elapsedTime >= (champion.wellReadyAt ?? 0)) {
-    applyTimedEffect(champion,{type:'wellPrimed',remaining:4},champion);
+    applyTimedEffect(champion,{type:'wellPrimed',item:champion.inventory.includes('runewell')?'runewell':'wellhilt',remaining:4},champion);
   }
   const spire = champion.inventory?.includes('wardglass');
   const mantle = champion.inventory?.includes('citrine');
@@ -137,7 +138,7 @@ function triggerCastEquipment(world, champion) {
   const {abilityPower:ap,armor} = computeUnitStats(champion);
   const amount = Math.max(spire ? 65 + .15 * ap : 40 + .1 * ap, mantle ? 60 + .15 * ap + .25 * armor : 0);
   applyTimedEffect(champion, {
-    type:'amberShield', shieldAgainst:'all', tag:'amberVeil', amount, remaining:2
+    type:'amberShield', shieldAgainst:'all', tag:'amberVeil', item:mantle?'citrine':spire?'wardglass':'amberward', amount, remaining:2
   }, champion);
   champion.amberReadyAt = world.elapsedTime + 16;
 }
@@ -158,7 +159,7 @@ export function castAbility(world, champion, slot, payload = {}) {
   if (champion.championId === 'arin' && slot === 'E' && champion.phantom) {
     cancelPendingAction(champion);
     const result = swapShadow(world,champion);
-    if (result.ok) { triggerCastEquipment(world, champion); trackMission(champion,'casts'); }
+    if (result.ok) { primePursuit(champion,world.elapsedTime); triggerCastEquipment(world, champion); trackMission(champion,'casts'); }
     return result;
   }
   champion.recallEnd = null;
@@ -240,6 +241,7 @@ export function updateAbilityCasts(world) {
 }
 
 function releaseAbility(world, champion, slot, rank, payload) {
+  runeCast(champion,slot,payload,world.elapsedTime);
   const ab = champion.def.abilities[slot];
   const stats = computeUnitStats(champion);
   const key = `${champion.championId}_${slot}`;
@@ -366,7 +368,7 @@ function castAnnalitaR(world, caster, ab, rank, stats, payload) {
   const rawDmg = getAbilityValues(caster, ab.slot, rank, stats).damage;
 
   const blocked = hasMagicShield(target);
-  dealDamage(world, caster, target, rawDmg, DAMAGE_TYPES.MAGIC,{slot:'R'});
+  dealDamage(world, caster, target, rawDmg, DAMAGE_TYPES.MAGIC,{slot:'R',hinders:true});
   if (target.alive) applyFrostbite(target,caster,pParams);
   if (target.alive && !blocked) {
     applyTimedEffect(target, {
@@ -405,7 +407,7 @@ function castSlaytherQ(world, caster, ab, rank, stats) {
   for (const enemy of world.getEnemiesOf(caster.team)) {
     if (!canTargetUnit(world, caster, enemy)) continue;
     if (dist(caster, enemy) <= ab.radius + enemy.radius) {
-      dealDamage(world, caster, enemy, rawDmg, DAMAGE_TYPES.PHYSICAL,{slot:'Q'});
+      dealDamage(world, caster, enemy, rawDmg, DAMAGE_TYPES.PHYSICAL,{slot:'Q',area:true});
     }
   }
 }
@@ -544,7 +546,7 @@ function castReevaR(world, caster, ab, rank, stats) {
       hits.push({ x: enemy.x, y: enemy.y, kind: enemy.kind });
       const stacks = getToxinStacks(enemy);
       const totalRaw = baseDmg + stacks * perStackDmg;
-      dealDamage(world, caster, enemy, totalRaw, DAMAGE_TYPES.PHYSICAL,{slot:'R'});
+      dealDamage(world, caster, enemy, totalRaw, DAMAGE_TYPES.PHYSICAL,{slot:'R',area:true});
       applyToxinStacks(enemy, caster, 1);
     }
   }
@@ -579,7 +581,7 @@ export function onAbilityProjectileHit(world, proj, target, owner) {
     const params = owner.def.abilities.P.params;
     const empowered = triggerUnstableFrostbite(target, params);
     const blocked = hasMagicShield(target);
-    dealDamage(world, owner, target, proj.damage, DAMAGE_TYPES.MAGIC,{slot:proj.abilityKey.slice(-1)});
+    dealDamage(world, owner, target, proj.damage, DAMAGE_TYPES.MAGIC,{slot:'Q',area:true,hinders:true});
     if (blocked) {applyFrostbite(target,owner,params);return;}
     applyTimedEffect(target, { type: 'slow', tag: 'annalita_q_slow', pct: ab.slowPct, remaining: ab.slowDuration }, owner);
     const position = projectPointOntoSegment(target.x, target.y, proj.startX, proj.startY,

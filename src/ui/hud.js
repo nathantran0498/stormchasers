@@ -1,3 +1,6 @@
+import { RUNES } from '../data/runes.js';
+import { runeIcon } from './rune-picker.js';
+import { StatusStrip } from './status-strip.js';
 import { passiveCooldown, showCooldown } from './ability-cooldown.js';
 /**
  * In-game HUD: stats readout, health/mana bars, P/Q/W/E/R ability bar,
@@ -39,11 +42,12 @@ function recapRows(world,player) {
     const source = world.findUnitById(row.id);
     const skills = Object.entries(row.amounts).map(([slot,amount]) => {
       const spell = source?.def?.abilities[slot];
-      const name = spell?.name ?? 'Basic attack';
+      const rune = RUNES[slot];
+      const name = slot==='Laser' ? 'Fountain laser' : rune?.name ?? spell?.name ?? 'Basic attack';
       const art = spell ? getAbilityIcon(row.championId,slot) : row.championId ? getChampionAsset(row.championId).portrait : null;
-      const info = spell ? describeAbility(source,slot) : 'Damage dealt by basic attacks.';
+      const info = slot==='Laser' ? 'Deals true damage while you remain inside the enemy fountain.' : rune ? rune.text : spell ? describeAbility(source,slot) : 'Damage dealt by basic attacks.';
       return `<button class="recap-skill" aria-label="${escapeHtml(name)}: ${Math.round(amount)} damage">
-        ${art ? `<img src="${art}" alt="">` : ''}<small>${slot}</small><b>${Math.round(amount)}</b>
+        ${rune ? runeIcon(slot) : art ? `<img src="${art}" alt="">` : ''}<small>${rune ? 'Rune' : slot}</small><b>${Math.round(amount)}</b>
         <span class="hud-item-tip" role="tooltip"><strong>${escapeHtml(name)}</strong><p>${escapeHtml(info)}</p></span></button>`;
     }).join('');
     return `<div class="recap-row"><span><small>${index?'Assist':'Killer'}</small>${escapeHtml(row.name ?? 'Enemy')}</span>${skills}</div>`;
@@ -60,6 +64,7 @@ export class HudUI {
     this.lastBoundChampId = null;
 
     this.buildShell();
+    this.statusStrip = new StatusStrip(this.root);
     this.announcer = new BattleAnnouncerUI(this.root.querySelector('#battle-announcer'));
   }
 
@@ -120,6 +125,10 @@ export class HudUI {
         </div>
 
         <div class="hud-center-deck">
+          <div class="hud-status-strip">
+            <div class="hud-buffs" role="group" aria-label="Beneficial effects"></div>
+            <div class="hud-debuffs" role="group" aria-label="Harmful effects"></div>
+          </div>
           <div class="hud-skill-points hidden" id="hud-skill-points"></div>
           <div class="hud-abilities-row" id="hud-abilities-row"></div>
           <div class="hud-bars">
@@ -188,6 +197,7 @@ export class HudUI {
     this.root.querySelector('#hud-tooltip').classList.add('hidden');
     this.lastBoundChampId = null;
     this.lastRecap = null;
+    this.statusStrip.clear();
     this.announcer.reset();
     this.root.classList.add('hidden');
   }
@@ -291,6 +301,7 @@ export class HudUI {
     const player = world.player;
     if (!player) return;
     this.announcer.update(world);
+    this.statusStrip.update(world);
 
     if (this.lastBoundChampId !== player.championId) {
       this.buildAbilityButtons(world);
