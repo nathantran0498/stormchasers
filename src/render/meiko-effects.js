@@ -87,9 +87,13 @@ export function drawJudgment(ctx,c,time,x,y,width,maxHp) {
     ctx.lineTo(x+size,y+2);
     ctx.fill();
   }
-  const offset=c.championId==='lesley' && c.ranks.R>0 ? 20 : 0;
-  ctx.translate(x+width+17+offset,y+5);
-  const pulse=red ? (.5+.5*Math.cos((c.verdict.end-time)*tau*2))**2 : 0;
+  ctx.restore();
+}
+
+export function drawJudgmentEmblem(ctx,end,time) {
+  ctx.save();
+  const red=end>time;
+  const pulse=red ? (.5+.5*Math.cos((end-time)*tau*2))**2 : 0;
   ctx.scale(.9+pulse*.16,.9+pulse*.16);
   if(red) {
     for(let i=0;i<9;i++) {

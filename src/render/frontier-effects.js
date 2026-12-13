@@ -1,5 +1,4 @@
 // Lesley's copper optics share a palette; silhouette distinguishes acquisition from detection.
-import { hasSeekingMark } from "../engine/lesley.js";
 import { GROUND_Y_SCALE, keepArtworkUpright } from './projection.js';
 import { lesleyMuzzle, lockTip } from './lesley-rifle.js';
 import { getChampionDrawHeight } from '../../assets/sprites/unit-sizes.js';
@@ -23,16 +22,10 @@ function reticle(ctx,r,t) {
   }
   ctx.beginPath();ctx.arc(0,0,r+3,t,t+.68);ctx.strokeStyle='#f8deaa';ctx.lineWidth=1;ctx.stroke();
 }
-export function drawSurveyMarker(ctx,unit,world) {
-  if (!unit.alive) return;
-  const marked=unit.kind==='champion' && world.champions.some(c=>c.alive && c.championId==='lesley' && hasSeekingMark(world,c,unit)) || unit.kind==='champion' && world.projectiles.some(p=>p.alive && p.markedShot && p.targetId===unit.id);
-  const detected=unit.effects?.some(e=>e.type==='revealed' && e.tag===world.player.team) && !unit.effects.some(e=>e.type==='invisible');
-  if (!marked && !detected) return;
-  const height=unit.kind==='champion'?getChampionDrawHeight(unit.championId):42;
-  ctx.save();ctx.translate(unit.x,unit.y-height*.46);
-  if(marked) reticle(ctx,21+Math.sin(world.elapsedTime*4),world.elapsedTime*2);
-  if(detected) {
-    ctx.translate(0,-height*.38);
+export function drawSurveyMarker(ctx,marked,time) {
+  ctx.save();
+  if(marked) reticle(ctx,21+Math.sin(time*4),time*2);
+  else {
     ctx.strokeStyle='#513e31';ctx.lineWidth=3;ctx.strokeRect(-5,-5,10,10);
     ctx.strokeStyle='#e3c59b';ctx.lineWidth=1.4;ctx.strokeRect(-5,-5,10,10);
     ctx.fillStyle='#f4d9b2';ctx.fillRect(-1,-1,2,2);

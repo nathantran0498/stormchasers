@@ -79,7 +79,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=Path.cwd())) as
  const plate=time=>{
    world.elapsedTime=time;
    ctx.clearRect(0,0,320,240);
-   view.drawChampionBar(ctx,world,target);
+   view.drawUnitBars(world,[target]);
    return canvas.toDataURL();
  };
  const clear=plate(0);

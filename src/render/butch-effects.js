@@ -70,15 +70,8 @@ function shieldArt() {
   };
 }
 
-export function drawArmorbreaker(ctx,unit,mark,time) {
-  const champion=unit.kind==='champion';
-  const zoom=ctx.getTransform().a;
-  const scale=champion ? .81+clamp(zoom*.42)*.46 : .44+clamp(zoom*.66)*.23;
-  const gap=unit.championId==='lucius'?32:['butch','freya'].includes(unit.championId)?24:12;
-  const y=champion?getChampionDrawHeight(unit.championId)+gap-7:MINION_DRAW_HEIGHT-2;
+export function drawArmorbreaker(ctx,mark,time) {
   ctx.save();
-  ctx.translate(unit.x-(champion?61:18)-(16*scale+2)/zoom,unit.y-y);
-  ctx.scale(scale/zoom,scale/zoom);
   ctx.globalAlpha*=clamp(mark.remaining*5);
   const {pieces,rim,crack}=shield??=shieldArt();
   const full=mark.stacks===BUTCH.abilities.P.maxStacks;

@@ -1,4 +1,6 @@
-import { drawArmorbreaker, drawAxeSlow, drawButchImpact, drawChopGround, drawImpaled, drawRage, drawThrownAxe } from './butch-effects.js';
+import { collectMarks, addUnitMarks, layoutMarks } from './mark-layout.js';
+import { drawMarks } from './target-marks.js';
+import { drawAxeSlow, drawButchImpact, drawChopGround, drawImpaled, drawRage, drawThrownAxe } from './butch-effects.js';
 import { drawDefenseLocks } from './turret-effects.js';
 import { drawJudgment, drawMeikoEvent, drawSoulflame, drawSpiritGuard, drawReel as drawMeikoReel } from './meiko-effects.js';
 import { drawSecondBlade } from './meiko-motion.js';
@@ -7,10 +9,10 @@ import { drawBlaze, drawInfernoEvent, drawInfernoGround } from './inferno.js';
 import { drawFog } from './fog.js';
 import { visibleTo, visionSources } from '../engine/vision.js';
 import {drawVoidGround,drawVoidGroundEvent,drawVoidBody,drawIncubation,drawVoidBurst} from './void-effects.js';
-import {drawLockOn,drawTempoBuff,drawTempoPlate,drawSurveyMarker,drawFrontierEvent,drawSeekingTrail} from './frontier-effects.js';
-import { drawFrenzyPetals, drawFlourishEmblem, drawCrescendoSlow, drawBallroom, drawFencingEvent, drawFencingStance } from './fencing-effects.js';
+import {drawLockOn,drawTempoBuff,drawTempoPlate,drawFrontierEvent,drawSeekingTrail} from './frontier-effects.js';
+import { drawFrenzyPetals, drawCrescendoSlow, drawBallroom, drawFencingEvent, drawFencingStance } from './fencing-effects.js';
 import { drawSweepGround, drawSolarSeal, drawRadiantStatus, drawRadiantEvent, drawRadiantMark } from './radiant-effects.js';
-import { drawCleanseGround, drawWardStream, drawAmulet, drawBlightMark, drawRitualStatus, drawExorcism } from './exorcist-effects.js';
+import { drawCleanseGround, drawWardStream, drawAmulet, drawRitualStatus, drawExorcism } from './exorcist-effects.js';
 import { drawReel, drawHookContact, drawSpearhook, drawTempleGround, drawTempleImpact, drawTempleArmor } from './temple-effects.js';
 import { drawKamaPull, drawShadowProjectile, drawShadowStatus, drawShadowSlash, drawPhantom } from './shadow-effects.js';
 import { drawRecallAura, drawRecallCircle, drawRecallTransit } from './recall-effects.js';
@@ -78,17 +80,6 @@ export class WorldRenderer {
     }
     world.findUnitById = id => actual.findUnitById(id);
     this.drawZones(ctx, world);
-    const flourishMarks=new Map();
-    for (const c of world.champions) {
-      const mark=c.alive && c.effects.find(e=>e.type==='flourish');
-      if (mark?.targetId != null) {
-        const other = flourishMarks.get(mark.targetId);
-        if (!other || mark.stacks > other.stacks ||
-            (mark.stacks === other.stacks && mark.fullSince > other.fullSince)) {
-          flourishMarks.set(mark.targetId, mark);
-        }
-      }
-    }
     for (const event of world.vfx) {
       if (event.type === 'ballroom' || event.type === 'duetCrossing') drawBallroom(ctx,event);
     }
@@ -155,7 +146,6 @@ export class WorldRenderer {
       const axeSlow = u.alive && u.effects?.find(e => e.type === 'slow' && e.tag === 'thrown_axe');
       if (axeSlow) drawAxeSlow(ctx,u,axeSlow,world.elapsedTime);
       if (u.alive) drawBlaze(ctx,u,this.championSprite.states.get(u),world.elapsedTime);
-      drawSurveyMarker(ctx,u,world);
       drawShadowStatus(ctx,world,u,u.kind === 'champion' ? getChampionDrawHeight(u.championId) : 55);
       ctx.restore();
     }
@@ -165,51 +155,45 @@ export class WorldRenderer {
     this.drawProjectiles(ctx, world);
     this.drawVfx(ctx, world);
 
-    // Overhead unit bars rendered on top of sprites
+    this.drawUnitBars(world,units,actual);
+    ctx.restore();
+  }
+
+  drawUnitBars(world,units,actual=world) {
+    // Only visible units get plates. Owner-side marks outlive sight of
+    // the caster, so collect those by target ID without reading positions.
+    const {ctx,renderScale:density}=this;
+    const {width:w,height:h}=this.canvas;
+    const marks=collectMarks(actual), plates=[];
+    const cameraMatrix=ctx.getTransform(), zoom=cameraMatrix.a;
+    const cssZoom=zoom/density;
     for (const u of units) {
       if (!u.alive || u.possession) continue;
       ctx.save();
       keepArtworkUpright(ctx, u.x, u.y);
+      let barY;
       if(u.kind==='voidStone'){
+        barY=u.y-55;
         ctx.fillStyle='#22172c';ctx.fillRect(u.x-20,u.y-55,40,4);
         ctx.fillStyle='#bb8ce9';ctx.fillRect(u.x-20,u.y-55,40*u.hp/u.maxHp,4);
-      }else if (u.kind === 'structure') this.drawStructureBar(ctx, world, u);
-      else if (u.kind === 'minion') this.drawMinionBar(ctx, u);
-      else if (u.kind === 'champion') this.drawChampionBar(ctx, world, u);
+      }else if (u.kind === 'structure') barY=this.drawStructureBar(ctx, world, u);
+      else if (u.kind === 'minion') barY=this.drawMinionBar(ctx, u);
+      else if (u.kind === 'champion') barY=this.drawChampionBar(ctx, world, u);
       ctx.restore();
+      if(barY==null) continue;
+      const x=(u.x*zoom+cameraMatrix.e)/density;
+      const top=(u.y*cameraMatrix.d+cameraMatrix.f)/density+(barY-u.y)*cssZoom;
+      const hero=u.kind==='champion', small=u.kind==='minion'||u.kind==='voidStone';
+      const half=hero?45:small?21:u.structureKind==='nexus'?55:39;
+      const tempo=u.championId==='lesley' && u.ranks.R>0;
+      const petals=u.championId==='ciara' && u.effects.some(e=>e.type==='frenzy');
+      plates.push({small,marks:addUnitMarks(marks,u,world),y:top+(hero?7:3)*cssZoom,
+        size:Math.round((small?21:29)*Math.min(1.35,Math.max(1,cssZoom*.68))),
+        left:x-(hero?61:half)*cssZoom,right:x+(tempo?65:half)*cssZoom,
+        top:top-(hero?23:2)*cssZoom,bottom:top+(hero?18:10)*cssZoom+(petals?15/density:0)});
     }
-
     drawLockOn(ctx,world,this.championSprite.states,actual.champions);
-    // Paint above every unit plate so a nearby unit cannot obscure the blades.
-    for (const unit of units) {
-      const mark = flourishMarks.get(unit.id);
-      if (!unit.alive || unit.possession) continue;
-      const broken=unit.effects?.find(e=>e.type==='armorShred' && e.stacks>0);
-      if (!mark && !broken) continue;
-      ctx.save();
-      keepArtworkUpright(ctx, unit.x, unit.y);
-      if (mark) this.drawFlourishMark(ctx, unit, mark, world.elapsedTime);
-      if (broken) drawArmorbreaker(ctx,unit,broken,world.elapsedTime);
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-
-  drawFlourishMark(ctx, unit, mark, time) {
-    let right = 18, rise = MINION_DRAW_HEIGHT;
-    if (unit.kind === 'champion') {
-      right = 42;
-      rise = getChampionDrawHeight(unit.championId) + 12;
-    } else if (unit.kind === 'structure') {
-      const nexus = unit.structureKind === 'nexus';
-      right = nexus ? 55 : 39;
-      rise = nexus ? NEXUS_DRAW_SIZE * NEXUS_ANCHOR_Y + 8 : TURRET_DRAW_HEIGHT + 12;
-    }
-    const zoom = ctx.getTransform().a;
-    ctx.translate(unit.x + right + 20 / zoom, unit.y - rise + 3);
-    ctx.scale(1 / zoom, 1 / zoom);
-    drawFlourishEmblem(ctx,mark.stacks,Math.max(0,time-(mark.fullSince ?? time)));
-
+    if(marks.size) drawMarks(ctx,layoutMarks(plates,w/density,h/density),world.elapsedTime,density);
   }
 
   drawMapTerrain(ctx, camera, world) {
@@ -502,6 +486,7 @@ export class WorldRenderer {
     ctx.fillRect(x - 1 / sx, y - 1 / sy, (screenWidth + 2) / sx, height + 2 / sy);
     ctx.fillStyle = m.team === TEAMS.BLUE ? '#39a3ff' : '#f24b5c';
     ctx.fillRect(x, y, Math.round(screenWidth * Math.max(0, Math.min(1, m.hp / m.maxHp))) / sx, height);
+    return y;
   }
 
   drawStructureBar(ctx, world, s) {
@@ -520,6 +505,7 @@ export class WorldRenderer {
       ctx.textAlign = 'center';
       ctx.fillText('INVULNERABLE', s.x, y - 5);
     }
+    return y;
   }
 
   drawChampionBar(ctx, world, c) {
@@ -573,12 +559,6 @@ export class WorldRenderer {
 
     const frenzy = c.championId === 'ciara' && c.effects.find(effect => effect.type === 'frenzy');
     if (frenzy) drawFrenzyPetals(ctx, x + w, y + 16, frenzy.charges);
-    const blight = c.effects.find(e => e.type === 'blight');
-    if (blight) {
-      const petalWidth = frenzy ? frenzy.charges * 12 / ctx.getTransform().a : 0;
-      drawBlightMark(ctx, x + w - 7 - petalWidth, y + 32, blight.remaining);
-    }
-
     if(c.championId==='lesley' && c.ranks.R>0)drawTempoPlate(ctx,world,c,x+w,y+1);
 
     // Slayther R Execute Threshold Marker on enemy champion
@@ -616,20 +596,7 @@ export class WorldRenderer {
 
     if (c.conviction || c.verdict) drawJudgment(ctx,c,world.elapsedTime,x,y,w,stats.maxHp);
 
-    // Status Badges (Frostbite / Toxin)
-    this.drawStatusBadges(ctx, c, x, y + 17);
-  }
-
-  drawStatusBadges(ctx, unit, x, y) {
-    const frost = unit.effects.find((e) => e.type === 'frostbite');
-
-    if (frost) {
-      ctx.fillStyle = frost.isUnstable ? '#d9faff' : '#53c8ff';
-      ctx.font = 'bold 10px "Be Vietnam Pro", sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(frost.isUnstable ? '❄ UNSTABLE' : '❄ Frostbite', x, y + 8);
-    }
-
+    return y;
   }
 
   drawProjectiles(ctx, world) {

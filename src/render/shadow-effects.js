@@ -132,7 +132,6 @@ export function drawShadowProjectile(ctx,world,p,pose) {
 
 export function drawShadowStatus(ctx,world,u,height) {
   if (!u.alive) return;
-  const mark=u.effects?.find(e=>e.type==='kunaiMark');
   const time=world.elapsedTime;
   if(u.championId==='arin' && time>=(u.embraceReadyAt??0)) {
     ctx.save();ctx.translate(u.x+(Math.cos(u.facing)<0?-15:15),u.y-height*.47);
@@ -140,8 +139,10 @@ export function drawShadowStatus(ctx,world,u,height) {
     ctx.strokeStyle='#ecdfff';ctx.lineWidth=2;
     ctx.beginPath();ctx.arc(0,0,7,.3,4.6);ctx.stroke();flare(ctx,7,2,4,'#71ffce');ctx.restore();
   }
-  if (!mark) return;
-  ctx.save();ctx.translate(u.x+height*.24,u.y-height*.78);
+}
+
+export function drawKunaiMark(ctx,mark,time) {
+  ctx.save();
   const size=1+.06*Math.sin(time*8)+.38*Math.max(0,1-(3-mark.remaining)*6);
   ctx.scale(size,size);
   glow(ctx,0,0,25,'#ae29ff');

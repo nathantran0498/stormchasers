@@ -122,7 +122,7 @@ export function drawPoisonousRound(ctx, traveled, time) {
   ctx.restore();
 }
 
-function drawToxinSkull(ctx,x,y,size) {
+export function drawToxinSkull(ctx,x,y,size) {
   ctx.save();
   ctx.translate(x,y);
   ctx.scale(size/8,size/8);
