@@ -1,4 +1,5 @@
 import { createFountainDefenses, updateFountainDefenses } from './fountain.js';
+import { chooseBotRunes } from './bot-runes.js';
 import { equipRunes, updateRunes } from './runes.js';
 import { updateAscension } from './lucius.js';
 import { visibleTo } from '../engine/vision.js';
@@ -90,7 +91,12 @@ export class GameWorld {
     }
 
     // Headless scenarios and older saves can still opt out of the draft.
-    if (runes) for (const c of this.champions) equipRunes(c,c.isPlayer ? runes : null);
+    if (runes) {
+      for (const c of this.champions) {
+        const teammates = this.champions.filter(a=>a!==c && a.team===c.team);
+        equipRunes(c,c.isPlayer ? runes : chooseBotRunes(c.def,teammates.map(a=>a.def)));
+      }
+    }
 
     // Wave spawner state
     this.nextWaveTime = MINION_WAVE_CONFIG.initialDelay;

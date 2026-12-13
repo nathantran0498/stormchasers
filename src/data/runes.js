@@ -131,3 +131,21 @@ export function chooseMinor(page,side,key) {
   const [unused]=RUNES[page.primary].minors.find(([id])=>id!==a && id!==b);
   return {...page,minors:key===a?[unused,b,c]:key===b?[a,unused,c]:[b,key,c]};
 }
+
+// Flat values before mitigation, healing and shield modifiers. Shared with
+// the live HUD so that level, equipment and permanent stacks stay in sync.
+export const runeAmount = {
+  finisher: (c,s)=>12+6*(c.level-1)+.15*s.attackDamage+.125*s.abilityPower+2*c.runes.charges,
+  echo: (c,s)=>20+.15*s.abilityPower,
+  iron: (c,s)=>s.maxHp*.03,
+  oath: (c,s)=>.04*s.maxHp,
+  siege: (c,s)=>50+.04*s.maxHp,
+  changer: (c,s)=>.06*(s.maxHp-c.hp),
+  sustain: (c,s)=>3+(c.level-1)+.02*(s.maxHp-c.hp),
+  clarity: (c,s)=>.075*(s.maxMana-c.mana),
+};
+
+export function runeRemaining(page,key,now) {
+  const left=(page.ready[key] ?? 0)-now;
+  return left>1e-9 ? left : 0;
+}

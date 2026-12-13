@@ -1,4 +1,5 @@
-import { RUNES } from '../data/runes.js';
+import { RUNES, runeRemaining } from '../data/runes.js';
+import { runeTime } from './rune-hud.js';
 import { runeIcon } from './rune-picker.js';
 import { getAbilityIcon } from '../../assets/icons/ability-icons.js';
 import { equipment } from '../data/equipment.js';
@@ -97,8 +98,22 @@ const details = {
 // Include states whose lifetime belongs to a champion or item rather than effects[].
 export function playerStatuses(world) {
   const p=world.player, now=world.elapsedTime;
-  if (!p?.alive) return [];
   const list=[];
+  // Minor cooldowns persist through death and are separate from any active buff.
+  const page=p?.runes;
+  if (page) for (const path of [page.primary,page.secondary]) {
+    RUNES[path].minors.forEach(([id,name,text],index)=>{
+      if (!page.active[id]) return;
+      const remaining=runeRemaining(page,id,now);
+      if (remaining) list.push({
+        key:'runeCooldown/'+id, type:'runeCooldown', minor:id, rune:path, negative:true,
+        title:name, source:p.name+' · Self', detail:text, remaining,
+        origin:RUNES[path].name+' · Cooldown', numeral:['I','II','III'][index],
+        count:runeTime(remaining,1)
+      });
+    });
+  }
+  if (!p?.alive) return list;
   function add(e) {
     if (e.remaining<=0) return;
     const negative=hostile.has(e.type);
@@ -183,6 +198,10 @@ export class StatusStrip {
         node.className='hud-status';
         node.tabIndex=0;
         node.dataset.effect=e.type;
+        if (e.minor) {
+          node.dataset.minor=e.minor;
+          node.dataset.numeral=e.numeral;
+        }
         node.setAttribute('role','img');
         node.innerHTML='<b></b><span class="hud-status-tip" role="tooltip"><strong></strong><small></small><span></span><em></em></span>';
         if (e.rune) node.insertAdjacentHTML('afterbegin',runeIcon(e.rune));
@@ -196,7 +215,7 @@ export class StatusStrip {
         this.groups[Number(e.negative)].append(node);
         this.nodes.set(e.key,node);
       }
-      const time=Number.isFinite(e.remaining)?(Math.ceil(e.remaining*10)/10).toFixed(1)+'s':'';
+      const time=Number.isFinite(e.remaining)?runeTime(e.remaining,Infinity)+'s':'';
       const summary=[e.title,e.origin!==e.title && e.origin,e.source,e.detail,e.count,time].filter(Boolean).join(' · ');
       if (node.getAttribute('aria-label')===summary) continue;
       node.setAttribute('aria-label',summary);

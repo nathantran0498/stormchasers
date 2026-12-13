@@ -525,13 +525,13 @@
 .hud-wallet { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-top: 4px; font-size: 11px; color: #ebca78; white-space: nowrap; }
 #hud-recall { font: inherit; font-size: 10px; color: #d4eff0; background: #142c33; border: 1px solid #567079; border-radius: 3px; padding: 3px; }
 @media (max-width: 600px) {
-  .hud-bottom-center { max-width: 99vw; box-sizing: border-box; gap: 4px; padding: 5px; }
+  .hud-bottom-center { width:max-content; max-width:calc(98vw / var(--deck-scale)); box-sizing: border-box; gap: 4px; padding: 5px; }
   .hud-equipment { padding-left: 3px; }
   .hud-slots button { min-width: 22px; height: 24px; }
   .hud-wallet { flex-wrap: wrap; gap: 1px; }
 }
 
-.match-board { position: fixed; top: 38%; left: 50%; transform: translate(-50%,-50%); z-index: 38; width: min(650px, 94vw); box-sizing: border-box; padding: 15px 20px; border: 1px solid #bba174; border-radius: 10px 3px; box-shadow: 0 10px 40px #0009; background: linear-gradient(135deg,#193137fa,#0c141bf7); color: #f5ead4; }
+.match-board { position: fixed; top: 43%; left: 50%; transform: translate(-50%,-50%); z-index: 38; width: min(735px, 96vw); box-sizing: border-box; padding: 15px 20px; border: 1px solid #bba174; border-radius: 10px 3px; box-shadow: 0 10px 40px #0009; background: linear-gradient(135deg,#193137fa,#0c141bf7); color: #f5ead4; }
 .match-board h2 { font-size: 18px; margin: 0 0 12px; color: #ead19d; }
 .match-board table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
 .match-board td, .match-board th { padding: 9px 4px; border-top: 1px solid #75684c70; }
@@ -548,8 +548,10 @@
 .board-team.red { --team-accent: #ff9c98; background: linear-gradient(95deg,#6832368c,transparent); margin-top: 12px; }
 .board-team h3 { padding: 6px 4px; margin: 0; font-size: 13px; color: var(--team-accent); }
 .board-team table { table-layout: fixed; }
-.board-team thead th:first-child { width: 37%; }
-.board-team thead th:last-child { width: 34%; }
+.board-team thead th:first-child { width: 32%; }
+.board-team thead th:nth-child(2) { width: 14%; }
+.board-team thead th:nth-child(4) { width: 7%; }
+.board-team thead th:last-child { width: 32%; }
 
 .hud-equipment { position: relative; }
 .hud-item-cell > button { width: 100%; display: block; }
@@ -702,4 +704,119 @@
   background: #091422;
   font: 700 12px/15px Arial,sans-serif;
   text-align: center;
+}
+
+/* The same two sigils appear in draft order on the deck and scoreboard. */
+.hud-runes:not(:empty) { display:grid; justify-items:center; gap:8px; }
+.hud-runes:empty { display:none; }
+.board-runes { display:flex; align-items:center; gap:7px; }
+.match-rune {
+  --size: 49px;
+  position:relative;
+  display:grid;
+  place-items:center;
+  flex:none;
+  width:var(--size);
+  height:var(--size);
+  background:#081723;
+  box-shadow:0 0 0 1px #060f16, 0 0 0 2px #c4ac75, 0 2px 7px #000b;
+  border-radius:50%;
+  pointer-events:auto;
+  cursor:help;
+}
+.match-rune + .match-rune { --size:41px; box-shadow:0 0 0 1px #06111a,0 0 0 2px #728b98; }
+.match-rune .rune-sigil { width:100%; height:100%; }
+.board-runes .match-rune { --size:30px; }
+.board-runes .match-rune + .match-rune { --size:25px; }
+.rune-clock:not(:empty) {
+  position:absolute; inset:0;
+  display:grid; place-items:center;
+  border-radius:50%; background:#030918ad; color:white;
+  font-size:calc(var(--size) * .39);
+  font-variant-numeric:tabular-nums;
+  text-shadow:0 1px 3px black;
+}
+.rune-count:not(:empty) {
+  position:absolute; right:-4px; bottom:-3px; padding:0 4px;
+  border:1px solid var(--accent); color:white; font-size:15px;
+  background:#071421; border-radius:4px;
+}
+.match-rune:is(:hover,:focus-visible) {
+  z-index:12; outline:2px solid var(--accent); outline-offset:2px;
+}
+.rune-tip {
+  display:none; position:absolute; bottom:calc(100% + 12px); left:0;
+  width:min(290px,70vw); box-sizing:border-box; padding:13px 15px;
+  border:1px solid #847049; border-top:2px solid var(--accent); border-radius:9px 3px;
+  background:linear-gradient(145deg,#162936,#070e19f9);
+  box-shadow:0 6px 22px #000b;
+  pointer-events:none; color:#d1dce4; font-size:12px; line-height:1.5;
+  font-weight:400; text-align:left;
+}
+.match-rune:is(:hover,:focus-visible) .rune-tip { display:grid; gap:5px; }
+.rune-tip small { color:#c0c3bb; text-transform:uppercase; font-weight:700; letter-spacing:.09em; }
+.rune-tip strong { color:var(--accent); font-size:16px; }
+.rune-tip .rune-now { color:white; font-size:13px; }
+.rune-bonus { border-top:1px solid #405059; padding-top:6px; margin-top:3px; }
+.rune-bonus b { color:#ffdfa7; }
+.rune-bonus em:not(:empty) { display:block; color:var(--accent); font-style:normal; font-weight:700; }
+.hud-runes .rune-tip {
+  bottom:calc(100% + 80px); left:-112px;
+  transform-origin:left bottom; transform:scale(calc(1 / var(--deck-scale)));
+}
+.hud-runes .match-rune + .match-rune .rune-tip { bottom:calc(100% + 137px); }
+.board-runes .rune-tip { left:50%; transform:translateX(-45%); }
+.blue .board-runes .rune-tip { bottom:auto; top:calc(100% + 9px); }
+.hud-status[data-minor]::after {
+  content:attr(data-numeral); top:-6px; left:-6px; width:auto; right:auto; bottom:auto;
+  height:13px; padding:0 2px; border-radius:3px; font:700 11px/13px "Be Vietnam Pro",sans-serif;
+}
+.hud-status[data-minor] b:not(:empty) { font-size:16px; padding:0 2px; }
+@media(max-height:740px) {
+  .match-board td,.match-board th { padding-block:5px; }
+  .match-board h2 { margin-bottom:5px; }
+}
+@media(max-height:610px) {
+  .match-board { top:50%; padding-block:5px; }
+  .match-board td,.match-board th { padding-block:2px; }
+  .board-champion img { width:30px; height:30px; }
+}
+@media(max-width:730px) {
+  .match-board { padding-inline:8px; font-size:12px; }
+  .match-board td,.match-board th { padding-inline:2px; }
+  .board-items { gap:2px; }
+  .board-runes { gap:5px; }
+  .board-runes .match-rune { --size:24px; }
+  .board-runes .match-rune + .match-rune { --size:20px; }
+  .board-team { padding-inline:3px; }
+  .board-champion small { font-size:9px; }
+  .hud-runes .match-rune { --size:39px; }
+  .hud-runes .match-rune + .match-rune { --size:35px; }
+}
+@media(max-width:540px) {
+  .match-board { font-size:10px; }
+  .match-board thead th { font-size:9px; }
+  .board-team thead th:first-child { width:28%; }
+  .board-team thead th:nth-child(2) { width:16%; }
+  .board-team thead th:last-child { width:34%; }
+  .board-champion { gap:3px; }
+  .board-champion img { width:19px; height:19px; }
+  .board-champion small { font-size:8px; }
+  .board-runes .match-rune { --size:20px; }
+  .board-runes .match-rune + .match-rune { --size:17px; }
+  .board-items > span { width:4vw; }
+  .board-items { gap:1px; }
+  .hud-runes .rune-tip { left:-130px; }
+  .board-runes .rune-tip { transform:translateX(-40%); }
+}
+@media(max-width:365px) {
+  .hud-bottom-center { --deck-scale:.59; }
+  .board-runes { gap:4px; }
+  .board-runes .match-rune { --size:17px; }
+  .board-runes .match-rune + .match-rune { --size:15px; }
+  .board-champion img { display:none; }
+}
+@media(max-height:550px) {
+  .rune-tip { font-size:11px; padding:8px 10px; }
+  .match-rune:is(:hover,:focus-visible) .rune-tip { gap:2px; }
 }

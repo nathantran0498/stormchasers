@@ -38,7 +38,7 @@ const cache = new WeakMap();
 export function botProfile(def) {
   if (cache.has(def)) return cache.get(def);
   const build = Object.hasOwn(profiles,def.ai?.build) ? def.ai.build : defaultBuild(def);
-  const profile = {...profiles[build]};
+  const profile = {...profiles[build], build};
   if (!def.stats.maxMana && profile.boots==='clarity') profile.boots='nullmagic';
   const poke = Object.values(def.ai?.skills ?? {}).some(rule=>rule?.purpose==='poke');
   const style = def.ai?.lane ?? (poke || def.attackType==='ranged' ? 'poke' : 'farm');

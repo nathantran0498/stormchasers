@@ -1,5 +1,6 @@
 import { RUNES } from '../data/runes.js';
 import { runeIcon } from './rune-picker.js';
+import { RuneHud, runePair } from './rune-hud.js';
 import { StatusStrip } from './status-strip.js';
 import { passiveCooldown, showCooldown } from './ability-cooldown.js';
 /**
@@ -65,6 +66,7 @@ export class HudUI {
 
     this.buildShell();
     this.statusStrip = new StatusStrip(this.root);
+    this.runeHud = new RuneHud(this.root.querySelector('.hud-runes'));
     this.announcer = new BattleAnnouncerUI(this.root.querySelector('#battle-announcer'));
   }
 
@@ -91,7 +93,7 @@ export class HudUI {
         <h2>Scoreboard</h2>
         ${['blue', 'red'].map(team => `<section class="board-team ${team}">
           <h3>${team === 'blue' ? 'Blue Team' : 'Red Team'}</h3>
-          <table><thead><tr><th>Champion</th><th>K/D/A</th><th>CS</th><th>Equipment</th></tr></thead><tbody data-roster="${team}"></tbody></table>
+          <table><thead><tr><th>Champion</th><th>Runes</th><th>K/D/A</th><th>CS</th><th>Equipment</th></tr></thead><tbody data-roster="${team}"></tbody></table>
         </section>`).join('')}
       </section>
       <div class="battle-announcer hidden" id="battle-announcer" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -124,10 +126,11 @@ export class HudUI {
           <div class="hud-xp-bar"><div class="hud-xp-fill" id="hud-xp-fill"></div></div>
         </div>
 
+        <div class="hud-runes" role="group" aria-label="Your runes"></div>
         <div class="hud-center-deck">
           <div class="hud-status-strip">
             <div class="hud-buffs" role="group" aria-label="Beneficial effects"></div>
-            <div class="hud-debuffs" role="group" aria-label="Harmful effects"></div>
+            <div class="hud-debuffs" role="group" aria-label="Harmful effects and minor rune cooldowns"></div>
           </div>
           <div class="hud-skill-points hidden" id="hud-skill-points"></div>
           <div class="hud-abilities-row" id="hud-abilities-row"></div>
@@ -168,7 +171,8 @@ export class HudUI {
     const board = this.root.querySelector('.match-board');
     if (board.classList.contains('hidden')) return;
     const signature = JSON.stringify(world.champions.map(c =>
-      [c.id, c.championId, c.level, c.kills, c.deaths, c.assists, c.cs, c.inventory, c.alive]));
+      [c.id, c.championId, c.level, c.kills, c.deaths, c.assists, c.cs, c.inventory, c.alive,
+        c.runes?.primary, c.runes?.secondary, c.runes?.minors]));
     if (signature === this.scoreSignature) return;
     this.scoreSignature = signature;
     const championRow = c => {
@@ -179,6 +183,7 @@ export class HudUI {
       }).join('');
       return `<tr class="${c.team}"><th scope="row"><div class="board-champion"><img alt="" src="${escapeHtml(getChampionAsset(c.championId).portrait)}">
         <div>${escapeHtml(c.name)}<small>Lv. ${c.level} · ${escapeHtml(c.def.title)}</small></div></div></th>
+        <td><div class="board-runes">${runePair(c.runes)}</div></td>
         <td>${c.kills}/${c.deaths}/${c.assists ?? 0}</td><td>${c.cs}</td><td><div class="board-items">${slots}</div></td></tr>`;
     };
     for (const roster of board.querySelectorAll('[data-roster]')) {
@@ -198,6 +203,8 @@ export class HudUI {
     this.lastBoundChampId = null;
     this.lastRecap = null;
     this.statusStrip.clear();
+    this.runeHud.clear();
+    this.scoreSignature = null;
     this.announcer.reset();
     this.root.classList.add('hidden');
   }
@@ -308,6 +315,7 @@ export class HudUI {
     }
 
     const stats = computeUnitStats(player);
+    this.runeHud.update(player, stats, world.elapsedTime);
 
     for (const button of this.root.querySelectorAll('[data-item-slot]')) {
       const key = player.inventory[Number(button.dataset.itemSlot)] ?? '';

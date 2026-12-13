@@ -1,5 +1,5 @@
 import { distSq } from './math.js';
-import { RUNES, recommendedRunes, validRunes } from '../data/runes.js';
+import { RUNES, runeAmount, runeRemaining, recommendedRunes, validRunes } from '../data/runes.js';
 import { applyTimedEffect, hasStatus } from './status-effects.js';
 import { computeUnitStats } from './stats.js';
 
@@ -17,7 +17,7 @@ export function equipRunes(unit,page) {
 }
 
 function ready(r,key,now) {
-  return r.active[key] && (r.ready[key] ?? 0)<=now+1e-9;
+  return r.active[key] && !runeRemaining(r,key,now);
 }
 
 // Only successful releases start a new area hit list. Delayed hits from a
@@ -64,7 +64,7 @@ function attackRunes(world,c,target,stats,heal) {
   const r=c.runes, now=world.elapsedTime;
   if (target.kind!=='structure' && ready(r,'sustain',now)) {
     r.ready.sustain=now+12;
-    heal(world,c,3+(c.level-1)+.02*(stats.maxHp-c.hp));
+    heal(world,c,runeAmount.sustain(c,stats));
   }
   if (target.kind!=='champion') {
     delete r.chain;
@@ -107,7 +107,7 @@ export function damageRunes(world,c,target,stats,defense,options,healthBefore,he
       hits.push(target.id);
       if (hits.length===2 && ready(r,'changer',now)) {
         r.ready.changer=now+RUNES.changer.cooldown;
-        heal(world,c,.06*(stats.maxHp-c.hp));
+        heal(world,c,runeAmount.changer(c,stats));
         applyTimedEffect(c,{type:'gamechanger',remaining:3,rune:'changer'},c);
       }
     }
@@ -116,7 +116,7 @@ export function damageRunes(world,c,target,stats,defense,options,healthBefore,he
     ? championHits(world,c,target,stats,options,healthBefore-target.hp,heal) : null;
   if ((target.kind==='champion'||target.kind==='minion') && healthBefore<.35*defense.maxHp &&
       ready(r,'finisher',now)) {
-    const amount=12+6*(c.level-1)+.15*stats.attackDamage+.125*stats.abilityPower+2*r.charges;
+    const amount=runeAmount.finisher(c,stats);
     r.charges++;
     r.ready.finisher=now+RUNES.finisher.cooldown;
     const finisher={key:'finisher',amount,type:stats.abilityPower>stats.attackDamage?'magic':'physical'};
@@ -137,9 +137,9 @@ export function runeKill(world,c,victim) {
   if (victim.minionType==='siege' && c.runes.active.salvage) c.gold+=2;
   if (victim.kind==='minion' && c.runes.active.bounty && c.cs%4===0) c.gold+=3;
   if (ready(c.runes,'clarity',world.elapsedTime)) {
-    const {maxMana}=computeUnitStats(c);
-    if (maxMana>0) {
-      c.mana+=.075*(maxMana-c.mana);
+    const stats=computeUnitStats(c);
+    if (stats.maxMana>0) {
+      c.mana+=runeAmount.clarity(c,stats);
       c.runes.ready.clarity=world.elapsedTime+20;
     }
   }
@@ -151,7 +151,7 @@ function protectAlly(world,target,defense) {
     if (ally===target || ally.team!==target.team || !ally.alive || !ally.runes ||
         !ready(ally.runes,'oath',world.elapsedTime) || distSq(ally,target)>325**2) continue;
     ally.runes.ready.oath=world.elapsedTime+RUNES.oath.cooldown;
-    const amount=.04*computeUnitStats(ally).maxHp;
+    const amount=runeAmount.oath(ally,computeUnitStats(ally));
     for (const unit of [ally,target]) {
       applyTimedEffect(unit,{type:'oathShield',rune:'oath',remaining:2.5,tag:ally.id,
         beneficial:true,shieldAgainst:'all',amount},ally);
@@ -196,7 +196,7 @@ function championHits(world,c,target,stats,options,dealt,heal) {
     if (last && last.slot!==slot && now-last.time<=4+1e-9) {
       r.echoHits={};
       r.ready.echo=now+RUNES.echo.cooldown;
-      return {key:'echo',amount:20+.15*stats.abilityPower,type:'magic'};
+      return {key:'echo',amount:runeAmount.echo(c,stats),type:'magic'};
     }
     r.echoHits[target.id]={slot,time:now};
   }
@@ -228,7 +228,7 @@ export function updateRunes(world,damage) {
     r.hardControl=false;
     if (r.ironEnd<=now+1e-9) {
       delete r.ironEnd;
-      const amount=computeUnitStats(c).maxHp*.03;
+      const amount=runeAmount.iron(c,computeUnitStats(c));
       for (const foe of world.getEnemiesOf(c.team)) {
         if (foe.kind!=='structure' && distSq(foe,c)<=225**2)
           damage(world,c,foe,amount,'magic',{rune:true,slot:'iron'});

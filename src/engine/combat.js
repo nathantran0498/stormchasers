@@ -1,4 +1,4 @@
-import { RUNES } from '../data/runes.js';
+import { RUNES, runeAmount } from '../data/runes.js';
 import { damageRunes, outgoingMultiplier, runeKill, runeTakedown } from './runes.js';
 import { contractDamage, luciusEvent } from './lucius.js';
 import { recordIncomingDamage } from './bot-shop.js';
@@ -245,7 +245,7 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
   }
   if (onHit && attacker?.runes?.active.harvest && target.kind==='minion') rawAmount+=5;
   if (onHit && target.structureKind==='turret' && attacker?.runes?.siegeTarget===target.id) {
-    rawAmount+=50+.04*attackerStats.maxHp;
+    rawAmount+=runeAmount.siege(attacker,attackerStats);
     attacker.runes.ready.siege=world.elapsedTime+RUNES.siege.cooldown;
     delete attacker.runes.siegeTarget;
     delete attacker.runes.charging;
