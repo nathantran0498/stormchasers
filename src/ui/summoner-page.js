@@ -6,7 +6,8 @@ import { escapeHtml as h } from './html.js';
 export function summonerPage(save,avatarSource,avatars) {
   const {profile,xp,games,wins,history}=save;
   const level=summonerLevel(xp), current=xp%XP_PER_LEVEL;
-  const art=getChampionAsset(profile.avatar==='emblem'?'annalita':profile.avatar).splash;
+  const asset=getChampionAsset(profile.avatar==='emblem'?'annalita':profile.avatar);
+  const art=asset.banner ?? asset.splash;
   const missions=save.missions.map(m=>{
     const [,name,description,goal,reward]=MISSIONS[m.id];
     return `<article><div class="su-line"><strong>${name}</strong><b>+${reward} XP</b></div><p>${description}</p><div class="su-meter"><progress value="${m.progress}" max="${goal}" aria-label="${name}"></progress><small>${m.progress.toLocaleString('en-US')} / ${goal.toLocaleString('en-US')}</small></div></article>`;

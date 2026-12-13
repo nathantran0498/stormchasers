@@ -138,11 +138,30 @@ export function drawSheetCell(ctx, image, column, row, columns, rows, width, hei
 // Keep each reference bust at native resolution, including on high-DPI displays.
 export async function createChampionPortrait(column) {
   const image = await PORTRAIT_SHEET.ready;
+  const width = image.naturalWidth / 2;
+  return portraitRegion(image, column * width, 0, width, image.naturalHeight);
+}
+
+// The eyes are centered at (874, 138) in the 1672 × 941 splash.
+// Keep the chin inside the circular mask, with extra room for larger cards.
+export async function prepareMeikoPortraits(asset) {
+  const splash = new Image();
+  splash.src = asset.splash;
+  await splash.decode();
+  const [portrait, card, banner] = await Promise.all([
+    portraitRegion(splash, 768, 38, 212, 212),
+    portraitRegion(splash, 644, 0, 460, 460),
+    portraitRegion(splash, 394, 0, 960, 320),
+  ]);
+  Object.assign(asset, {portrait, card, banner});
+}
+
+async function portraitRegion(image, x, y, width, height) {
   const canvas = document.createElement('canvas');
-  canvas.width = image.naturalWidth / 2;
-  canvas.height = image.naturalHeight;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d');
-  ctx.drawImage(image, column * canvas.width, 0, canvas.width, canvas.height,
+  ctx.drawImage(image, x, y, canvas.width, canvas.height,
     0, 0, canvas.width, canvas.height);
   const blob = await new Promise((resolve, reject) => canvas.toBlob(
     value => value ? resolve(value) : reject(new Error('Could not prepare champion portrait')),
