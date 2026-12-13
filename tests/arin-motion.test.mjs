@@ -33,7 +33,7 @@ test('Arin reaches contact on attack and spell release, never during windup', ()
   for (const [action, contact] of [['attack',40],['Q',59],['W',82],['E',100],['R',120]]) {
     const w = scene(), c = w.player;
     if (action === 'attack') assert.ok(tryBasicAttack(w,c,w.enemyBot));
-    else assert.ok(castAbility(w,c,action,action === 'R' ? {targetId:w.enemyBot.id} : {x:c.x+400,y:c.y}).ok);
+    else assert.ok(castAbility(w,c,action,action === 'Q' || action === 'R' ? {targetId:w.enemyBot.id} : {x:c.x+400,y:c.y}).ok);
     const state = {}, row = rows[action];
     const poses = new Set();
     for (let i=0;i<100;i++) {

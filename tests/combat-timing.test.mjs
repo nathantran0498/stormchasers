@@ -370,7 +370,7 @@ test('activated basic attack buffs reset the recovery timer only on successful r
 });
 
 test('basic attacks and unit spells check range only when starting the windup', () => {
-  for (const [hero, slot] of [['slayther'], ['reeva'], ['verosa','Q'], ['annalita','R'], ['reeva','Q'], ['arin','R']]) {
+  for (const [hero, slot] of [['slayther'], ['reeva'], ['verosa','Q'], ['annalita','R'], ['reeva','Q'], ['arin','Q'], ['arin','R']]) {
     const world = setup(hero, 385);
     const {player, enemyBot:target} = world;
     const start = () => slot ? castAbility(world, player, slot, {targetId:target.id}).ok :

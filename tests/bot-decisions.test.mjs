@@ -135,7 +135,7 @@ test('Barnard protects and cleanses teammates without nearby enemies in 3v3',()=
 });
 
 test('a first-contact skill waits for a clear line, while Barnard Q passes through minions',()=>{
-  for(const champion of ['barnard',{...getChampionDef('arin'),
+  for(const champion of ['barnard',{...getChampionDef('freya'),
       ai:{skills:{Q:{purpose:'poke',collision:'first'}}}}]){
     const {world,bot,decide,lane}=setup(champion);
     lane();

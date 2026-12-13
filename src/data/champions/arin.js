@@ -19,8 +19,8 @@ export const ARIN = {
   abilities: {
     P: {slot:'P', id:'darkness_embrace', name:"Darkness' Embrace", cooldown:[30,25,20,15],
       description:'Her next attack or spell hit restores health, increasing with her missing health.'},
-    Q: {...spell('Q','Dark Kunai',direction,300,.25,[9,8,7,6,5],[40,45,50,55,60],[50,75,100,125,150],
-      'Throws a kunai that marks the first enemy hit. A follow-up hit detonates the mark for magic damage and grants movement speed.'),
+    Q: {...spell('Q','Dark Kunai',TARGET_TYPES.UNIT_ENEMY,300,.25,[9,8,7,6,5],[40,45,50,55,60],[50,75,100,125,150],
+      'Throws a kunai at a chosen enemy, dealing magic damage and marking them. A follow-up hit detonates the mark for magic damage and grants movement speed.'),
       projectileSpeed:880, projectileRadius:9, apRatio:.45, empoweredBaseDamage:[70,105,140,175,210], empoweredApRatio:.6, speedBonus:[.1,.15,.2,.25,.3]},
     W: {...spell('W','Kama Chain',direction,325,.67,[16,15,14,13,12],[65,70,75,80,85],[60,90,120,150,180],
       'Throws a chain that deals magic damage to the first enemy hit, pulls them toward Arin and slows them.'), apRatio:.575, projectileSpeed:720, projectileRadius:12},

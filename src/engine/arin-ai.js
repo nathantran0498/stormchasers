@@ -18,8 +18,8 @@ function targetVelocity(bot, target, now) {
   return {x:delta.x*speed,y:delta.y*speed};
 }
 
-function clearAim(enemies, bot, origin, target, velocity, slot) {
-  const ab = bot.def.abilities[slot];
+function chainAim(enemies, bot, origin, target, velocity) {
+  const ab = bot.def.abilities.W;
   const delay = ab.castTime + dist(origin,target)/ab.projectileSpeed;
   const aim = {x:target.x+velocity.x*delay,y:target.y+velocity.y*delay};
   const dir = normalize(aim.x-origin.x,aim.y-origin.y);
@@ -111,22 +111,26 @@ export function playArinTrade(world, bot, enemy, stats, towers, move, retreating
   if (!mark && heal>0 && missing>stats.maxHp*.2 && enemies.some(m=>m.kind==='minion' &&
       dist(m,bot)<=stats.attackRange && m.hp<=calculateMitigatedDamage(stats.attackDamage,'physical',computeUnitStats(m),stats))) return false;
 
-  let blocked;
+  let chainBlocked = false;
   const pull = normalize(bot.x-enemy.x,bot.y-enemy.y);
   const pullLength = Math.min(100,Math.max(0,distance-bot.radius-enemy.radius));
   const pulled = {x:enemy.x+pull.x*pullLength,y:enemy.y+pull.y*pullLength};
   const pullIntoTower = world.structures.some(t=>t.alive && t.team===bot.team && t.structureKind==='turret' &&
     dist(t,enemy)>t.attackRange && dist(t,pulled)<=t.attackRange);
   for (const slot of mark || pullIntoTower ? ['W','Q'] : ['Q','W']) {
-    if (distance>ab[slot].range || !canCastAbility(world,bot,slot).ok) continue;
-    const aim = clearAim(enemies,bot,bot,enemy,velocity,slot);
-    if (aim) return castAbility(world,bot,slot,aim).ok;
-    blocked = slot;
+    if (slot==='Q') {
+      if (castAbility(world,bot,'Q',{targetId:enemy.id}).ok) return true;
+      continue;
+    }
+    if (distance>ab.W.range || !canCastAbility(world,bot,'W').ok) continue;
+    const aim = chainAim(enemies,bot,bot,enemy,velocity);
+    if (aim) return castAbility(world,bot,'W',aim).ok;
+    chainBlocked = true;
   }
-  if (blocked) {
+  if (chainBlocked) {
     const offsets = [-1,1].map(sign=>getMovementDestination(world,bot,
       bot.x-dir.y*90*sign, bot.y+dir.x*90*sign)).sort((a,b)=>dist(a,home)-dist(b,home));
-    const flank = offsets.find(p=>safeLanding(world,bot,p,enemy,stats,towers,false) && clearAim(enemies,bot,p,enemy,velocity,blocked));
+    const flank = offsets.find(p=>safeLanding(world,bot,p,enemy,stats,towers,false) && chainAim(enemies,bot,p,enemy,velocity));
     if (flank) { move(flank); return true; }
     return false;
   }

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createMinion } from '../src/engine/entities.js';
+import { InputController } from '../src/input/input-controller.js';
 import { GameWorld } from '../src/engine/game-world.js';
 import { castAbility, updateAbilityCasts, onAbilityProjectileHit } from '../src/engine/ability-system.js';
 import { dealDamage, updateProjectiles, tryBasicAttack } from '../src/engine/combat.js';
@@ -16,13 +18,63 @@ function setup() {
 }
 function release(w,slot) {
   const a=w.player, e=w.enemyBot;
-  const payload=slot==='R' ? {targetId:e.id} : {x:e.x,y:e.y};
+  const payload=slot==='Q' || slot==='R' ? {targetId:e.id} : {x:e.x,y:e.y};
   assert.equal(castAbility(w,a,slot,payload).ok,true);
   w.elapsedTime+=a.def.abilities[slot].castTime;
   updateAbilityCasts(w);
 }
 
-test('Dark Kunai stops at first contact, heals once and detonates only on a follow-up',()=>{
+test('Dark Kunai requires a visible enemy and accepts a selected minion instead of a ground point',()=>{
+  const w=setup(), a=w.player, mana=a.mana;
+  const input=Object.create(InputController.prototype);
+  input.onHudDirty=()=>{};
+  const ground={x:a.x,y:a.y+120};
+  input.executeCastAtWorldPoint(w,'Q',ground);
+  assert.equal(castAbility(w,a,'Q',ground).ok,false);
+  assert.equal(castAbility(w,a,'Q',{targetId:a.id}).ok,false);
+  w.enemyBot.effects.push({type:'invisible',remaining:1});
+  assert.equal(castAbility(w,a,'Q',{targetId:w.enemyBot.id}).ok,false);
+  assert.equal(a.mana,mana);
+  assert.equal(a.cooldowns.Q,0);
+  const m=createMinion('melee','red');
+  Object.assign(m,{x:a.x+300,y:a.y});
+  w.minions.push(m);
+  w.selectedTargetId=m.id;
+  input.executeCastAtWorldPoint(w,'Q',ground);
+  assert.equal(a.pendingAction.payload.targetId,m.id);
+  w.elapsedTime=.25;
+  updateAbilityCasts(w);
+  w.elapsedTime+=.4;
+  updateProjectiles(w,.4,onAbilityProjectileHit);
+  assert.ok(m.effects.some(e=>e.type==='kunaiMark'));
+});
+
+test('Dark Kunai follows the enemy under the cursor past blockers and changes direction in flight',()=>{
+  const w=setup(), a=w.player, enemy=w.enemyBot;
+  const m=createMinion('melee','red');
+  Object.assign(m,{x:a.x+95,y:a.y});
+  w.minions.push(m);
+  w.selectedTargetId=m.id;
+  enemy.x=a.x+280;
+  const input=Object.create(InputController.prototype);
+  input.onHudDirty=()=>{};
+  input.executeCastAtWorldPoint(w,'Q',enemy);
+  assert.equal(a.pendingAction.payload.targetId,enemy.id);
+  w.elapsedTime=.25;
+  updateAbilityCasts(w);
+  w.elapsedTime+=.15;
+  updateProjectiles(w,.15,onAbilityProjectileHit);
+  assert.equal(w.projectiles[0].targetId,enemy.id);
+  assert.ok(w.projectiles[0].x>m.x);
+  enemy.y+=180;
+  w.elapsedTime+=.4;
+  updateProjectiles(w,.4,onAbilityProjectileHit);
+  assert.equal(w.projectiles.length,0);
+  assert.ok(enemy.effects.some(e=>e.type==='kunaiMark'));
+  assert.ok(!m.effects.some(e=>e.type==='kunaiMark'));
+});
+
+test('Dark Kunai retains its target across a save, heals once and detonates only on a follow-up',()=>{
   let w=setup();
   w.player.hp-=100;
   release(w,'Q');

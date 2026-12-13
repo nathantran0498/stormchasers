@@ -57,17 +57,20 @@ export function imminentPerilDamage(unit, rank, missingHp, stats) {
 
 export function castArin(world, unit, slot, rank, payload) {
   const ab = unit.def.abilities[slot];
-  const target = slot === 'R' ? world.findUnitById(payload.targetId) : payload;
+  const target = slot === 'Q' || slot === 'R' ? world.findUnitById(payload.targetId) : payload;
+  if (!target) return;
   const aim = normalize((target.x ?? unit.x)-unit.x, (target.y ?? unit.y)-unit.y);
   const dir = aim.len ? aim : {x:Math.cos(unit.facing), y:Math.sin(unit.facing)};
   if (slot === 'Q' || slot === 'W') {
     const values = getAbilityValues(unit,slot,rank);
     const launchFacing = Math.atan2(dir.y,dir.x);
     unit.visualEvent.shotFacing = launchFacing;
-    world.projectiles.push(createProjectile({launchFacing, kind:'skillshot', abilityKey:'arin_'+slot, ownerId:unit.id,
+    const flight = slot === 'Q' ? {kind:'targetedAbility',targetId:target.id}
+      : {kind:'skillshot',vx:dir.x,vy:dir.y,maxRange:ab.range};
+    world.projectiles.push(createProjectile({...flight, launchFacing, abilityKey:'arin_'+slot, ownerId:unit.id,
       team:unit.team, rank, damage:values.damage, markDamage:values.empoweredDamage, spawnedAt:world.elapsedTime,
-      x:unit.x, y:unit.y, startX:unit.x, startY:unit.y, vx:dir.x, vy:dir.y,
-      speed:ab.projectileSpeed, radius:ab.projectileRadius, maxRange:ab.range}));
+      x:unit.x, y:unit.y, startX:unit.x, startY:unit.y,
+      speed:ab.projectileSpeed, radius:ab.projectileRadius}));
   } else if (slot === 'E') {
     const end = getMovementDestination(world,unit,unit.x+dir.x*ab.range,unit.y+dir.y*ab.range);
     unit.phantom = {x:unit.x,y:unit.y,fromX:unit.x,fromY:unit.y,toX:end.x,toY:end.y,start:world.elapsedTime};

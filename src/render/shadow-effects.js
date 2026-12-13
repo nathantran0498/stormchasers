@@ -96,13 +96,20 @@ export function drawShadowProjectile(ctx,world,p,pose) {
   const owner=world.champions.find(c=>c.id===p.ownerId);
   const side=Math.cos(p.launchFacing ?? Math.atan2(p.vy,p.vx))<0?-1:1;
   const [reach,height]=chain ? kamaHands[0] : kunaiHand;
-  const progress=Math.min(1,p.traveled/p.maxRange);
+  // Homing kunai use the live destination. The chain follows its original ray.
+  const target=p.targetId ? world.findUnitById(p.targetId) : null;
+  const travel=target ? Math.max(0,world.elapsedTime-p.spawnedAt)*p.speed : p.traveled;
+  const toX=target ? target.x-p.x : p.vx*p.maxRange;
+  const toY=target ? target.y-p.y : p.vy*p.maxRange;
+  const progress=target ? travel/Math.max(1,travel+Math.hypot(toX,toY)) : Math.min(1,travel/p.maxRange);
   const dx=side*reach*scale, dy=-height*scale;
-  const x=p.x+dx*(1-progress), y=p.y+(dy*(1-progress)-46*progress)/GROUND_Y_SCALE;
+  const impactHeight=target?.kind==='minion' ? 24 : 46;
+  const x=p.x+dx*(1-progress), y=p.y+(dy*(1-progress)-impactHeight*progress)/GROUND_Y_SCALE;
   ctx.save(); keepArtworkUpright(ctx,x,y); ctx.translate(x,y);
   if(chain && owner?.alive) chainToHand(ctx,owner,pose,x,y);
-  ctx.rotate(Math.atan2(p.vy*p.maxRange*GROUND_Y_SCALE-46-dy,p.vx*p.maxRange-dx));
-  const length=Math.min(chain?58:103,p.traveled+1);
+  const offset=target ? 1-progress : 1;
+  ctx.rotate(Math.atan2(toY*GROUND_Y_SCALE-(impactHeight+dy)*offset,toX-dx*offset));
+  const length=Math.min(chain?58:103,travel+1);
   const tail=ctx.createLinearGradient(-length,0,0,0);
   tail.addColorStop(0,'#6612ce00'); tail.addColorStop(.75,'#ae4affaa'); tail.addColorStop(1,'#fbdcff');
   for(const sign of [-1,1]) {

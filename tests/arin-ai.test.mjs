@@ -16,6 +16,17 @@ function setup(distance, ranks={}) {
 }
 const decide = w=>updateBotChampionsAI(w,.04);
 
+test('Arin targets the champion with Q through a minion wave',()=>{
+  const w=setup(230,{Q:1,W:1}), b=w.enemyBot;
+  const blocker=createMinion('melee','blue');
+  Object.assign(blocker,{x:b.x+100,y:b.y});
+  w.minions.push(blocker);
+  decide(w);
+  assert.equal(b.pendingAction?.slot,'Q');
+  assert.equal(b.pendingAction.payload.targetId,w.player.id);
+  assert.equal(b.cooldowns.W,0);
+});
+
 test('Arin holds a blocked chain and leads a moving champion when the lane clears',()=>{
   const w=setup(230,{W:1}), b=w.enemyBot;
   const blocker=createMinion('melee','blue');

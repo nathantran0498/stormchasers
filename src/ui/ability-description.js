@@ -61,7 +61,7 @@ export function describeAbility(champion, slot) {
     antares_E: () => `Gains a shield that absorbs ${damage(values.shield)} magic damage for 3s and blocks accompanying crowd control.`,
     antares_R: () => `Deals ${damage(values.damage)} magic damage and knocks enemies airborne for ${ability.airTime}s. On landing they are slowed by 30.0% for 1.5s.`,
     arin_P: () => `Her next attack or spell hit heals for ${15 + 5 * (champion.level - 1)} plus ${percent((3 + passiveTier(champion.level))/100)} of her missing health. Cooldown: ${ability.cooldown[passiveTier(champion.level)]}s.`,
-    arin_Q: () => `Deals ${damage(values.damage)} magic damage and marks the first enemy for 3s. Her next hit detonates the mark for ${damage(values.empoweredDamage)} additional magic damage and grants ${percent(ability.speedBonus[rankIndex])} movement speed for 2s.`,
+    arin_Q: () => `Deals ${damage(values.damage)} magic damage to the chosen enemy and marks them for 3s. Her next hit detonates the mark for ${damage(values.empoweredDamage)} additional magic damage and grants ${percent(ability.speedBonus[rankIndex])} movement speed for 2s.`,
     arin_W: () => `Deals ${damage(values.damage)} magic damage, pulls the first enemy toward Arin and slows them for 1s.`,
     arin_E: () => `Projects a phantom up to ${ability.range} units. Reactivate to swap with it and deal ${damage(values.damage)} magic damage along the path.`,
     arin_R: () => `Slices through one enemy champion, dealing ${damage(values.damage)} magic damage plus ${percent(ability.missingRatio[rankIndex])} of their missing health.`,
