@@ -1,3 +1,4 @@
+import { BUTCH } from './butch.js';
 import { MEIKO } from './meiko.js';
 import { LUCIUS } from './lucius.js';
 /**
@@ -17,6 +18,7 @@ import { SLAYTHER } from './slayther.js';
 import { REEVA } from './reeva.js';
 
 export const CHAMPIONS = {
+  butch:BUTCH,
   meiko:MEIKO,
   lucius:LUCIUS, freya:FREYA,
   azzann:AZZANN,
@@ -31,7 +33,7 @@ export const CHAMPIONS = {
   reeva: REEVA,
 };
 
-export const CHAMPION_LIST = [ANNALITA, SLAYTHER, REEVA, ARIN, ANTARES, BARNARD, VEROSA, CIARA, LESLEY, AZZANN, FREYA, LUCIUS, MEIKO];
+export const CHAMPION_LIST = [ANNALITA, SLAYTHER, REEVA, ARIN, ANTARES, BARNARD, VEROSA, CIARA, LESLEY, AZZANN, FREYA, LUCIUS, MEIKO, BUTCH];
 
 export function getChampionDef(id) {
   return CHAMPIONS[id] || null;

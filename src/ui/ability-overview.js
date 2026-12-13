@@ -1,3 +1,4 @@
+import { BUTCH } from '../data/champions/butch.js';
 import { MEIKO } from '../data/champions/meiko.js';
 import { LUCIUS } from '../data/champions/lucius.js';
 import { FREYA } from '../data/champions/freya.js';
@@ -11,6 +12,8 @@ import { ARIN } from '../data/champions/arin.js';
 // Qualitative Champion Select copy follows the original English ability text.
 // In-game tooltips retain calculated damage and live combat values.
 const OVERVIEWS = {
+  butch:Object.fromEntries(Object.entries(BUTCH.abilities).map(([slot,ab],i)=>
+    [slot,[['Armor reduction','Line · Physical damage','Self · Attack speed','Single target · Physical or true damage','Self · Healing and delayed death'][i],ab.description]])),
   meiko:Object.fromEntries(Object.entries(MEIKO.abilities).map(([slot,ab],i)=>
     [slot,[['Passive · Execution','Line or circle · Physical damage','Self · Defense','Piercing blade · Slow','Champion · Mark'][i],ab.description]])),
   lucius:Object.fromEntries(Object.entries(LUCIUS.abilities).map(([slot,ab],i)=>

@@ -18,9 +18,9 @@ const SLOTS = ['P', 'Q', 'W', 'E', 'R'];
 const avatarSource = id => id === 'emblem' ? EMBLEM : getChampionAsset(id).portrait;
 function pickArt(id, loading=false) {
   const asset=getChampionAsset(id);
-  const focus={freya:'24% top',meiko:'55% top',lesley:'24% 32%',azzann:'61% 28%'};
+  const focus={butch:'46% top',freya:'24% top',meiko:'55% top',lesley:'24% 32%',azzann:'61% 28%'};
   // On dense displays the close-cropped cards don't cover the pick panel.
-  if ((['freya','meiko'].includes(id) && window.devicePixelRatio>1) || (!loading && !asset.card && focus[id])) {
+  if ((['butch','freya','meiko'].includes(id) && window.devicePixelRatio>1) || (!loading && !asset.card && focus[id])) {
     return `src="${asset.splash}" style="object-position:${focus[id]}"`;
   }
   const limit=!loading && id==='lucius' && window.devicePixelRatio>1.5

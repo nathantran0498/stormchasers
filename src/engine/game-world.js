@@ -1,3 +1,4 @@
+import { finishLastStand } from './butch.js';
 import { createFountainDefenses, updateFountainDefenses } from './fountain.js';
 import { chooseBotRunes } from './bot-runes.js';
 import { equipRunes, updateRunes } from './runes.js';
@@ -234,6 +235,10 @@ export class GameWorld {
     // projectiles and zones are processed later in this tick.
     for (const unit of this.getAllUnits()) {
       if (!unit.alive) continue;
+      if (unit.lastStand && this.elapsedTime+1e-9 >= unit.lastStand.end) {
+        finishLastStand(this,unit);
+        continue;
+      }
       unit.attackCooldown = Math.max(0, unit.attackCooldown - clampedDt);
       updateUnitEffects(this, unit, clampedDt, dealDamage);
     }

@@ -74,7 +74,7 @@ export function computeUnitStats(unit) {
     const asBonusRatio = (s.asGrowthPctPerLevel / 100) * growthFactor + (runes?.tempo ? .06 : 0)
       + (runes?.rapid ? getMaxEffectValue(unit,'rapidFire','pct') : 0);
     const attackSpeed = clamp(
-      s.attackSpeed * (1 + asBonusRatio + bonus.as / 100 + getMaxEffectValue(unit,'frenzy','pct') + getMaxEffectValue(unit,'tempoSpeed','pct')),
+      s.attackSpeed * (1 + asBonusRatio + bonus.as / 100 + getMaxEffectValue(unit,'berserk','pct') + getMaxEffectValue(unit,'frenzy','pct') + getMaxEffectValue(unit,'tempoSpeed','pct')),
       COMBAT.MIN_ATTACK_SPEED,
       COMBAT.MAX_ATTACK_SPEED
     );
@@ -84,7 +84,7 @@ export function computeUnitStats(unit) {
 
     const wayfarer=runes?.wayfarer && unit.effects.some(e=>e.type==='wayfarer');
     const slowPct = getMaxEffectValue(unit, 'slow', 'pct') * (runes?.traction ? .9 : 1) * (wayfarer ? .6 : 1);
-    const msBonusPct = getMaxEffectValue(unit, 'msBonus', 'pct') + (wayfarer ? .25 : 0);
+    const msBonusPct = getMaxEffectValue(unit, 'rage', 'pct') + getMaxEffectValue(unit, 'msBonus', 'pct') + (wayfarer ? .25 : 0);
     const travel=(runes?.stride ? 5 : 0) + (runes?.roam && !unit.runes.combatUntil ? 10 : 0);
     const moveSpeed = Math.max(
       COMBAT.MIN_MOVE_SPEED,

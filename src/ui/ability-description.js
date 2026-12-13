@@ -15,6 +15,11 @@ export function describeAbility(champion, slot) {
   const damage = formatDamage;
   const percent = formatPercent;
   const descriptions = {
+    butch_P: () => `Attacks reduce Armor by ${percent(ability.shred)} per stack, up to ${percent(ability.shred*ability.maxStacks)}. Each hit refreshes all stacks for ${ability.duration}s.`,
+    butch_Q: () => `Deals ${damage(values.damage)} physical damage and slows enemies by ${percent(ability.slowPct)} for ${ability.slowDuration}s. The axe lodges in the first champion for ${ability.duration}s. A basic attack rips it free for ${damage(values.empoweredDamage)} bonus physical damage and refunds ${ability.refund}s of cooldown.`,
+    butch_W: () => `Gain ${percent(ability.speed[rankIndex])} bonus Attack Speed for ${ability.duration}s.`,
+    butch_E: () => `Deals ${damage(values.damage)} physical damage and applies on-hit effects. At full Armorbreaker stacks, deals true damage instead.`,
+    butch_R: () => `Gain ${percent(ability.speed)} Move Speed and heal for ${percent(ability.drain[rankIndex])} of damage dealt for ${ability.duration}s. Lethal damage during this time delays death by ${ability.lastStand}s. Healing cannot prevent this death.`,
     meiko_P: () => `Attacks and damaging abilities build Conviction equal to ${percent(ability.fraction)} of damage before mitigation. Each hit refreshes the ${ability.convictionDuration}s duration. Champions below their threshold are executed. Soulflame grants 30 attack range and ${damage(values.damage)} bonus true damage per attack or Horizon Shear hit for 6s.`,
     meiko_Q: () => `Stabs in a line for ${damage(values.damage)} physical damage. Hitting a champion refunds 50.0% of the cooldown. Sweeps in a circle during the dash. Both forms apply on-hit effects once per target.`,
     meiko_W: () => `Reduces all incoming damage except true damage by ${percent(ability.reduction[rankIndex])} for 3s. Cannot act while guarding. Recast after 1.5s to end.`,

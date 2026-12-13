@@ -1,3 +1,4 @@
+import { castButch, thrownAxeHit } from './butch.js';
 import { castLucius, grabHit } from './lucius.js';
 import { visibleTo } from '../engine/vision.js';
 /**
@@ -245,6 +246,7 @@ function releaseAbility(world, champion, slot, rank, payload) {
   const ab = champion.def.abilities[slot];
   const stats = computeUnitStats(champion);
   const key = `${champion.championId}_${slot}`;
+  if (champion.championId==='butch') return castButch(world,champion,slot,rank,payload);
   if (champion.championId==='meiko') return castMeiko(world,champion,slot,rank,payload);
   if (champion.championId==='lucius') return castLucius(world,champion,slot,rank,payload);
   if (champion.championId==='freya') return castFreya(world,champion,slot,rank,payload);
@@ -558,6 +560,7 @@ function castReevaR(world, caster, ab, rank, stats) {
 
 export function onAbilityProjectileHit(world, proj, target, owner) {
   if (!owner) return;
+  if (proj.abilityKey==='butch_Q') return thrownAxeHit(world,proj,target,owner);
   if (proj.abilityKey==='lucius_E') return grabHit(world,owner,target,proj.damage);
   if (proj.abilityKey==='freya_Q') return fireboltHit(world,owner,target,proj.damage);
   if (proj.abilityKey?.startsWith('lesley_')) {

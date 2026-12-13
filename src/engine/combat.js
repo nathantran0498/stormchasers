@@ -1,3 +1,4 @@
+import { butchOnHit, deferDeath, ripAxe } from './butch.js';
 import { RUNES, runeAmount } from '../data/runes.js';
 import { damageRunes, outgoingMultiplier, runeKill, runeTakedown } from './runes.js';
 import { contractDamage, luciusEvent } from './lucius.js';
@@ -336,7 +337,10 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
     applyTimedEffect(target,{type:'msBonus',tag:'breakaway',pct:.2,remaining:2},target);
     target.breakawayReadyAt = world.elapsedTime + 75;
   }
+  const ripDamage = onHit && attacker?.championId==='butch' && attacker.team!==target.team
+    ? butchOnHit(world,attacker,target,options.basic) : 0;
   if (finalDamage <= 0) {
+    if (ripDamage) ripAxe(world,attacker,target,ripDamage);
     if (onHit) basicHitRitual(world,attacker,target);
     return 0;
   }
@@ -379,6 +383,10 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
   if (target.championId === 'arin' && !target.isPlayer && attacker?.kind === 'champion' &&
       attacker.team !== target.team && dist(attacker,target) <= target.def.abilities.W.range) {
     target.approachDamage = (target.approachDamage ?? 0) + damageDealt;
+  }
+  if (attacker?.championId==='butch' && attacker.alive && attacker.team!==target.team) {
+    const rage=attacker.effects.find(e=>e.type==='rage');
+    if (rage) healUnit(world,attacker,damageDealt*rage.drain);
   }
   const healthBefore=target.hp;
   target.hp = Math.max(0, target.hp - finalDamage);
@@ -456,7 +464,7 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
 
   const bonuses=damageRunes(world,attacker,target,attackerStats,defenderStats,options,healthBefore,healUnit);
   const adjudicator = checkConviction(world,target);
-  if (target.hp <= 0) {
+  if (target.hp <= 0 && !(target.championId==='butch' && deferDeath(world,target,adjudicator ?? attacker))) {
     handleUnitDeath(world, target, adjudicator ?? attacker);
   }
 
@@ -465,6 +473,7 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
     if (!target.alive) break;
     dealDamage(world,attacker,target,hit.amount,hit.type,{slot:hit.key,rune:true});
   }
+  if (ripDamage && target.alive) ripAxe(world,attacker,target,ripDamage);
   if (kunaiMark && target.alive) dealDamage(world,attacker,target,kunaiMark.damage,'magic',{markProc:true,slot:'Q'});
   return finalDamage;
 }
@@ -810,7 +819,7 @@ function executeBasicAttackImpactOrLaunch(world, attacker, target, stats) {
 
   if (attacker.championId === 'ciara') {
     fencingHit(world,attacker,target,'thrust',attacker.visualEvent?.beat);
-  } else if (!['meiko','azzann','arin','barnard','lucius'].includes(attacker.championId)) {
+  } else if (!['butch','meiko','azzann','arin','barnard','lucius'].includes(attacker.championId)) {
     world.pushVfx({
     type: 'slash',
     style: attacker.championId ?? attacker.minionType,
@@ -998,6 +1007,7 @@ export function updateProjectiles(world, dt, onSkillshotHitFn) {
       const owner = world.findUnitById(p.ownerId);
       const contacts = [];
       for (const enemy of world.getEnemiesOf(p.team)) {
+        if (p.abilityKey==='butch_Q' && enemy.kind==='structure') continue;
         if ((p.abilityKey==='barnard_Q'||p.abilityKey==='lucius_E') && enemy.kind!=='champion') continue;
         if (p.hitIds.has(enemy.id) || !canTargetUnit(world, { team: p.team }, enemy)) continue;
         let contact;
@@ -1019,6 +1029,7 @@ export function updateProjectiles(world, dt, onSkillshotHitFn) {
       for (const { enemy, time } of contacts) {
         if (!canTargetUnit(world, { team: p.team }, enemy)) continue;
         p.hitIds.add(enemy.id);
+        if (p.abilityKey==='butch_Q' && enemy.kind==='champion') p.pierce=false;
         if (!p.pierce) {
           p.x = previous.x + (p.x - previous.x) * time;
           p.y = previous.y + (p.y - previous.y) * time;

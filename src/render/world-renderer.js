@@ -1,3 +1,4 @@
+import { drawArmorbreaker, drawAxeSlow, drawButchImpact, drawChopGround, drawImpaled, drawRage, drawThrownAxe } from './butch-effects.js';
 import { drawDefenseLocks } from './turret-effects.js';
 import { drawJudgment, drawMeikoEvent, drawSoulflame, drawSpiritGuard, drawReel as drawMeikoReel } from './meiko-effects.js';
 import { drawSecondBlade } from './meiko-motion.js';
@@ -99,6 +100,7 @@ export class WorldRenderer {
         drawSolarSeal(ctx,c,world.elapsedTime);
     }
     for (const effect of world.vfx) {
+      if (effect.type==='butch' && effect.style==='chop') drawChopGround(ctx,effect);
       if(effect.type==='lucius' && effect.style==='gaze') drawGaze(ctx,effect);
       if(effect.type==='void' && (effect.style==='cone' || effect.style==='shift'))drawVoidGroundEvent(ctx,effect,effect.elapsed/effect.duration);
       if (effect.type==='radiant' && effect.style==='E') drawSweepGround(ctx,effect);
@@ -150,6 +152,8 @@ export class WorldRenderer {
         drawRadiantMark(ctx,u,u.kind==='champion' ? getChampionDrawHeight(u.championId) : 52);
       const slowed = u.alive && u.effects?.find(e => e.type === 'slow' && e.crescendo);
       if (slowed) drawCrescendoSlow(ctx,u,slowed,world.elapsedTime);
+      const axeSlow = u.alive && u.effects?.find(e => e.type === 'slow' && e.tag === 'thrown_axe');
+      if (axeSlow) drawAxeSlow(ctx,u,axeSlow,world.elapsedTime);
       if (u.alive) drawBlaze(ctx,u,this.championSprite.states.get(u),world.elapsedTime);
       drawSurveyMarker(ctx,u,world);
       drawShadowStatus(ctx,world,u,u.kind === 'champion' ? getChampionDrawHeight(u.championId) : 55);
@@ -179,10 +183,13 @@ export class WorldRenderer {
     // Paint above every unit plate so a nearby unit cannot obscure the blades.
     for (const unit of units) {
       const mark = flourishMarks.get(unit.id);
-      if (!unit.alive || !mark) continue;
+      if (!unit.alive || unit.possession) continue;
+      const broken=unit.effects?.find(e=>e.type==='armorShred' && e.stacks>0);
+      if (!mark && !broken) continue;
       ctx.save();
       keepArtworkUpright(ctx, unit.x, unit.y);
-      this.drawFlourishMark(ctx, unit, mark, world.elapsedTime);
+      if (mark) this.drawFlourishMark(ctx, unit, mark, world.elapsedTime);
+      if (broken) drawArmorbreaker(ctx,unit,broken,world.elapsedTime);
       ctx.restore();
     }
     ctx.restore();
@@ -454,7 +461,10 @@ export class WorldRenderer {
     const meiko=c.alive && c.championId==='meiko';
     if (meiko && c.spiritGuard) drawSpiritGuard(ctx,c,world.elapsedTime,false);
     if (meiko && c.reeling) drawMeikoReel(ctx,c);
+    if (c.alive && c.championId==='butch') drawRage(ctx,c,world.elapsedTime);
     this.championSprite.draw(ctx, world, c);
+    const axe=c.alive && c.effects.find(e=>e.type==='impaled');
+    if (axe) drawImpaled(ctx,c,axe,height);
     if (meiko && c.spiritGuard) drawSpiritGuard(ctx,c,world.elapsedTime,true);
     if (meiko && c.effects.some(e=>e.type==='soulflame') && !c.effects.some(e=>e.type==='polymorph'))
       drawSoulflame(ctx,c,this.championSprite.states.get(c),world.elapsedTime);
@@ -469,7 +479,7 @@ export class WorldRenderer {
     if (toxin) drawToxinOrbit(ctx, c, toxin, height, world.elapsedTime, true);
     drawChampionBuffs(ctx, world, c);
     if (c.championId === 'ciara') drawFencingStance(ctx, world, c, this.championSprite.states.get(c));
-    else if (c.championId!=='meiko' && c.championId!=='lucius' && c.championId!=='freya' && c.championId!=='barnard' && !(c.championId==='lesley' && c.pendingAction?.slot==='E')) drawWindup(ctx, world, c);
+    else if (c.championId!=='butch' && c.championId!=='meiko' && c.championId!=='lucius' && c.championId!=='freya' && c.championId!=='barnard' && !(c.championId==='lesley' && c.pendingAction?.slot==='E')) drawWindup(ctx, world, c);
     if (rooted) {
       ctx.strokeStyle = '#ffd266';
       ctx.lineWidth = 2;
@@ -519,7 +529,7 @@ export class WorldRenderer {
     const height = getChampionDrawHeight(c.championId);
     const leapLift = c.championId === 'slayther' && c.activeLeap
       ? this.championSprite.states.get(c)?.poseLift ?? 0 : 0;
-    const y = c.y - leapLift - height - (c.championId==='lucius' ? 32 : c.championId === 'freya' ? 24 : 12);
+    const y = c.y - leapLift - height - (c.championId==='lucius' ? 32 : ['butch','freya'].includes(c.championId) ? 24 : 12);
 
     const action = c.pendingAction;
     if (action && c.visualEvent?.windup) {
@@ -636,7 +646,8 @@ export class WorldRenderer {
     }
     for (const projectile of world.projectiles) {
       if(projectile.abilityKey==='lesley_Q')drawSeekingTrail(ctx,projectile);
-      if (projectile.abilityKey==='lucius_E') drawGoldClaw(ctx,projectile,world.champions.find(c=>c.id===projectile.ownerId));
+      if (projectile.abilityKey==='butch_Q') drawThrownAxe(ctx,projectile);
+      else if (projectile.abilityKey==='lucius_E') drawGoldClaw(ctx,projectile,world.champions.find(c=>c.id===projectile.ownerId));
       else if (projectile.abilityKey==='barnard_Q') drawAmulet(ctx,projectile);
       else if (projectile.abilityKey==='antares_Q') drawSpearhook(ctx,projectile,world.champions.find(c=>c.id===projectile.ownerId),world.elapsedTime);
       else if (projectile.abilityKey?.startsWith('arin_')) drawShadowProjectile(ctx,world,projectile,this.championSprite.states.get(world.champions.find(c=>c.id===projectile.ownerId)));
@@ -646,6 +657,10 @@ export class WorldRenderer {
 
   drawVfx(ctx, world) {
     for (const v of world.vfx) {
+      if (v.type==='butch') {
+        drawButchImpact(ctx,v);
+        continue;
+      }
       if (v.type==='meiko') {
         drawMeikoEvent(ctx,v);
         continue;

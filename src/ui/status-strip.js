@@ -9,7 +9,7 @@ import { equipmentArt } from './equipment-shop.js';
 
 const itemIds = new Map(equipment.map((item,i)=>[item.key,i]));
 const hostile = new Set([...CONTROL_TYPES, 'armorShred','frostbite','toxin','infernalBlaze',
-  'blight','kunaiMark','revealed','conviction','verdict','possessed','seeking','lockOn','chainPull','tranceBreak']);
+  'impaled','lastStand','blight','kunaiMark','revealed','conviction','verdict','possessed','seeking','lockOn','chainPull','tranceBreak']);
 const items = {
   kindleShield:'dawnbeacon', redfangShield:'redfang', breakawayShield:'veilwing',
   redfang:'redfang', crosswind:'stormchoir', slipstream:'twinwake', briarSnare:'briarwheel',
@@ -18,6 +18,7 @@ const items = {
 const slots = {
   frostbite:'P', frostbiteImmunity:'P', toxin:'P', infernalBlaze:'P', flourish:'P', soulflame:'P',
   conviction:'P', fervor:'P', spellproof:'P', contract:'P', fortified:'P',
+  impaled:'Q', thrown_axe:'Q', berserk:'W', rage:'R', lastStand:'R',
   blight:'Q', kunaiMark:'Q', dark_kunai:'Q', seeking:'Q', spearhook:'Q', reeled:'Q', fear:'Q',
   wardArmor:'W', slaytherW:'W', retorquere:'W', polymorph:'W', gloryShield:'W', revealed:'W',
   chainPull:'W', kama:'W', spiritGuard:'W', tremor:'W', voidAura:'W',
@@ -28,6 +29,7 @@ const slots = {
   verdict:'R', taunt:'R', vanguardGuard:'R'
 };
 function skillSlot(e, source) {
+  if (source?.championId==='butch' && e.type==='armorShred') return 'P';
   if (slots[e.type] || slots[e.tag]) return slots[e.type] || slots[e.tag];
   if (e.type==='stun') return 'Q';
   if (e.type==='root') return {annalita:'Q',reeva:'W',lucius:'E'}[source?.championId];
@@ -44,6 +46,7 @@ const titles = {
   runeResolve:'Hold Fast', runePursuit:'Pursuit', rapidChain:'Rapid Fire',
   slow:'Slowed', msBonus:'Move Speed', stun:'Stunned', root:'Rooted', fear:'Terrified',
   airborne:'Airborne', stasis:'Frozen', taunt:'Taunted', polymorph:'Polymorphed', reeled:'Pulled',
+  lastStand:'Death deferred', impaled:'Impaled',
   chainPull:'Pulled', armorShred:'Armor reduced', revealed:'Revealed', ccImmune:'Control immunity',
   frostbiteImmunity:'Frostbite immunity', seeking:'Marked', lockOn:'Locked on', possessed:'Possessed',
   conviction:'Conviction', verdict:'Verdict of Soul', soulflame:'Soulflame', flourish:'Flourish',
@@ -65,6 +68,10 @@ const details = {
   slow:e=>'Move speed reduced by '+pct(e.pct)+'.',
   msBonus:e=>'Move speed increased by '+pct(e.pct)+'.',
   tempoSpeed:e=>'Attack speed increased by '+pct(e.pct)+'.',
+  lastStand:()=>'Butch will die when this timer expires, even if healed.',
+  impaled:()=>'Butch’s next basic attack tears out the axe for additional damage.',
+  berserk:e=>'Attack Speed increased by '+pct(e.pct)+'.',
+  rage:e=>'Move Speed increased by '+pct(e.pct)+'. Heal for '+pct(e.drain)+' of damage dealt.',
   armorShred:e=>'Armor reduced by '+pct(e.pct)+'.',
   wardArmor:e=>'Grants '+Math.round(e.value)+' Armor.',
   frostbite:e=>'Healing reduced by '+pct(e.healReduction)+'.'+(e.isUnstable?' The next ice spell is empowered.':''),
@@ -145,6 +152,7 @@ export function playerStatuses(world) {
   if (p.manaRegenUntil>now) add({type:'manaRegen',remaining:p.manaRegenUntil-now});
   if (p.chainPull) add({type:'chainPull',...p.chainPull});
   if (p.spiritGuard) add({type:'spiritGuard',remaining:p.spiritGuard.end-now});
+  if (p.lastStand) add({type:'lastStand',sourceId:p.id,remaining:p.lastStand.end-now});
   if (p.ascension) add({type:'ascension',remaining:p.ascension.end-now});
   if (p.contractReady) add({type:'contract'});
   if (p.fortifiedHits) add({type:'fortified',stacks:p.fortifiedHits});

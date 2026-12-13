@@ -1,3 +1,6 @@
+import { drawButchBody } from './butch-effects.js';
+import { BUTCH_ACTIONS } from '../../assets/sprites/visual-assets.js';
+import { BUTCH_HEIGHT, butchTile } from './butch-motion.js';
 import { MEIKO_HEIGHT, meikoTile } from './meiko-motion.js';
 import { MEIKO_ACTIONS } from '../../assets/sprites/visual-assets.js';
 import { VEROSA_HEIGHT, verosaTile } from './verosa-motion.js';
@@ -30,6 +33,7 @@ import { IDLE_BREATH_PERIOD } from './idle-breathing.js';
 const SHEETS = { annalita: ANNALITA_SHEET };
 const CAST_ROWS = ACTION_ROWS;
 const FULL_BODY_CLIPS = {
+  butch: {sheet:BUTCH_ACTIONS, height:BUTCH_HEIGHT, select:butchTile, foot:224, rows:24},
   meiko: {sheet:MEIKO_ACTIONS, height:MEIKO_HEIGHT, select:meikoTile, foot:224, rows:21},
   verosa: {sheet:VEROSA_ACTIONS, height:VEROSA_HEIGHT, select:verosaTile, foot:224},
   slayther: {sheet:SLAYTHER_ACTIONS, height:SLAYTHER_HEIGHT, select:slaytherTile, foot:224},
@@ -72,7 +76,7 @@ export class ChampionSprite {
     const tempo=unit.championId==='lesley' && unit.effects.some(e=>e.type==='tempoSpeed');
     const moving = distance > 0.05 && !unit.activeLeap;
     // Barnard's planted foot travels about 84 world units over each half-cycle.
-    const strideLength = {meiko:164, arin:168, antares:176, annalita:168, slayther:168, verosa:158, reeva:164, ciara:148, lesley:168, freya:168, barnard:168, lucius:164}[unit.championId] ?? 138;
+    const strideLength = {butch:158, meiko:164, arin:168, antares:176, annalita:168, slayther:168, verosa:158, reeva:164, ciara:148, lesley:168, freya:168, barnard:168, lucius:164}[unit.championId] ?? 138;
     const shadowTravel = unit.championId === 'arin' && previous?.travel !== unit.visualEvent &&
       (unit.visualEvent?.swap || unit.visualEvent?.dashOrigin);
     const propelled = unit.reeling || shadowTravel || unit.templeLeap || unit.spearLink || unit.ritualMotion || unit.fencingDash || (tempo && world.elapsedTime-unit.tempoDash?.start<.16);
@@ -296,6 +300,10 @@ export class ChampionSprite {
     ctx.drawImage(this.blendCanvas, bounds.left, bounds.top, bounds.width, bounds.height,
       (bounds.left - SIZE / 2) * scale, (bounds.top - CHAMPION_FOOT_Y) * scale,
       bounds.width * scale, bounds.height * scale);
+    if (!pig && unit.alive && unit.championId === 'butch') {
+      ctx.scale(scale,scale);
+      drawButchBody(ctx,unit,state.cachedTile,world.elapsedTime);
+    }
     if (!pig && unit.alive && unit.championId === 'barnard') {
       ctx.save();
       ctx.scale(scale,scale);
