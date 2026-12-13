@@ -162,7 +162,7 @@ export function drawVoidBody(ctx,c,world,state){
     ctx.save();ctx.globalAlpha*=.18+.07*Math.cos(now*5);ctx.scale(dir,1);
     const tile = Math.floor(now / .3) % 8;
     const scale = h / AZZANN_HEIGHT;
-    ctx.drawImage(AZZANN_ACTIONS.image,tile*320,0,320,208,-160*scale,-192*scale,320*scale,208*scale);
+    AZZANN_ACTIONS.draw(ctx,tile*320,0,320,208,-160*scale,-192*scale,320*scale,208*scale);
     ctx.restore();
     art(ctx,CRACK,0,-h*.55,33,45,.2*dir,.8);
     ctx.shadowColor='#993aff';ctx.shadowBlur=6;ctx.fillStyle='#e2abff';

@@ -19,7 +19,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         page.goto(f'http://127.0.0.1:{server.server_port}/')
         page.wait_for_selector('#btn-login')
         result=page.evaluate('''async () => {
-          const a=await import('/assets/sprites/visual-assets.js');await a.visualAssetsReady;
+          const a=await import('/assets/sprites/visual-assets.js');await a.loadAllVisualAssets();
           const {prepareMinionFrames,MinionSprite}=await import('/src/render/minion-sprite.js');
           const {prepareTurretDestruction,drawTurretDestruction}=await import('/src/render/structure-sprite.js');
           const {getSpriteBounds}=await import('/src/render/sprite-bounds.js');

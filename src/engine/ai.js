@@ -9,7 +9,7 @@ import { playArinTrade } from './arin-ai.js';
 import { getMovementDestination, steerAroundStructures } from './collision.js';
 import { turretDamageAtLevel, TURRET_LOCK_SECONDS, MINION_AGGRO_RANGE, LANE_COMBAT_RANGE } from '../data/constants.js';
 import { MAP_CONFIG, lanePoint } from '../data/map-config.js';
-import { angleBetween, constrainToPlayableLane, dist, normalize } from './math.js';
+import { angleBetween, constrainToPlayableLane, dist, distSq, normalize } from './math.js';
 import { planPurchase, makePurchase } from './bot-shop.js';
 import { itemsByKey } from '../data/equipment.js';
 import { buyItem, canOpenShop } from './equipment.js';
@@ -31,17 +31,24 @@ export function fleeInTerror(world,unit,stats,dt) {
 }
 
 export function updateMinionsAI(world, dt) {
+  // Movement and windups don't change team membership during this phase.
+  // Keep live references so later units still see earlier movement.
+  const teams = new Map();
   for (const m of world.minions) {
     if (!m.alive) continue;
 
     const stats = computeUnitStats(m);
     if(fleeInTerror(world,m,stats,dt)) continue;
+    if (!teams.has(m.team)) teams.set(m.team,{
+      sources: visionSources(world,m.team), enemies: world.getEnemiesOf(m.team)
+    });
+    const view = teams.get(m.team);
     const forced = world.findUnitById(m.championAggroId);
-    const defending = visibleTo(world,m.team,forced) && canTargetUnit(world, m, forced) && dist(m, forced) <= MINION_AGGRO_RANGE;
+    const defending = visibleTo(world,m.team,forced,view.sources) && canTargetUnit(world, m, forced) && dist(m, forced) <= MINION_AGGRO_RANGE;
     if (!defending) m.championAggroId = null;
     // Retarget the next attack without cancelling a committed swing when the target leaves sight.
     const taunter=world.findUnitById(m.effects.find(e=>e.type==='taunt')?.sourceId);
-    const target = taunter?.alive ? taunter : defending ? forced : findMinionTarget(world, m, LANE_COMBAT_RANGE);
+    const target = taunter?.alive ? taunter : defending ? forced : findMinionTarget(world, m, LANE_COMBAT_RANGE,view);
     m.attackTargetId = target?.id ?? null;
     if (isActionLocked(m)) continue;
 
@@ -68,19 +75,23 @@ export function updateMinionsAI(world, dt) {
   }
 }
 
-function findMinionTarget(world, minion, range) {
-  const sources = visionSources(world,minion.team);
-  const enemies = world.getEnemiesOf(minion.team).filter(
-    (e) => dist(minion,e) <= range && canTargetUnit(world,minion,e) && visibleTo(world,minion.team,e,sources)
-  );
-  if (enemies.length === 0) return null;
-
-  const minions = enemies.filter((e) => e.kind === 'minion' || e.kind==='voidStone');
-  const structures = enemies.filter((e) => e.kind === 'structure');
-  const champs = enemies.filter((e) => e.kind === 'champion');
-  const candidates = minions.length ? minions : structures.length ? structures : champs;
-  // Retain an equally ranked target so slight motion cannot restart every swing.
-  return candidates.find(e => e.id === minion.attackTargetId) ?? closestTo(minion, candidates);
+function findMinionTarget(world, minion, range, {sources,enemies}) {
+  let target = null, bestRank = Infinity, bestDistance = Infinity;
+  for (const enemy of enemies) {
+    const rank = enemy.kind==='champion' ? 2 : enemy.kind==='structure' ? 1 : 0;
+    if (rank>bestRank) continue;
+    const distance = distSq(minion,enemy);
+    if (distance>range*range || !canTargetUnit(world,minion,enemy) ||
+        !visibleTo(world,minion.team,enemy,sources)) continue;
+    // Retain the current target within its priority class.
+    const score = enemy.id===minion.attackTargetId ? -1 : distance;
+    if (rank<bestRank || score<bestDistance) {
+      target=enemy;
+      bestRank=rank;
+      bestDistance=score;
+    }
+  }
+  return target;
 }
 
 export function updateTurretsAI(world, dt) {
@@ -91,8 +102,9 @@ export function updateTurretsAI(world, dt) {
     const averageLevel = allies.reduce((sum, c) => sum + c.level, 0) / (allies.length || 1);
     s.attackDamage = turretDamageAtLevel(averageLevel);
 
+    const sources = visionSources(world,s.team);
     const enemies = world.getEnemiesOf(s.team).filter(e =>
-      (e.kind === 'minion' || e.kind === 'champion' || e.kind==='voidStone') && visibleTo(world,s.team,e) && canTargetUnit(world, s, e) && dist(s,e) <= s.attackRange);
+      (e.kind === 'minion' || e.kind === 'champion' || e.kind==='voidStone') && distSq(s,e) <= s.attackRange**2 && visibleTo(world,s.team,e,sources) && canTargetUnit(world, s, e));
     const forced = enemies.find(e => e.id === s.forcedTargetId);
     if (!forced) s.forcedTargetId = null;
     const current = enemies.find(e => e.id === s.attackTargetId);

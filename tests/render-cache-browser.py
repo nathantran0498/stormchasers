@@ -24,6 +24,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=Path.cwd()))
       const {GameWorld} = await import('/src/engine/game-world.js');
       const {HudUI} = await import('/src/ui/hud.js');
       const {TargetPanelUI} = await import('/src/ui/target-panel.js');
+      const assets=await import("/assets/sprites/visual-assets.js");
+      await assets.prepareMatchAssets(["verosa","reeva","freya","lesley","lucius","barnard"]);
       const world = new GameWorld({playerChampionId:'verosa', enemyChampionId:'reeva',
         allies:['freya','lesley'], opponents:['lucius','barnard']});
       const camera = new Camera();

@@ -5,6 +5,7 @@
 
 import { GameWorld } from './engine/game-world.js';
 import { castAbility } from './engine/ability-system.js';
+import { FrameBudget } from './render/frame-budget.js';
 import { Camera } from './render/camera.js';
 import { WorldRenderer } from './render/world-renderer.js';
 import { prepareMinionFrames } from './render/minion-sprite.js';
@@ -17,8 +18,7 @@ import { EquipmentShop } from './ui/equipment-shop.js';
 import { HudUI } from './ui/hud.js';
 import { TargetPanelUI } from './ui/target-panel.js';
 import { EndScreenUI } from './ui/end-screen.js';
-import { visualAssetsReady, ANNALITA_PORTRAIT, createChampionPortrait, ANNALITA_SHEET, VFX_SHEET, CHEMICAL_POOL_SHEET, UNIT_SHEET } from '../assets/sprites/visual-assets.js';
-import { prepareChampionFrames } from './render/champion-frames.js';
+import { sharedAssetsReady, prepareMatchAssets, releaseMatchAssets, ANNALITA_PORTRAIT, createChampionPortrait, VFX_SHEET, CHEMICAL_POOL_SHEET, UNIT_SHEET } from '../assets/sprites/visual-assets.js';
 import { prepareEffectFrames } from './render/fx-textures.js';
 import { prepareTurretSprite, prepareTurretDestruction } from './render/structure-sprite.js';
 import { CHAMPION_ASSETS } from '../assets/sprites/champions.js';
@@ -72,6 +72,7 @@ const endScreen = new EndScreenUI(endScreenRoot, {
 
 const champSelect = new ChampSelectUI(champSelectRoot, {
   onStartMatch: startMatch,
+  prepareMatchAssets: ids => Promise.all([prepareMatchAssets(ids), warmup]),
   getSave: () => latestSave,
   onLogin: profile => persistSave(latestSave?.profile.name===profile.name ? { ...latestSave, profile } : newSummoner(profile)),
   onImportSave: save => persistSave(save),
@@ -159,10 +160,15 @@ window.addEventListener('keydown', event => {
   else if (/^[1-6]$/.test(event.key)) usePotion(world, Number(event.key) - 1);
 });
 
+let budget = new FrameBudget();
+let lastMinimap = -Infinity;
 function resizeCanvas() {
-  worldCanvas.width = window.innerWidth;
-  worldCanvas.height = window.innerHeight;
-  camera.resize(worldCanvas.width, worldCanvas.height);
+  const {innerWidth:w,innerHeight:h} = window;
+  worldRenderer.renderScale = budget.scale;
+  worldCanvas.width = Math.max(1,Math.round(w*budget.scale));
+  worldCanvas.height = Math.max(1,Math.round(h*budget.scale));
+  camera.resize(w,h);
+  lastMinimap = -Infinity;
 }
 window.addEventListener('resize', resizeCanvas);
 resizeCanvas();
@@ -204,6 +210,8 @@ function startMatch(config) {
 
 function activateWorld(nextWorld) {
   world = nextWorld;
+  budget = new FrameBudget();
+  resizeCanvas();
   input.resetPointer();
   uiState.pendingCastSlot = null;
   uiState.hoveredAbilitySlot = null;
@@ -223,6 +231,7 @@ function activateWorld(nextWorld) {
 function returnToHome() {
   if (shop.dialog.open) shop.dialog.close();
   world = null;
+  releaseMatchAssets();
   input.resetPointer();
   endScreen.reset();
   hud.hide();
@@ -233,17 +242,22 @@ function returnToHome() {
 
 let lastTime = performance.now();
 function frame(now) {
-  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  const interval = now - lastTime;
+  const dt = Math.min(0.05, interval / 1000);
   lastTime = now;
 
   if (world) {
+    if (world.phase==='playing' && !document.hidden && budget.sample(interval)) resizeCanvas();
     world.step(dt);
     if (shop.dialog.open && !canOpenShop(world)) shop.dialog.close();
     if (shop.dialog.open && shop.lastGold !== Math.floor(world.player.gold)) shop.updateGold();
     camera.update(dt, world.player, input.getPanInput(), input.spaceHeld);
     input.updatePointer();
     worldRenderer.render(world, camera, uiState);
-    minimapRenderer.render(world, camera);
+    if (now-lastMinimap >= 1000/20 - .5) {
+      minimapRenderer.render(world, camera);
+      lastMinimap = now;
+    }
     hud.update(world);
     targetPanel.update(world);
 
@@ -256,24 +270,31 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// Split the CPU-heavy frame extraction into separate tasks. The lobby can
+// appear immediately and the match waits for all shared graphics to be ready.
+const warmup = sharedAssetsReady.then(async () => {
+  const tasks = [];
+  for (const team of ['blue','red']) {
+    tasks.push(() => prepareTurretSprite(UNIT_SHEET.image, team),
+      () => prepareMinionFrames('melee', team),
+      () => prepareMinionFrames('caster', team),
+      () => prepareTurretDestruction(team));
+  }
+  tasks.push(() => prepareEffectFrames(VFX_SHEET.image, 6, 4),
+    () => prepareEffectFrames(CHEMICAL_POOL_SHEET.image, 5, 2));
+  for (const task of tasks) {
+    await new Promise(resolve=>setTimeout(resolve, 0));
+    task();
+  }
+});
+
 champSelectRoot.innerHTML = '<div class="sc-boot"><img src="assets/art/stormchasers-emblem.png" alt="" /><h1>STORMCHASERS</h1><p>Preparing your journey…</p></div>';
 champSelectRoot.setAttribute('role', 'status');
 Promise.all([
-  visualAssetsReady,
+  sharedAssetsReady,
   document.fonts.load('400 14px "Be Vietnam Pro"', 'Stormchasers'),
   document.fonts.load('700 14px "Be Vietnam Pro"', 'Stormchasers'),
 ]).then(async () => {
-  for (const [id, sheet] of Object.entries({ annalita: ANNALITA_SHEET })) {
-    prepareChampionFrames(sheet.image, id);
-  }
-  prepareTurretSprite(UNIT_SHEET.image, 'blue');
-  prepareTurretSprite(UNIT_SHEET.image, 'red');
-  for (const team of ['blue', 'red']) {
-    prepareMinionFrames('melee', team); prepareMinionFrames('caster', team);
-    prepareTurretDestruction(team);
-  }
-  prepareEffectFrames(VFX_SHEET.image, 6, 4);
-  prepareEffectFrames(CHEMICAL_POOL_SHEET.image, 5, 2);
   CHAMPION_ASSETS.annalita.portrait = ANNALITA_PORTRAIT.image.src;
   [CHAMPION_ASSETS.slayther.portrait, CHAMPION_ASSETS.reeva.portrait] = await Promise.all([
     createChampionPortrait(0), createChampionPortrait(1),

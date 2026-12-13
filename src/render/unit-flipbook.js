@@ -51,11 +51,19 @@ export function prepareUnitFrames(image, rows, team = 'blue', start = 0, count =
   const scale = UNIT_BODY_HEIGHT / neutral.height;
   const anchorX = neutral.left + neutral.width / 2;
   const frames = sources.map(({ canvas, bounds }) => {
-    const frame = document.createElement('canvas'); frame.width = frame.height = UNIT_FRAME_SIZE;
+    // Minions display at ~75 px. A 112 px body retains oversampling
+    // while quartering the space and blend area of the 120 cached poses.
+    const density = rows===6 ? .5 : 1;
+    const frame = document.createElement('canvas');
+    frame.width = frame.height = UNIT_FRAME_SIZE * density;
     const bodyAnchor = rows === 6 ? cw / 2 : anchorX;
     const x = Math.max(6 - bounds.left * scale, Math.min(UNIT_FRAME_SIZE / 2 - bodyAnchor * scale, UNIT_FRAME_SIZE - 6 - (bounds.left + bounds.width) * scale));
-    frame.getContext('2d').drawImage(canvas, x,
+    const layer = frame.getContext('2d');
+    layer.imageSmoothingQuality = 'high';
+    layer.scale(density,density);
+    layer.drawImage(canvas, x,
       UNIT_FOOT_Y - (bounds.top + bounds.height) * scale, canvas.width * scale, canvas.height * scale);
+    layer.resetTransform();
     frame.spriteBounds = getSpriteBounds(frame);
     return frame;
   });
@@ -69,18 +77,21 @@ export function drawUnitFrames(ctx, blend, frames, offset, phase, height, loop =
   const first = Math.floor(position), mix = position - first;
   const next = loop ? (first + 1) % UNIT_FRAME_COUNT : Math.min(9, first + 1);
   const a = frames[offset + first], b = frames[offset + next];
-  const scale = height / UNIT_BODY_HEIGHT;
+  const size = a.width;
+  const density = size / UNIT_FRAME_SIZE;
+  const foot = UNIT_FOOT_Y * density;
+  const scale = height / (UNIT_BODY_HEIGHT * density);
   if (!mix || a === b) {
-    ctx.drawImage(a, -UNIT_FRAME_SIZE / 2 * scale, -UNIT_FOOT_Y * scale,
-      UNIT_FRAME_SIZE * scale, UNIT_FRAME_SIZE * scale);
+    ctx.drawImage(a, -size / 2 * scale, -foot * scale,
+      size * scale, size * scale);
     return;
   }
   // Only composite the occupied area, including a transparent sampling gutter.
   const p = a.spriteBounds, q = b.spriteBounds;
   const x = Math.max(0, Math.min(p.left, q.left) - 2);
   const y = Math.max(0, Math.min(p.top, q.top) - 2);
-  const w = Math.min(UNIT_FRAME_SIZE, Math.max(p.left+p.width, q.left+q.width) + 2) - x;
-  const h = Math.min(UNIT_FRAME_SIZE, Math.max(p.top+p.height, q.top+q.height) + 2) - y;
+  const w = Math.min(size, Math.max(p.left+p.width, q.left+q.width) + 2) - x;
+  const h = Math.min(size, Math.max(p.top+p.height, q.top+q.height) + 2) - y;
   const target = blend.getContext('2d');
   target.clearRect(x, y, w, h);
   target.globalCompositeOperation = 'source-over'; target.globalAlpha = 1 - mix;
@@ -88,8 +99,8 @@ export function drawUnitFrames(ctx, blend, frames, offset, phase, height, loop =
   target.globalCompositeOperation = 'lighter'; target.globalAlpha = mix;
   target.drawImage(b, x,y,w,h, x,y,w,h);
   target.globalAlpha = 1; target.globalCompositeOperation = 'source-over';
-  ctx.drawImage(blend, x,y,w,h, (x - UNIT_FRAME_SIZE/2) * scale,
-    (y - UNIT_FOOT_Y) * scale, w * scale, h * scale);
+  ctx.drawImage(blend, x,y,w,h, (x - size/2) * scale,
+    (y - foot) * scale, w * scale, h * scale);
 }
 
 export function createUnitBlendCanvas() {

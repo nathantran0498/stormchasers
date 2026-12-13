@@ -21,7 +21,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=Path.
         page.wait_for_selector('#btn-login')
         result = page.evaluate('''async () => {
           const assets = await import('/assets/sprites/visual-assets.js');
-          await assets.visualAssetsReady;
+          await assets.loadAllVisualAssets();
           const {prepareEffectFrames} = await import('/src/render/fx-textures.js');
           const {prepareChampionFrames} = await import('/src/render/champion-frames.js');
           const {drawImpact, drawAbilityEffect, drawCombatProjectile, drawMeleeSwing} = await import('/src/render/combat-effects.js');

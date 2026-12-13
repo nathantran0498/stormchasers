@@ -19,7 +19,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=Path.cwd())) 
         page.on('response',lambda r:errors.append(str(r.status)+' '+r.url) if r.status>=400 else None)
         page.goto(f'http://127.0.0.1:{server.server_port}/');page.wait_for_selector('#btn-login')
         result=page.evaluate('''async()=>{
-          const a=await import('/assets/sprites/visual-assets.js');await a.visualAssetsReady;
+          const a=await import('/assets/sprites/visual-assets.js');await a.loadAllVisualAssets();
           const {prepareChampionFrames}=await import('/src/render/champion-frames.js');
           const {getSpriteBounds}=await import('/src/render/sprite-bounds.js');
           const {ChampionSprite}=await import('/src/render/champion-sprite.js');

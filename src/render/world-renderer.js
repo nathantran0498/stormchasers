@@ -40,6 +40,7 @@ import { drawRime, drawSolidPillar } from './frost-magic.js';
 export class WorldRenderer {
   constructor(canvas) {
     this.canvas = canvas;
+    this.renderScale = 1;
     this.ctx = canvas.getContext('2d');
     this.terrain = new TerrainCache();
     this.championSprite = new ChampionSprite();
@@ -57,7 +58,9 @@ export class WorldRenderer {
 
     // Apply camera transform
     ctx.translate(w * 0.5, h * 0.5);
-    ctx.scale(camera.zoom, camera.zoom * GROUND_Y_SCALE);
+    // The camera and input stay in CSS pixels, only the backing surface changes.
+    const zoom = camera.zoom * this.renderScale;
+    ctx.scale(zoom, zoom * GROUND_Y_SCALE);
     ctx.translate(-camera.x, -camera.y);
 
     this.drawMapTerrain(ctx, camera, world);
@@ -110,8 +113,8 @@ export class WorldRenderer {
     // Draw structures, minions, champions sorted by Y for crisp overlap
     // Cull artwork only. Vision, turret indicators and effects still need
     // sources outside the viewport. Leave space for bars and raised units.
-    const halfWidth = w / (2 * camera.zoom);
-    const halfHeight = h / (2 * camera.zoom * GROUND_Y_SCALE);
+    const halfWidth = w / (2 * zoom);
+    const halfHeight = h / (2 * zoom * GROUND_Y_SCALE);
     const inView = unit => {
       if (unit.kind !== 'structure' && unit.kind !== 'minion') return true;
       const margin = unit.kind === 'structure' ? NEXUS_DRAW_SIZE + 64 : 220;

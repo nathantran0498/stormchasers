@@ -174,13 +174,14 @@ export class ChampionSprite {
       if (unit.championId === 'barnard') state.ritualTile = tile;
       if (unit.championId === 'azzann') state.voidTile = tile;
       if (shadowTravel) state.travel = event;
-      const width = image.naturalWidth / 10, height = image.naturalHeight / (fullBody.rows ?? 17);
+      const width = image.width / fullBody.sheet.density / 10;
+      const height = image.height / fullBody.sheet.density / (fullBody.rows ?? 17);
       const charged = unit.championId === 'reeva' && unit.alive && unit.effects.some(e => e.type === 'reevaE');
       const buff = unit.championId === 'slayther' && unit.alive && unit.effects.find(e => e.type === 'slaytherW');
       const animated = charged || buff || dissolving;
       if (animated || state.sheet !== image || state.cachedTile !== tile) {
         this.blendContext.clearRect(0, 0, SIZE, SIZE);
-        this.blendContext.drawImage(image, tile % 10 * width, Math.floor(tile / 10) * height,
+        fullBody.sheet.draw(this.blendContext, tile % 10 * width, Math.floor(tile / 10) * height,
           width, height, 0, CHAMPION_FOOT_Y - (fullBody.foot ?? 192), width, height);
         state.sheet = image;
         state.cachedTile = animated ? null : tile;

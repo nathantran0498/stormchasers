@@ -18,8 +18,8 @@ const logo = (large = false) => `<div class="sc-brand ${large ? 'sc-brand-large'
 const lock = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 
 export class ChampSelectUI {
-  constructor(rootEl, { onStartMatch, onLogin, onImportSave, onExportSave, getSave }) {
-    Object.assign(this, { root: rootEl, onStartMatch, onLogin, onImportSave, onExportSave, getSave });
+  constructor(rootEl, { onStartMatch, prepareMatchAssets, onLogin, onImportSave, onExportSave, getSave }) {
+    Object.assign(this, { root: rootEl, onStartMatch, prepareMatchAssets, onLogin, onImportSave, onExportSave, getSave });
     this.selectedPlayerId = null;
     this.profile = null;
     this.loginAvatar = 'emblem';
@@ -301,6 +301,20 @@ export class ChampSelectUI {
     this.root.innerHTML = `<main class="sc-loading sc-shell">${logo()}<span class="sc-eyebrow">${this.size}v${this.size} · ANCIENT RUIN</span><h1>The battlefield calls.</h1><p class="sc-muted">Picks locked. Meet your opponent.</p><div class="sc-loading-versus ${config.allies ? 'sc-team-loading' : ''}">${cards.map(([champion, name, team], index) => `${index === this.size ? '<span class="sc-versus" aria-hidden="true">VS</span>' : ''}<section class="sc-loading-card ${team}"><img src="${getChampionAsset(champion.id).card ?? getChampionAsset(champion.id).portrait}" alt="${champion.name}" /><span>${h(name)}</span><h2>${champion.name}</h2><p>${champion.title}</p></section>`).join('')}</div><div class="sc-loading-track" role="progressbar" aria-label="Preparing match" aria-valuemin="0" aria-valuemax="100"><span></span></div><p class="sc-loading-tip">Right-click to move or attack · Q / W / E / R to cast · Y to toggle camera lock · P for shop at your fountain</p></main>`;
     this.root.scrollTop = 0;
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => { if (this.screen === 'loading') this.onStartMatch(config); }, 2200);
+    const delay = new Promise(resolve => { this.timer = setTimeout(resolve, 2200); });
+    const current = this.timer;
+    const active = () => this.screen==='loading' && this.timer===current;
+    Promise.all([delay, this.prepareMatchAssets?.(cards.map(([c])=>c.id))]).then(() => {
+      if (active()) this.onStartMatch(config);
+    }, error => {
+      if (!active()) return;
+      console.error(error);
+      const tip = this.root.querySelector('.sc-loading-tip');
+      tip.textContent = 'Could not load champion artwork. ';
+      const retry = document.createElement('button');
+      retry.textContent = 'Retry';
+      retry.onclick = () => this.showLoading(config);
+      tip.append(retry);
+    });
   }
 }

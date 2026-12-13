@@ -11,8 +11,8 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=Path.cwd())) as
  browser=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True)
  p=browser.new_page();p.goto(f'http://127.0.0.1:{server.server_port}/');p.wait_for_selector('#btn-login')
  print(p.evaluate("""async()=>{
- const {MEIKO_ACTIONS,visualAssetsReady}=await import('/assets/sprites/visual-assets.js');
- await visualAssetsReady;
+ const {MEIKO_ACTIONS,loadAllVisualAssets}=await import('/assets/sprites/visual-assets.js');
+ await loadAllVisualAssets();
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
  canvas.width=320;canvas.height=240;
  const image=MEIKO_ACTIONS.image;

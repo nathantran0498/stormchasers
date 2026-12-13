@@ -1,12 +1,64 @@
-// Sheet cells stay in source pixels. World sizes and ground anchors live in the renderer.
-function loadImage(path) {
-  const image = new Image();
-  const ready = new Promise((resolve, reject) => {
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error(`Could not load ${path}`));
-  });
-  image.src = new URL(path, import.meta.url).href;
-  return { image, ready };
+// Keep a stable sheet handle for renderers without retaining every roster image.
+const shared = [];
+const byChampion = new Map();
+
+function loadImage(path, champion) {
+  const url = new URL(path, import.meta.url).href;
+  let image, ready;
+  const sheet = {
+    density: 1,
+    // Source rectangles always use original sprite coordinates. Only the
+    // sampled texture changes, never the draw size, pivot or effect anchors.
+    draw(ctx,x,y,w,h,dx,dy,dw,dh) {
+      const r = this.density;
+      ctx.drawImage(image,x*r,y*r,w*r,h*r,dx,dy,dw,dh);
+    },
+    async prepare(density) {
+      if (this.density!==density) this.release();
+      const source = await this.ready;
+      if (density===1 || this.density===density || source!==image) return;
+      // All action cells are divisible by four, so 3/4 retains exact cell edges.
+      try {
+        const bitmap = await createImageBitmap(source,{
+          resizeWidth:source.naturalWidth*density, resizeHeight:source.naturalHeight*density,
+          resizeQuality:'high'
+        });
+        if (source!==image) { bitmap.close(); return; }
+        this.density=density;
+        image=bitmap;
+        ready=Promise.resolve(bitmap);
+      } catch {
+        // Keep the decoded source if resized bitmaps are unsupported.
+      }
+    },
+    get image() { return image; },
+    get ready() {
+      if (!ready) {
+        image = new Image();
+        const current = image;
+        const loaded = new Promise((resolve,reject)=>{
+          current.onload = resolve;
+          current.onerror = () => reject(new Error('Could not load '+url));
+          current.src = url;
+        });
+        ready = loaded.then(() => champion ? current.decode() : current).then(() => current, error => {
+          if (current === image) sheet.release();
+          throw error;
+        });
+      }
+      return ready;
+    },
+    release() {
+      image?.close?.();
+      this.density=1;
+      image = ready = null;
+    }
+  };
+  if (champion) {
+    if (!byChampion.has(champion)) byChampion.set(champion, []);
+    byChampion.get(champion).push(sheet);
+  } else shared.push(sheet);
+  return sheet;
 }
 
 export const GLORY_GLASS = loadImage('../art/verosa-glory-glass.webp');
@@ -15,28 +67,28 @@ export const CIARA_BALLROOM = loadImage('../art/ciara-ballroom.webp');
 export const VOID_FX=loadImage('../art/azzann-void-fx.webp');
 export const VOID_STONE=loadImage('../art/azzann-stone.webp');
 export const FREYA_FX=loadImage('../art/freya-inferno.webp');
-export const FREYA_ACTIONS=loadImage('../art/freya-actions.webp');
-export const AZZANN_ACTIONS=loadImage('../art/azzann-actions.webp');
-export const LESLEY_ACTIONS = loadImage('../art/lesley-actions.webp');
-export const CIARA_ACTIONS = loadImage('../art/ciara-actions.webp');
-export const VEROSA_ACTIONS = loadImage('../art/verosa-actions.webp');
+export const FREYA_ACTIONS=loadImage('../art/freya-actions.webp', 'freya');
+export const AZZANN_ACTIONS=loadImage('../art/azzann-actions.webp', 'azzann');
+export const LESLEY_ACTIONS = loadImage('../art/lesley-actions.webp', 'lesley');
+export const CIARA_ACTIONS = loadImage('../art/ciara-actions.webp', 'ciara');
+export const VEROSA_ACTIONS = loadImage('../art/verosa-actions.webp', 'verosa');
 export const RITUAL_FX = loadImage('../art/barnard-ritual-fx.webp');
 export const LUCIUS_FX=loadImage('../art/lucius-fx.webp');
-export const MEIKO_ACTIONS = loadImage('../art/meiko-actions.webp');
-export const LUCIUS_ACTIONS=loadImage('../art/lucius-actions.webp');
+export const MEIKO_ACTIONS = loadImage('../art/meiko-actions.webp', 'meiko');
+export const LUCIUS_ACTIONS=loadImage('../art/lucius-actions.webp', 'lucius');
 export const LUCIUS_POLYMORPH=loadImage('../art/lucius-polymorph.webp');
-export const BARNARD_ACTIONS = loadImage('../art/barnard-actions.webp');
+export const BARNARD_ACTIONS = loadImage('../art/barnard-actions.webp', 'barnard');
 export const TEMPLE_FX = loadImage('../art/antares-temple-vfx.webp');
-export const ANTARES_ACTIONS = loadImage('../art/antares-actions.webp');
-export const ARIN_ACTIONS = loadImage('../art/arin-actions.webp');
+export const ANTARES_ACTIONS = loadImage('../art/antares-actions.webp', 'antares');
+export const ARIN_ACTIONS = loadImage('../art/arin-actions.webp', 'arin');
 export const TERRAIN = loadImage('../art/lane-hd.webp');
 export const RAVINE = loadImage('../art/ravine.webp');
 export const ANNALITA_PORTRAIT = loadImage('../art/annalita-portrait.png');
-export const ANNALITA_SHEET = loadImage('../art/annalita-atlas.png');
-export const SLAYTHER_ACTIONS = loadImage('../art/slayther-actions.webp');
-export const ANNALITA_ACTIONS = loadImage('../art/annalita-actions.webp');
+export const ANNALITA_SHEET = loadImage('../art/annalita-atlas.png', 'legacy');
+export const SLAYTHER_ACTIONS = loadImage('../art/slayther-actions.webp', 'slayther');
+export const ANNALITA_ACTIONS = loadImage('../art/annalita-actions.webp', 'annalita');
 export const CHEMICAL_ART = loadImage('../art/reeva-chemical-vfx.webp');
-export const REEVA_ACTIONS = loadImage('../art/reeva-chemist.webp');
+export const REEVA_ACTIONS = loadImage('../art/reeva-chemist.webp', 'reeva');
 export const PORTRAIT_SHEET = loadImage('../art/champion-portraits.png');
 export const SIEGE_ACTIONS = {
   blue: loadImage('../art/siege-blue-actions.webp'),
@@ -51,9 +103,30 @@ export const VFX_SHEET = loadImage('../art/combat-vfx.png');
 export const CHEMICAL_POOL_SHEET = loadImage('../art/chemical-pool.png');
 export const UNIT_SHEET = loadImage('../art/units-atlas.png');
 
-export const visualAssetsReady = Promise.all([
-  LUCIUS_FX.ready, MEIKO_ACTIONS.ready, LUCIUS_ACTIONS.ready, LUCIUS_POLYMORPH.ready, GLORY_GLASS.ready, VOID_FX.ready, VOID_STONE.ready, FREYA_FX.ready, FREYA_ACTIONS.ready, AZZANN_ACTIONS.ready, LESLEY_ACTIONS.ready, CIARA_ACTIONS.ready, CIARA_ORNAMENTS.ready, CIARA_BALLROOM.ready, VEROSA_ACTIONS.ready, RITUAL_FX.ready, BARNARD_ACTIONS.ready, TEMPLE_FX.ready, ANTARES_ACTIONS.ready, ARIN_ACTIONS.ready, TERRAIN.ready, RAVINE.ready, ANNALITA_PORTRAIT.ready, ANNALITA_SHEET.ready, ANNALITA_ACTIONS.ready, SLAYTHER_ACTIONS.ready, UNIT_SHEET.ready, REEVA_ACTIONS.ready, CHEMICAL_ART.ready, PORTRAIT_SHEET.ready, SIEGE_ACTIONS.blue.ready, SIEGE_ACTIONS.red.ready, MELEE_MINION_SHEET.ready, CASTER_MINION_SHEET.ready, TURRET_DESTRUCTION_SHEET.ready, FROST_ART.ready, AXE_ART.ready, VFX_SHEET.ready, CHEMICAL_POOL_SHEET.ready,
-]);
+export const sharedAssetsReady = Promise.all(shared.map(sheet=>sheet.ready));
+
+export async function prepareMatchAssets(ids, {fullResolution=false}={}) {
+  const picks = new Set(ids);
+  for (const [id,sheets] of byChampion) {
+    if (!picks.has(id)) for (const sheet of sheets) sheet.release();
+  }
+  // Limit simultaneous decodes of large atlases during the loading screen.
+  const compact = !fullResolution && (picks.size>6 || (picks.size>2 && globalThis.navigator?.deviceMemory<=4));
+  const queue = [...picks].flatMap(id=>byChampion.get(id) ?? []);
+  async function decodeNext() {
+    while (queue.length) await queue.pop().prepare(compact ? .75 : 1);
+  }
+  await Promise.all([sharedAssetsReady,decodeNext(),decodeNext()]);
+}
+
+export function releaseMatchAssets() {
+  for (const sheets of byChampion.values()) for (const sheet of sheets) sheet.release();
+}
+
+// Standalone animation viewers and regression pages request the entire roster.
+export async function loadAllVisualAssets() {
+  await prepareMatchAssets(byChampion.keys(), {fullResolution:true});
+}
 
 export function drawSheetCell(ctx, image, column, row, columns, rows, width, height, anchorY = 0.92) {
   const cellWidth = image.naturalWidth / columns;

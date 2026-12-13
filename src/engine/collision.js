@@ -44,8 +44,9 @@ export function resolveBodyCollisions(world) {
         const separation = actor.radius + obstacle.radius + BODY_GAP;
         const dx = actor.x - obstacle.x;
         const dy = actor.y - obstacle.y;
+        const limit = separation - .001;
+        if (dx*dx + dy*dy >= limit*limit) continue;
         const distance = Math.hypot(dx, dy);
-        if (distance >= separation - 0.001) continue;
         const angle = distance > 0.001 ? Math.atan2(dy, dx) : (actor.facing ?? 0) + i * 2.399963;
         pushOutside(actor, obstacle, separation, angle);
         contacts++;
@@ -55,8 +56,9 @@ export function resolveBodyCollisions(world) {
         const separation = actor.radius + other.radius + BODY_GAP;
         const dx = other.x - actor.x;
         const dy = other.y - actor.y;
+        const limit = separation - .001;
+        if (dx*dx + dy*dy >= limit*limit) continue;
         const distance = Math.hypot(dx, dy);
-        if (distance >= separation - 0.001) continue;
         // A deterministic normal separates identical spawn positions without jitter.
         const angle = distance > 0.001 ? Math.atan2(dy, dx) : (i + j * 7) * 2.399963;
         const overlap = separation - distance;

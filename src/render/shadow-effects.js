@@ -158,7 +158,7 @@ function phantomSprite(ctx, side, tile = 120) {
     image.width = 320;
     image.height = 208;
     const ink = image.getContext('2d');
-    ink.drawImage(ARIN_ACTIONS.image, tile % 10 * 320, Math.floor(tile / 10) * 208,
+    ARIN_ACTIONS.draw(ink, tile % 10 * 320, Math.floor(tile / 10) * 208,
       320, 208, 0, 0, 320, 208);
     ink.globalCompositeOperation = 'source-atop';
     const tint = ink.createLinearGradient(0, 40, 0, 192);
