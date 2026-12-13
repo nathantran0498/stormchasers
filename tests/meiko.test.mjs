@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameWorld } from '../src/engine/game-world.js';
-import { castAbility } from '../src/engine/ability-system.js';
+import { castAbility, getAbilityCost } from '../src/engine/ability-system.js';
 import { dealDamage, tryBasicAttack } from '../src/engine/combat.js';
 import { computeUnitStats } from '../src/engine/stats.js';
+import { describeAbility } from '../src/ui/ability-description.js';
 import { lanePoint } from '../src/data/map-config.js';
 import { directoryMarkup } from '../src/ui/champion-directory.js';
 import { CHAMPION_ATTACK_RANGES } from '../src/data/constants.js';
@@ -55,9 +56,9 @@ test('Spirit Guard locks actions, allows true damage and can end early after 1.5
 test('Reeling Will pierces once, anchors, dashes for free and turns Q into a sweep',()=>{
   const {w,a,b,c,tick}=scene();
   for (const unit of w.champions) unit.x-=140;
-  const x=a.x;const mana=a.mana;
+  const x=a.x;
   assert.ok(castAbility(w,a,'E',{x:x+500,y:a.y}).ok);
-  assert.equal(a.mana,mana-70);
+  assert.equal(a.mana,0);
   tick(29);assert.ok(!a.thrownBlade);tick(11);
   assert.ok(Math.abs(a.thrownBlade.x-x-90)<.001);
   tick(36);
@@ -149,4 +150,84 @@ test('The anchor fires once, the dash combo emits a sweep instead of a second th
   const [sweep]=w.vfx.filter(v=>v.type==='meiko');
   assert.equal(sweep.style,'sweep');
   assert.equal(sweep.range,a.def.abilities.E.sweepRadius);
+});
+
+test('Meiko has no mana pool, regeneration or ability costs at any rank',()=>{
+  const {a}=scene();
+  assert.equal(a.def.resourceType,'None');
+  assert.equal(a.mana,0);
+  a.inventory=['charm','clarity'];
+  a.level=18;
+  const stats=computeUnitStats(a);
+  assert.equal(stats.maxMana,0);
+  assert.equal(stats.manaRegen,0);
+  for (const slot of ['Q','W','E','R']) {
+    for (let rank=1;rank<=a.def.abilities[slot].maxRank;rank++) {
+      a.ranks[slot]=rank;
+      assert.equal(getAbilityCost(a,slot),0);
+    }
+  }
+  assert.match(describeAbility(a,'P'),/refreshes.*5s/);
+});
+
+test('each hit refreshes the accumulated Conviction only on the champion hit',()=>{
+  for (const hit of [{basic:true},{slot:'Q'},{slot:'E'}]) {
+    const {w,a,b,c,tick}=scene();
+    for (const target of [b,c]) dealDamage(w,a,target,100,'physical',{basic:true});
+    tick(499);
+    dealDamage(w,a,b,40,'physical',hit);
+    tick(1);
+    assert.equal(c.conviction,undefined);
+    assert.equal(b.conviction[a.id],7);
+    tick(498);
+    assert.equal(b.conviction[a.id],7);
+    tick(1);
+    assert.equal(b.conviction,undefined);
+    assert.equal(b.convictionEnds,undefined);
+  }
+});
+
+test('Verdict preserves existing and newly built Conviction until the end of its 8s mark',()=>{
+  for (const existing of [false,true]) {
+    const {w,a,b,tick}=scene();
+    if (existing) dealDamage(w,a,b,100,'physical',{basic:true});
+    tick(400);
+    assert.ok(castAbility(w,a,'R',{targetId:b.id}).ok);
+    tick(30);
+    if (!existing) dealDamage(w,a,b,50,'physical',{slot:'Q'});
+    tick(799);
+    assert.equal(b.conviction[a.id],5);
+    assert.ok(b.verdict);
+    tick(1);
+    assert.ok(!b.conviction && !b.verdict && !b.convictionEnds);
+  }
+});
+
+test('a late hit keeps Conviction for five seconds without extending the Verdict multiplier',()=>{
+  const {w,a,b,tick}=scene();
+  assert.ok(castAbility(w,a,'R',{targetId:b.id}).ok);
+  tick(30);
+  dealDamage(w,a,b,50,'physical',{basic:true});
+  tick(700);
+  dealDamage(w,a,b,40,'physical',{slot:'E'});
+  tick(100);
+  assert.ok(!b.verdict);
+  assert.equal(b.conviction[a.id],9);
+  tick(399);
+  assert.equal(b.conviction[a.id],9);
+  tick(1);
+  assert.equal(b.conviction,undefined);
+  dealDamage(w,a,b,40,'physical',{basic:true});
+  assert.equal(b.conviction[a.id],2);
+});
+
+test('expired Conviction cannot execute or stack even before the next update',()=>{
+  const {w,a,b,c}=scene();
+  for (const target of [b,c]) dealDamage(w,a,target,100,'physical',{basic:true});
+  w.elapsedTime+=5;
+  b.hp=4;
+  dealDamage(w,a,b,1,'true');
+  assert.ok(b.alive && !b.conviction);
+  dealDamage(w,a,c,20,'physical',{basic:true});
+  assert.equal(c.conviction[a.id],1);
 });

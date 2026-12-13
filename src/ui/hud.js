@@ -418,7 +418,7 @@ export class HudUI {
         const costText = guard ? (cd>0?'HOLD':'END') : reel ? 'DASH' : dashAgain ? (cd>0?'WAIT':'RECAST') : slot === 'E' && player.phantom ? 'SWAP' : `${cost}`;
         const toggle=player.championId==='azzann' && slot==='W';
         setText(costEl, toggle ? (player.auraNext ? 'ON' : 'OFF') : costText);
-        costEl.classList.toggle('hidden',player.def.resourceType==='None' && !toggle);
+        costEl.classList.toggle('hidden',player.def.resourceType==='None' && !toggle && !guard && !reel);
       } else {
         costEl.classList.add('hidden');
       }

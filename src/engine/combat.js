@@ -238,7 +238,7 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
     rawAmount += defenderStats.maxHp * fraction;
   }
   if (attacker?.championId==='meiko' && target.kind==='champion' && target.team!==attacker.team &&
-      (options.basic || ['Q','E','P'].includes(options.slot))) addConviction(attacker,target,rawAmount);
+      (options.basic || ['Q','E','P'].includes(options.slot))) addConviction(world,attacker,target,rawAmount);
   let finalDamage = options.isExecute
     ? rawAmount
     : calculateMitigatedDamage(rawAmount, damageType, defenderStats, attackerStats);

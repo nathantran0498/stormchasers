@@ -90,7 +90,17 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=Path.cwd())) as
  target.conviction={[a.id]:computeUnitStats(target).maxHp/4};
  const normal=plate(8);
  if(normal===clear || ticks.length!==1 || Math.abs(ticks[0]-129)>.001)throw Error('Conviction threshold');
- if(bars.length!==5 || !bars.every(([x,y])=>x===bars[0][0]&&y===bars[0][1]))throw Error('HP plate displaced');
+ const {updateMeiko}=await import('/src/engine/meiko.js');
+ target.convictionEnds={[a.id]:12};
+ const marked=plate(7.99);
+ world.elapsedTime=8;
+ updateMeiko(world);
+ if(marked===normal || plate(8)!==normal || plate(11.99)!==normal || target.verdict)
+   throw Error('Verdict must return to steady blue Conviction at 8s');
+ world.elapsedTime=12;
+ updateMeiko(world);
+ if(plate(12)!==clear)throw Error('Expired Conviction still visible');
+ if(bars.length!==9 || !bars.every(([x,y])=>x===bars[0][0]&&y===bars[0][1]))throw Error('HP plate displaced');
  return {stableBars:bars.length,unique:hashes.size,edge:[...new Set(edges)],directionalFrames:tiles.size,scales:[...scales]};
  }"""))
  browser.close()

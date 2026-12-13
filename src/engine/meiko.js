@@ -4,14 +4,41 @@ import { applyTimedEffect, isImmobilized, parriesFrom } from './status-effects.j
 import { getMovementDestination } from './collision.js';
 import { dist, projectPointOntoSegment } from './math.js';
 
-export function addConviction(c,target,raw) {
-  const multiplier = target.verdict?.id === c.id ? 2 : 1;
+// Windups and damage ticks can resolve before updateMeiko in the same step.
+function expireConviction(target,now) {
+  if (!target.convictionEnds) return;
+  let active = false;
+  for (const id in target.convictionEnds) {
+    if (now < target.convictionEnds[id]-1e-9) {
+      active = true;
+      continue;
+    }
+    delete target.convictionEnds[id];
+    delete target.conviction[id];
+  }
+  if (!active) {
+    delete target.convictionEnds;
+    delete target.conviction;
+  }
+}
+
+export function addConviction(world,c,target,raw) {
+  if (raw<=0) return;
+  const now=world.elapsedTime;
+  expireConviction(target,now);
+  const verdictEnd = target.verdict?.id === c.id ? target.verdict.end : 0;
+  const multiplier = now < verdictEnd-1e-9 ? 2 : 1;
+  const passive = c.def.abilities.P;
   target.conviction ??= {};
-  target.conviction[c.id] = (target.conviction[c.id] ?? 0) + c.def.abilities.P.fraction * multiplier * raw;
+  target.convictionEnds ??= {};
+  target.conviction[c.id] = (target.conviction[c.id] ?? 0) + passive.fraction * multiplier * raw;
+  target.convictionEnds[c.id] = Math.max(now + passive.convictionDuration, verdictEnd);
 }
 
 export function checkConviction(world,target) {
   if (!target.conviction || !target.alive || target.hp<=0) return;
+  expireConviction(target,world.elapsedTime);
+  if (!target.conviction) return;
   for (const [id,threshold] of Object.entries(target.conviction)) {
     if (target.hp >= threshold) continue;
     const c = world.champions.find(u=>String(u.id)===id);
@@ -33,6 +60,7 @@ export function finishVerdict(world,target) {
     }
   }
   delete target.executedBy;
+  delete target.convictionEnds;
   delete target.conviction;
   delete target.verdict;
 }
@@ -52,7 +80,11 @@ export function castMeiko(world,c,slot,rank,point) {
     c.visualEvent.duration=ab.duration;
   } else if (slot==='R') {
     const target=world.findUnitById(point.targetId);
+    expireConviction(target,now);
     target.verdict={id:c.id,end:now+ab.duration};
+    if (target.convictionEnds?.[c.id]!=null) {
+      target.convictionEnds[c.id]=Math.max(target.convictionEnds[c.id],target.verdict.end);
+    }
   } else if (slot==='E' && point.reel) {
     const blade=c.thrownBlade;
     if (!blade || isImmobilized(c)) return;
@@ -86,7 +118,8 @@ export function castMeiko(world,c,slot,rank,point) {
 export function updateMeiko(world) {
   const now=world.elapsedTime;
   for (const c of world.champions) {
-    if (c.verdict && c.verdict.end<=now) delete c.verdict;
+    expireConviction(c,now);
+    if (c.verdict && c.verdict.end<=now+1e-9) delete c.verdict;
     if (c.championId!=='meiko' || !c.alive) continue;
     if (c.spiritGuard && now>=c.spiritGuard.end-1e-9) delete c.spiritGuard;
     const ab=c.def.abilities.E, blade=c.thrownBlade, dash=c.reeling;

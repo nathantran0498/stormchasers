@@ -104,6 +104,25 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=Path.cwd()))
           !root.querySelector('#hud-feed').textContent.includes('changed') ||
           !target.querySelector('.tp-hp-text').textContent.startsWith(String(Math.ceil(world.player.hp))))
         throw Error('stale UI');
+
+      const duel=new GameWorld({playerChampionId:'meiko',enemyChampionId:'reeva'});
+      duel.player.ranks={Q:1,W:1,E:1,R:1};
+      hud.update(duel);
+      if (root.querySelector('.mana-bar').style.display!=='none' ||
+          root.querySelector('[data-cost]:not(.hidden)') ||
+          root.querySelector('#hud-tooltip').textContent.includes('Mana'))
+        throw Error('Meiko still displays mana');
+      const label=slot=>root.querySelector('[data-cost="'+slot+'"]:not(.hidden)')?.textContent;
+      duel.player.spiritGuard={start:0,end:3};
+      hud.update(duel);
+      if(label('W')!=='HOLD') throw Error('guard timing missing');
+      duel.elapsedTime=2;
+      hud.update(duel);
+      if(label('W')!=='END') throw Error('guard recast missing');
+      delete duel.player.spiritGuard;
+      duel.player.thrownBlade={anchored:true};
+      hud.update(duel);
+      if(label('E')!=='DASH') throw Error('blade recast missing');
     }""")
     browser.close()
 print('Terrain, minimap, champion buffers, HUD and target panel passed.')
