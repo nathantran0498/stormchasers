@@ -279,8 +279,8 @@ export function dealDamage(world, attacker, target, rawAmount, damageType, optio
   if (target.spiritGuard && damageType !== DAMAGE_TYPES.TRUE && !options.isExecute)
     finalDamage *= 1-target.spiritGuard.pct;
   const duet=target.effects?.find(e=>e.type==='duet');
-  if (duet && dist(target,duet)<=duet.radius) {
-    const outside = attacker && dist(attacker,duet)>duet.radius;
+  if (duet && duet.remaining>0) {
+    const outside = attacker && dist(attacker,target)>duet.radius;
     finalDamage *= 1 - (outside ? duet.outside : duet.inside);
     if (attacker && rawAmount > 0) fencingHit(world,target,attacker,outside ? 'outside' : 'inside');
   }

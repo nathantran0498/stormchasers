@@ -49,7 +49,7 @@ export function describeAbility(champion, slot) {
     ciara_Q: () => `Dashes and stabs for ${damage(values.damage)} physical damage, prioritizing champions and then low-health enemies. The stab applies on-hit effects. A champion hit refunds 50.0% of the cooldown.`,
     ciara_W: () => `Parries incoming damage from the chosen direction. Blocking hard control from a caster in melee range triggers a riposte for ${damage(values.damage)} physical damage.`,
     ciara_E: () => `The next three attacks within 6s gain ${percent(ability.asBonus[rankIndex])} attack speed and deal ${damage(values.damage)} bonus physical damage each. Fencing Dash also consumes a hit. The third hit slows for 1.5s.`,
-    ciara_R: () => `For ${ability.duration[rankIndex]}s inside the circle, damage is reduced by ${percent(ability.inside[rankIndex])} against attackers inside and ${percent(ability.outside[rankIndex])} against attackers outside.`,
+    ciara_R: () => `An aura follows Ciara for ${ability.duration[rankIndex]}s, reducing damage she takes by ${percent(ability.inside[rankIndex])} against attackers inside and ${percent(ability.outside[rankIndex])} against attackers outside.`,
     verosa_P: () => `After casting, deflects ${percent(ability.fraction)} of incoming damage back to attackers as magic damage for ${ability.duration}s.`,
     verosa_Q: () => `Bashes an enemy for ${damage(values.damage)} magic damage and stuns for 1.5s.`,
     verosa_W: () => `Passively grants ${percent(ability.armorBonus[rankIndex])} bonus Armor. Activate to shield against ${damage(values.shield)} damage for 3.5s.`,

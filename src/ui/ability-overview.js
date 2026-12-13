@@ -25,7 +25,7 @@ const OVERVIEWS = {
   lesley:Object.fromEntries(Object.entries(LESLEY.abilities).map(([slot,ab],i)=>
     [slot,[['Empowered attack','Projectile · Physical damage','Area · Reveal','Champion · Physical damage','Dash · Self buff'][i],ab.description]])),
   ciara:Object.fromEntries(Object.entries(CIARA.abilities).map(([slot,ab],i)=>
-    [slot,[['Passive · True damage','Dash · Physical damage','Directional parry','Empowered attacks','Area · Defense'][i],ab.description]])),
+    [slot,[['Passive · True damage','Dash · Physical damage','Directional parry','Empowered attacks','Aura · Self defense'][i],ab.description]])),
   verosa:Object.fromEntries(Object.entries(VEROSA.abilities).map(([slot,ab],i) =>
     [slot,[['Passive · Deflection','Single target · Stun','Self · Shield','Frontal arc · Healing','Area · Taunt'][i],ab.description]])),
   barnard:Object.fromEntries(Object.entries(BARNARD.abilities).map(([slot,ab],i) =>

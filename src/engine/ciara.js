@@ -63,27 +63,14 @@ export function releaseCiara(world,c,slot,rank,point) {
     empowerBasicAttacks(c,{type:'frenzy',charges:3,pct:ab.asBonus[rank-1],damage:values.damage,remaining:ab.duration});
   }else {
     const duration = ab.duration[rank - 1];
-    world.pushVfx({type:'ballroom', x:c.x, y:c.y, radius:ab.radius, lifetime:duration, duration:duration+.38});
-    c.effects.push({type:'duet',x:c.x,y:c.y,radius:ab.radius,inside:ab.inside[rank-1],outside:ab.outside[rank-1],remaining:duration});
+    world.pushVfx({type:'ballroom', ownerId:c.id, x:c.x, y:c.y, radius:ab.radius, lifetime:duration, duration:duration+.38});
+    c.effects.push({type:'duet',radius:ab.radius,inside:ab.inside[rank-1],outside:ab.outside[rank-1],remaining:duration});
   }
 }
 
 export function updateFencing(world) {
   for (const c of world.champions) {
     if (c.championId !== 'ciara') continue;
-    const duet = c.effects.find(effect => effect.type === 'duet');
-    if (duet) {
-      const inside = new Set();
-      for (const enemy of world.getEnemiesOf(c.team)) {
-        if (!enemy.alive || enemy.kind === 'structure' || dist(enemy,duet) > duet.radius) continue;
-        inside.add(enemy.id);
-        if (duet.insideIds && !duet.insideIds.has(enemy.id)) {
-          world.pushVfx({type:'duetCrossing', x:duet.x, y:duet.y, radius:duet.radius,
-            angle:angleBetween(duet,enemy), duration:.35});
-        }
-      }
-      duet.insideIds = inside;
-    }
     if (c.parriedControl) {
       fencingHit(world,c,c.parriedControl,'guardRing');
       delete c.parriedControl;
@@ -117,5 +104,25 @@ export function updateFencing(world) {
     if (target.kind === 'champion') fencingHit(world,c,target,'refund');
     dealMeleeHit(world,c,target,dash.damage,{slot:'Q',onHit:true});
     if(target.kind==='champion')c.cooldowns.Q=Math.max(0,c.cooldowns.Q-(dash.castCooldown ?? c.def.abilities.Q.cooldown[dash.rank-1])*.5);
+  }
+}
+
+// Sample after movement so a dash across a stationary enemy also ripples the rim.
+export function updateDuetBoundaries(world) {
+  for (const c of world.champions) {
+    if (!c.alive || c.championId !== 'ciara') continue;
+    const duet = c.effects.find(effect => effect.type === 'duet');
+    if (duet) {
+      const inside = new Set();
+      for (const enemy of world.getEnemiesOf(c.team)) {
+        if (!enemy.alive || enemy.kind === 'structure' || dist(enemy,c) > duet.radius) continue;
+        inside.add(enemy.id);
+        if (duet.insideIds && !duet.insideIds.has(enemy.id)) {
+          world.pushVfx({type:'duetCrossing', ownerId:c.id, x:c.x, y:c.y, radius:duet.radius,
+            angle:angleBetween(c,enemy), duration:.35});
+        }
+      }
+      duet.insideIds = inside;
+    }
   }
 }

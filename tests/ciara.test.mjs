@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {GameWorld} from '../src/engine/game-world.js';
 import {castAbility,updateAbilityCasts} from '../src/engine/ability-system.js';
-import {ciaraBasicHit,updateFencing} from '../src/engine/ciara.js';
+import {ciaraBasicHit,updateFencing,updateDuetBoundaries} from '../src/engine/ciara.js';
 import {dealDamage,tryBasicAttack,updateBasicAttackWindups} from '../src/engine/combat.js';
 import {applyTimedEffect,updateUnitEffects} from '../src/engine/status-effects.js';
 import {computeUnitStats} from '../src/engine/stats.js';
@@ -44,7 +44,7 @@ test('instant directional parry distinguishes frontal and rear hits, riposting h
   assert.ok(!c.effects.some(e=>e.type==='stun'));
   enemy.x=c.x-100;assert.equal(dealDamage(world,enemy,c,50,'true'),50);
 });
-test('Frenzied Strike ends on hit three and slows, Final Duet uses a stationary boundary',()=>{
+test('Frenzied Strike ends on hit three and slows, Final Duet follows Ciara',()=>{
   const {world,c,enemy}=duel();
   const speed=computeUnitStats(c).attackSpeed;
   cast(world,c,'E');assert.ok(computeUnitStats(c).attackSpeed>speed);
@@ -53,7 +53,13 @@ test('Frenzied Strike ends on hit three and slows, Final Duet uses a stationary 
   assert.ok(enemy.effects.some(e=>e.type==='slow'));
   cast(world,c,'R');assert.equal(dealDamage(world,enemy,c,100,'true'),25);
   enemy.x+=450;assert.equal(dealDamage(world,enemy,c,100,'true'),0);
-  c.x+=450;assert.equal(dealDamage(world,enemy,c,100,'true'),100);
+  c.x+=450;assert.equal(dealDamage(world,enemy,c,100,'true'),25);
+  enemy.x=c.x+c.def.abilities.R.radius;
+  assert.equal(dealDamage(world,enemy,c,100,'true'),25);
+  enemy.x+=.01;
+  assert.equal(dealDamage(world,enemy,c,100,'true'),0);
+  updateUnitEffects(world,c,8,dealDamage);
+  assert.equal(dealDamage(world,enemy,c,100,'true'),100);
 });
 
 test('Flourish flashes once at four stacks and rearms after expiry', () => {
@@ -85,14 +91,14 @@ test('fencing feedback distinguishes a block, hard control, retort and the two D
   assert.deepEqual(styles(),['block','guardRing','riposte']);
   updateUnitEffects(world,c,1,dealDamage);
   cast(world,c,'R');
-  updateFencing(world);
+  updateDuetBoundaries(world);
   dealDamage(world,enemy,c,40,'physical');
   enemy.x=c.x+350;
-  updateFencing(world);
+  updateDuetBoundaries(world);
   dealDamage(world,enemy,c,40,'physical');
   enemy.x=c.x+100;
-  updateFencing(world);
-  updateFencing(world);
+  updateDuetBoundaries(world);
+  updateDuetBoundaries(world);
   assert.deepEqual(styles().slice(-2),['inside','outside']);
   assert.equal(world.vfx.filter(v=>v.type==='duetCrossing').length,1);
 });
@@ -196,4 +202,34 @@ test('Missing or parried Fencing Dash cannot spend Frenzy or trigger item hits',
     assert.equal(c.effects.find(e=>e.type==='frenzy').charges,3);
     assert.ok(!c.effects.some(e=>e.type==='redfangShield'));
   }
+});
+
+test('Final Duet tracks a dash and walking, triggers a crossing, and disappears on death',()=>{
+  const {world,c,enemy}=duel();
+  enemy.isPlayer=true;
+  enemy.x=c.x+325;
+  cast(world,c,'R');
+  const ring=world.vfx.find(v=>v.type==='ballroom');
+  updateDuetBoundaries(world);
+  assert.equal(dealDamage(world,enemy,c,100,'true'),0);
+  const start=c.x;
+  cast(world,c,'Q',{x:c.x+150,y:c.y});
+  const advance=n=>{
+    for(let i=0;i<n;i++){
+      world.step(.01);
+      assert.deepEqual([ring.x,ring.y],[c.x,c.y]);
+    }
+  };
+  advance(22);
+  assert.ok(c.x>start+100);
+  assert.equal(world.vfx.filter(v=>v.type==='duetCrossing').length,1);
+  assert.equal(dealDamage(world,enemy,c,100,'true'),25);
+  world.issuePlayerMove(start-150,c.y);
+  advance(60);
+  assert.ok(enemy.x-c.x>ring.radius);
+  assert.equal(dealDamage(world,enemy,c,100,'true'),0);
+  enemy.x=c.x+100;
+  dealDamage(world,enemy,c,99999,'true');
+  world.step(.01);
+  assert.ok(!world.vfx.includes(ring));
 });

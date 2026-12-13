@@ -7,7 +7,7 @@ import { visibleTo } from '../engine/vision.js';
 import { updateVoid } from './azzann.js';
 import { shotRange } from './lesley.js';
 import { updateMeiko } from './meiko.js';
-import { updateFencing } from './ciara.js';
+import { updateFencing, updateDuetBoundaries } from './ciara.js';
 import { canOpenShop } from './equipment.js';
 import { updateEquipmentRecovery } from './combat.js';
 /**
@@ -282,6 +282,7 @@ export class GameWorld {
       }
     }
 
+    updateDuetBoundaries(this);
     // Keep non-targetable corpses until their death flipbook has finished.
     this.minions = this.minions.filter((m) => m.alive || this.elapsedTime - (m.visualEvent?.time ?? -Infinity) < (m.visualEvent?.duration ?? 0));
     this.updateVfx(clampedDt);
@@ -423,6 +424,15 @@ export class GameWorld {
   updateVfx(dt) {
     const next = [];
     for (const v of this.vfx) {
+      if (v.type === 'ballroom' || v.type === 'duetCrossing') {
+        const owner = this.findUnitById(v.ownerId);
+        if (!owner?.alive) continue;
+        // Freeze the brief closing animation at the last protected position.
+        if (v.elapsed < (v.lifetime ?? v.duration)) {
+          v.x = owner.x;
+          v.y = owner.y;
+        }
+      }
       const effectDt = this.phase === 'playing'
         ? Math.min(dt, Math.max(0, this.elapsedTime - (v.startedAt ?? -Infinity))) : dt;
       v.elapsed += effectDt;
