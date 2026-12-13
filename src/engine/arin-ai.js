@@ -2,6 +2,7 @@ import { MINION_AGGRO_RANGE } from '../data/constants.js';
 import { lanePoint, MAP_CONFIG } from '../data/map-config.js';
 import { passiveTier } from '../data/champions/arin.js';
 import { canCastAbility, castAbility } from './ability-system.js';
+import { imminentPerilDamage } from './arin.js';
 import { tryBasicAttack } from './combat.js';
 import { getMovementDestination } from './collision.js';
 import { dist, normalize, projectPointOntoSegment, segmentCircleEntry } from './math.js';
@@ -88,10 +89,13 @@ export function playArinTrade(world, bot, enemy, stats, towers, move, retreating
   if (mark && mark.remaining > bot.def.stats.attackWindup && distance<=stats.attackRange &&
       safeLanding(world,bot,bot,enemy,stats,towers,false) && tryBasicAttack(world,bot,enemy)) return true;
 
-  const raw = ab.R.baseDamage + .2*(enemyStats.maxHp-enemy.hp) +
-    (mark && mark.remaining>ab.R.castTime ? mark.damage : 0);
-  if (!isImmobilized(bot) && canCastAbility(world,bot,'R',{targetId:enemy.id}).ok &&
-      calculateMitigatedDamage(raw,'magic',enemyStats,stats)>=enemy.hp) {
+  const lethalR = () => {
+    const rank = bot.ranks.R;
+    const raw = imminentPerilDamage(bot,rank,enemyStats.maxHp-enemy.hp,stats) +
+      (mark && mark.remaining>ab.R.castTime ? mark.damage : 0);
+    return calculateMitigatedDamage(raw,'magic',enemyStats,stats)>=enemy.hp;
+  };
+  if (!isImmobilized(bot) && canCastAbility(world,bot,'R',{targetId:enemy.id}).ok && lethalR()) {
     const end = getMovementDestination(world,bot,bot.x+dir.x*ab.R.dashDistance,bot.y+dir.y*ab.R.dashDistance);
     if (safeLanding(world,bot,end,enemy,stats,towers,true)) {
       castAbility(world,bot,'R',{targetId:enemy.id});

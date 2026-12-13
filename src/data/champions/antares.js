@@ -27,6 +27,6 @@ export const ANTARES = {
       {baseShield:[65,100,135,170,205],healthRatio:.1,duration:3}),
     R:spell('R','Sweeping Storm',TARGET_TYPES.SELF,.55,[70,70,70],
       'Sweeps his spear in a circle, dealing magic damage and knocking enemies into the air. They are slowed when they land.',
-      {radius:375,baseDamage:[100,200,300],apRatio:.6,mrRatio:.525,airTime:.65,slowDuration:1.5,slowPct:.3})
+      {radius:375,baseDamage:[100,200,300],apRatio:.6,mrRatio:.525,airTime:1.25,slowDuration:1.5,slowPct:.3})
   }
 };

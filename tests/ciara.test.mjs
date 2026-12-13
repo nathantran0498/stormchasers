@@ -27,10 +27,12 @@ test('Fencing Dash travels to the cursor, refunds a champion hit and builds Flou
   cast(world,c,'Q',{x:x+60,y:c.y});
   world.elapsedTime+=.09;updateFencing(world);assert.ok(c.x>x && c.x<x+60);
   world.elapsedTime+=.091;updateFencing(world);
-  assert.equal(c.cooldowns.Q,5);
+  assert.equal(c.cooldowns.Q,4);
   const hp=enemy.hp;ciaraBasicHit(world,c,enemy);
   assert.equal(hp-enemy.hp,4);assert.equal(c.effects.find(e=>e.type==='flourish').stacks,2);
   updateUnitEffects(world,c,3.01,dealDamage);
+  assert.ok(c.effects.some(e=>e.type==='flourish'));
+  updateUnitEffects(world,c,1,dealDamage);
   assert.ok(!c.effects.some(e=>e.type==='flourish'));
 });
 test('instant directional parry distinguishes frontal and rear hits, riposting hard control once',()=>{
@@ -66,7 +68,7 @@ test('Flourish flashes once at four stacks and rearms after expiry', () => {
   world.elapsedTime = 3;
   hit();
   assert.equal(mark().fullSince, 2);
-  updateUnitEffects(world,c,3.01,dealDamage);
+  updateUnitEffects(world,c,4.01,dealDamage);
   world.elapsedTime = 7;
   hit(); hit(); hit(); hit();
   assert.equal(mark().fullSince, 7);

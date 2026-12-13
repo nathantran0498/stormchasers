@@ -68,7 +68,8 @@ test('Sweeping Storm deals MR-scaled magic damage and slows on landing',()=>{
   const raw=getAbilityValues(p,'R').damage;
   assert.ok(Math.abs(hp-e.hp-calculateMitigatedDamage(raw,'magic',computeUnitStats(e),computeUnitStats(p)))<.05);
   assert.ok(hasStatus(e,'airborne'));assert.ok(!hasStatus(e,'slow'));
-  advance(w,.65);assert.ok(!hasStatus(e,'airborne'));assert.ok(hasStatus(e,'slow'));
+  advance(w,1.24);assert.ok(hasStatus(e,'airborne'));
+  advance(w,.01);assert.ok(!hasStatus(e,'airborne'));assert.ok(hasStatus(e,'slow'));
 });
 test('reloading during Tremor preserves the flight and resolves the landing once',()=>{
   const w=setup(),p=w.player,e=w.enemyBot;

@@ -5,8 +5,13 @@ import { applyTimedEffect, cancelPendingAction, hasMagicShield, hasStatus } from
 import { getMovementDestination } from './collision.js';
 import { dist } from './math.js';
 
-export function leaveStone(world,unit) {
+function stopAura(unit) {
   unit.auraNext=null;
+  unit.auraDrainAt=null;
+}
+
+export function leaveStone(world,unit) {
+  stopAura(unit);
   if(world.elapsedTime<(unit.voidReadyAt ?? 0))return false;
   const passive=unit.def.abilities.P;
   const hp=computeUnitStats(unit).maxHp*passive.fraction;
@@ -25,6 +30,7 @@ export function castAzzann(world,c,slot,rank,aim){
   const ab=c.def.abilities[slot];
   if(slot==='W'){
     c.auraNext=c.auraNext?null:world.elapsedTime+1;
+    c.auraDrainAt=c.auraNext ? world.elapsedTime+ab.drainInterval : null;
     return;
   }
   if(slot==='R'){
@@ -96,17 +102,20 @@ export function updateVoid(world){
     }
     if(!c.auraNext)continue;
     const stats=computeUnitStats(c);
-    if(!c.alive || c.hp<stats.maxHp*.15){c.auraNext=null;continue;}
+    if(!c.alive || c.hp<stats.maxHp*.15){stopAura(c);continue;}
     if(world.elapsedTime+1e-9<c.auraNext)continue;
     c.auraNext+=1;
-    c.hp-=stats.maxHp*.01;
     const rank=c.ranks.W,ab=c.def.abilities.W;
+    if (world.elapsedTime+1e-9 >= c.auraDrainAt) {
+      c.hp-=stats.maxHp*ab.drainRatio;
+      c.auraDrainAt+=ab.drainInterval;
+    }
     for(const enemy of areaTargets(world,c,ab.radius)){
       const ratio=ab.healthRatio[rank-1]+stats.abilityPower*.00005;
       const dealt=dealDamage(world,c,enemy,ab.baseDamage[rank-1]+ratio*computeUnitStats(enemy).maxHp,'magic',{area:true,isDoT:true,slot:'W'});
       if(dealt>0)voidWound(world,enemy,'fracture');
     }
-    if(c.hp<stats.maxHp*.15)c.auraNext=null;
+    if(c.hp<stats.maxHp*.15)stopAura(c);
   }
 }
 

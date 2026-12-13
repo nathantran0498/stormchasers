@@ -23,12 +23,12 @@ test('Glory grants armor and an all-damage shield; two fervor auras never reflec
   c.ranks.W=0;assert.ok(Math.abs(computeUnitStats(c).armor*1.1-armor)<1e-7);c.ranks.W=1;
   release(world,c,'W');
   assert.equal(c.fervorReadyAt,world.elapsedTime+25);
-  enemy.effects.push({type:'fervor',remaining:3,pct:.35});
+  enemy.effects.push({type:'fervor',remaining:3,pct:.30});
   const hp=enemy.hp, before=c.hp, shield=c.effects.find(e=>e.type==='gloryShield');
   const capacity=shield.amount;
   dealDamage(world,enemy,c,100,'true');
   assert.equal(c.hp,before);assert.ok(enemy.hp<hp);
-  assert.equal(shield.amount,capacity-65);
+  assert.equal(shield.amount,capacity-70);
 });
 test('shield bash stuns, sweep heals only on a champion in front, and the blast waits its full channel',()=>{
   const {world,c,enemy}=duel();

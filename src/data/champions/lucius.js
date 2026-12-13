@@ -19,9 +19,9 @@ export const LUCIUS = {
     R:{purpose:'zone',priority:80}
   }},
   abilities:{
-    P:{slot:'P',id:'devilish_contract',name:'Devilish Contract',baseDamage:16,perLevel:8,apRatio:.067,threshold:.4,bonus:.35,
+    P:{slot:'P',id:'devilish_contract',name:'Devilish Contract',baseDamage:16,perLevel:8,apRatio:.065,threshold:.4,bonus:.35,
       description:'After casting a spell, the next basic attack deals bonus magic damage. It deals more against weakened enemies with a lower health percentage than Lucius.'},
-    Q:spell('Q','Demonic Presence',T.DIRECTION,.45,[10,9.5,9,8.5,8],{
+    Q:spell('Q','Demonic Presence',T.DIRECTION,.45,[13,11.5,10,8.5,7],{
       range:300,halfAngle:Math.PI/4,baseDamage:[60,95,130,165,200],apRatio:[.4,.4,.45,.45,.5],casterHealthRatio:.025,duration:1,slowPct:.3,
       description:'Enemies in a cone take magic damage. Those facing Lucius flee in terror. Those facing away are slowed.'}),
     W:spell('W','Polymorph',T.UNIT_ENEMY_CHAMPION,.45,[22,20.5,19,17.5,16],{

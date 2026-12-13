@@ -403,7 +403,7 @@ export class HudUI {
       const cd = guard ? Math.max(0, guard.start + player.def.abilities.W.minDuration - world.elapsedTime) :
         reel ? 0 : dashAgain ? Math.max(0,player.dashAfter-world.elapsedTime) :
         slot === 'E' && player.phantom ? 0 : player.cooldowns[slot];
-      const cost = (guard || reel || dashAgain) ? 0 : getAbilityCost(player, slot);
+      const cost = (guard || reel || dashAgain || (slot === 'E' && player.phantom)) ? 0 : getAbilityCost(player, slot);
 
       const rankUpBtn = this.root.querySelector(`[data-rankup="${slot}"]`);
       if (rankUpBtn) {

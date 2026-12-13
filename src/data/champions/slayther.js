@@ -72,10 +72,10 @@ export const SLAYTHER = {
       cooldown: [8, 7.5, 7.0, 6.5, 6.0],
       cost: [45, 50, 55, 60, 65],
       damageType: DAMAGE_TYPES.PHYSICAL,
-      baseDamage: [50, 75, 100, 125, 150],
-      adRatio: [0.8, 0.9, 1.0, 1.1, 1.2],
+      baseDamage: [40, 70, 100, 130, 160],
+      adRatio: [0.95, 0.975, 1.0, 1.025, 1.05],
       description:
-        'Swings his axe to deal 50 (+25 per rank) + 80% (+10% per rank) AD Physical Damage to all enemies in a circle around him.',
+        'Swings his axe to deal 40 (+30 per rank) + 95% (+2.5% per rank) AD Physical Damage to all enemies in a circle around him.',
     },
 
     W: {
@@ -90,11 +90,11 @@ export const SLAYTHER = {
       cooldown: [12, 11, 10, 9, 8],
       cost: [55, 60, 65, 70, 75],
       damageType: DAMAGE_TYPES.PHYSICAL,
-      adMultiplier: [1.05, 1.1, 1.15, 1.2, 1.25],
-      championHealRatio: 0.3,
+      adMultiplier: [1.15, 1.2, 1.25, 1.3, 1.35],
+      championHealRatio: 0.4,
       nonChampionHealRatio: 0.1,
       description:
-        'Next basic attack deals 105% (+5% per rank) AD Physical Damage and heals Slayther for 30% of post-mitigation damage dealt to champions (10% vs non-champions).',
+        'Next basic attack deals 115% (+5% per rank) AD Physical Damage and heals Slayther for 40% of post-mitigation damage dealt to champions (10% vs non-champions).',
     },
 
     E: {
@@ -107,7 +107,7 @@ export const SLAYTHER = {
       maxRank: 5,
       radius: 300,
       cooldown: [14, 13.5, 13.0, 12.5, 12.0],
-      cost: [70, 80, 90, 100, 110],
+      cost: [70, 75, 80, 85, 90],
       armorShredPct: [0.1, 0.15, 0.2, 0.25, 0.3],
       slowPct: 0.35,
       duration: 2.0,
@@ -124,7 +124,7 @@ export const SLAYTHER = {
       maxRank: 3,
       range: 225,
       cooldown: [90, 75, 60],
-      cost: [120, 120, 120],
+      cost: [100, 100, 100],
       damageType: DAMAGE_TYPES.PHYSICAL,
       baseThreshold: [150, 300, 450],
       adRatio: 0.75,

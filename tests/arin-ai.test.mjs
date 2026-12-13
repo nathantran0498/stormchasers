@@ -46,16 +46,16 @@ test('Arin swaps through the target even after her shadow has passed it',()=>{
 });
 
 test('Arin chooses a lethal R above 55% health and rejects a fatal turret landing',()=>{
-  for(const turret of [false,true]){
-    const w=setup(230,{R:1}), b=w.enemyBot;
-    w.player.hp=w.player.def.stats.maxHp*.7;
+  for(const [rank,turret] of [[1,false],[2,false],[3,false],[3,true]]){
+    const w=setup(230,{R:rank}), b=w.enemyBot;
+    w.player.hp=w.player.def.stats.maxHp*.6;
     if(turret){
       const t=new GameWorld({playerChampionId:'annalita',enemyChampionId:'arin'}).structures.find(s=>s.id==='blue_outer_turret');
       Object.assign(t,{x:b.x+325,y:b.y,attackDamage:315,lockChampionId:b.id,consecutiveShots:5});
       w.structures.push(t);
     }
     decide(w);
-    assert.equal(b.pendingAction?.slot==='R',!turret);
+    assert.equal(b.pendingAction?.slot==='R',rank===3 && !turret);
   }
 });
 

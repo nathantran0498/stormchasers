@@ -32,14 +32,19 @@ test('void stone hatches at six seconds, can be destroyed, and respects its cool
 });
 test('blink, frontal sweep and health toggle use the active kit without mana',()=>{
  const {w,c,h}=duel();
- assert.equal(computeUnitStats(c).attackRange,162);assert.equal(computeUnitStats(c).maxMana,0);
+ assert.equal(computeUnitStats(c).attackRange,158);assert.equal(computeUnitStats(c).maxMana,0);
  const x=c.x;release(w,c,'Q',{x:x+500,y:c.y});assert.ok(Math.abs(c.x-x-275)<.01);
  const afterQ=h.hp;assert.ok(afterQ<h.def.stats.maxHp);
  release(w,c,'E',{x:c.x+300,y:c.y});assert.equal(h.hp,afterQ);
  c.cooldowns.E=0;release(w,c,'E',h);assert.ok(h.hp<afterQ);assert.ok(h.effects.some(e=>e.type==='slow'));
  release(w,c,'W');const hp=c.hp,before=h.hp;w.elapsedTime+=1;updateVoid(w);
- assert.equal(c.hp,hp*.99);assert.ok(h.hp<before);
- c.hp=hp*.149;updateVoid(w);assert.equal(c.auraNext,null);assert.equal(c.mana,0);
+ const tick=calculateMitigatedDamage(15+.02*computeUnitStats(h).maxHp,'magic',computeUnitStats(h),computeUnitStats(c));
+ for(let seconds=1;seconds<=4;seconds++){
+  if(seconds>1){w.elapsedTime+=1;updateVoid(w);}
+  assert.ok(Math.abs(c.hp-hp*(1-.005*Math.floor(seconds/2)))<1e-6);
+  assert.ok(Math.abs(h.hp-(before-seconds*tick))<1e-6);
+ }
+ c.hp=hp*.149;updateVoid(w);assert.equal(c.auraNext,null);assert.equal(c.auraDrainAt,null);assert.equal(c.mana,0);
 });
 test('host obeys commands, attacks an ally at 75% and releases at the last cursor position',()=>{
  const {w,c,h}=duel();const ally=createChampion(h.def,h.team);
@@ -74,7 +79,7 @@ test('void impact visuals follow the actual target and release, including cancel
 });
 
 test('Voidwalker heals missing health on kills and assists independently of revival', () => {
-  for (const [level, percent] of [[1,4],[5,4],[6,6],[11,8],[16,10],[18,10]]) {
+  for (const [level, percent] of [[1,7],[5,7],[6,8],[11,9],[16,10],[18,10]]) {
     for (const assist of [false,true]) {
       const {w,c,h} = duel();
       c.level = level;

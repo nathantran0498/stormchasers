@@ -25,8 +25,8 @@ test('Bolster, mark and dash shots have independent availability',()=>{
   consumeBolster(world,a,b);
   assert.equal(shotRange(world,a,b,stats),320);
   assert.ok(castAbility(world,a,'Q',b).ok);
-  world.elapsedTime=.64;updateAbilityCasts(world);assert.equal(world.projectiles.length,0);
-  world.elapsedTime=.65;updateAbilityCasts(world);
+  world.elapsedTime=.54;updateAbilityCasts(world);assert.equal(world.projectiles.length,0);
+  world.elapsedTime=.55;updateAbilityCasts(world);
   onAbilityProjectileHit(world,world.projectiles[0],b,a);
   assert.equal(shotRange(world,a,b,stats),480);
   consumeBolster(world,a,b);assert.equal(a.bolsterReadyAt,21);

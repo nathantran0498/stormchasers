@@ -43,11 +43,16 @@ export function swapShadow(world, unit) {
   unit.visualEvent = {type:'cast',slot:'E',phase:'release',time:world.elapsedTime,duration:.3,
     swap:true,shotFacing:Math.atan2(end.y-start.y,end.x-start.x)};
   slash(world,start,end,'swap');
+  const { damage } = getAbilityValues(unit, 'E');
   for (const enemy of world.getEnemiesOf(unit.team)) {
     if (canTargetUnit(world,unit,enemy) && projectPointOntoSegment(enemy.x,enemy.y,start.x,start.y,end.x,end.y).dist <= enemy.radius + 15)
-      dealDamage(world,unit,enemy,unit.def.abilities.E.baseDamage,'magic',{slot:'E'});
+      dealDamage(world,unit,enemy,damage,'magic',{slot:'E'});
   }
   return {ok:true};
+}
+
+export function imminentPerilDamage(unit, rank, missingHp, stats) {
+  return getAbilityValues(unit, 'R', rank, stats).damage + unit.def.abilities.R.missingRatio[rank-1] * missingHp;
 }
 
 export function castArin(world, unit, slot, rank, payload) {
@@ -55,8 +60,8 @@ export function castArin(world, unit, slot, rank, payload) {
   const target = slot === 'R' ? world.findUnitById(payload.targetId) : payload;
   const aim = normalize((target.x ?? unit.x)-unit.x, (target.y ?? unit.y)-unit.y);
   const dir = aim.len ? aim : {x:Math.cos(unit.facing), y:Math.sin(unit.facing)};
-  const values = getAbilityValues(unit,slot,rank);
   if (slot === 'Q' || slot === 'W') {
+    const values = getAbilityValues(unit,slot,rank);
     const launchFacing = Math.atan2(dir.y,dir.x);
     unit.visualEvent.shotFacing = launchFacing;
     world.projectiles.push(createProjectile({launchFacing, kind:'skillshot', abilityKey:'arin_'+slot, ownerId:unit.id,
@@ -71,7 +76,7 @@ export function castArin(world, unit, slot, rank, payload) {
     slash(world,unit,end,'ultimate');
     unit.visualEvent.dashOrigin = {x:unit.x,y:unit.y};
     Object.assign(unit,end);
-    const damage = dealDamage(world,unit,target,values.damage+.2*(computeUnitStats(target).maxHp-target.hp),'magic',{slot:'R'});
+    const damage = dealDamage(world,unit,target,imminentPerilDamage(unit,rank,computeUnitStats(target).maxHp-target.hp),'magic',{slot:'R'});
     if (damage > 0) slash(world,target,target,'strike');
     if (!target.alive) slash(world,target,target,'finish');
   }

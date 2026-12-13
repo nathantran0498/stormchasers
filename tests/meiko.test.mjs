@@ -25,7 +25,7 @@ test('Meiko appears in both roles, with fixed height and correct base stats',()=
   const {a}=scene();
   for(const role of ['All','Fighter','Assassin'])assert.equal(directoryMarkup(role).split('href="#champions/meiko"').length,2);
   assert.equal(getChampionDrawHeight('meiko'),getChampionDrawHeight('lesley'));
-  assert.equal(computeUnitStats(a).attackRange,CHAMPION_ATTACK_RANGES.slayther+3);
+  assert.equal(computeUnitStats(a).attackRange,CHAMPION_ATTACK_RANGES.slayther+5);
   assert.equal(computeUnitStats(a).moveSpeed,295);
 });
 
@@ -34,7 +34,7 @@ test('Meiko thrust pierces, refunds once and builds Conviction before armor',()=
   c.x-=10;
   assert.ok(castAbility(w,a,'Q',{x:c.x,y:c.y}).ok);
   tick(19);assert.equal(b.conviction,undefined);tick(1);
-  const raw=30+computeUnitStats(a).attackDamage*1.05;
+  const raw=20+computeUnitStats(a).attackDamage*1.05;
   for(const u of [b,c])assert.equal(u.conviction[a.id],raw*.05);
   assert.ok(Math.abs(a.cooldowns.Q-2.8)<.001);
 });
@@ -88,7 +88,7 @@ test('Verdict doubles Conviction, extends Soulflame and drops the mark on death'
     dealDamage(w,a,b,1,'true');
     assert.ok(!b.alive);
     assert.equal(a.effects.find(e=>e.type==='soulflame').remaining,marked?10:6);
-    assert.equal(computeUnitStats(a).attackRange,188);
+    assert.equal(computeUnitStats(a).attackRange,190);
     assert.ok(!b.conviction && !b.verdict);
   }
 });

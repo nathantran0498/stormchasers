@@ -25,7 +25,7 @@ export const BARNARD = {
     P:{slot:'P',id:'fortified_strike',name:'Fortified Strike',description:'Every fourth basic attack releases an exorcism seal, dealing bonus magic damage.'},
     Q:{...spell('Q','Amulet of Blight',TARGET_TYPES.DIRECTION,425,.25,[9,8.5,8,7.5,7],[55,60,65,70,75],
       'Throws a talisman that deals magic damage and marks the first enemy champion hit. A basic attack from Barnard or an allied champion detonates the mark for additional magic damage.'), projectileSpeed:820, projectileRadius:12},
-    W:spell('W','Innate Strength',TARGET_TYPES.UNIT_ALLY_CHAMPION,350,.15,[15,14,13,12,11],[80,85,90,95,100],
+    W:spell('W','Innate Strength',TARGET_TYPES.UNIT_ALLY_CHAMPION,350,.15,[15,14,13,12,11],[65,70,75,80,85],
       'Leaps to an allied champion and grants both champions bonus Armor.'),
     E:spell('E','Reciprocate',TARGET_TYPES.POINT,175,.1,[12,11,10,9,8],[75,80,85,90,95],
       'Dashes a short distance. His next basic attack stuns its target and deals bonus magic damage based on its maximum Health.'),

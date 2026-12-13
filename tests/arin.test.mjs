@@ -4,7 +4,7 @@ import { GameWorld } from '../src/engine/game-world.js';
 import { castAbility, updateAbilityCasts, onAbilityProjectileHit } from '../src/engine/ability-system.js';
 import { dealDamage, updateProjectiles, tryBasicAttack } from '../src/engine/combat.js';
 import { updateArinShadows } from '../src/engine/arin.js';
-import { computeUnitStats } from '../src/engine/stats.js';
+import { computeUnitStats, calculateMitigatedDamage } from '../src/engine/stats.js';
 import { lanePoint } from '../src/data/map-config.js';
 import { createSave, restoreWorld } from '../src/persistence/save-game.js';
 
@@ -106,4 +106,36 @@ test('Arin basic slash appears on the victim after windup',()=>{
   const cut=w.vfx.find(v=>v.type==='shadowSlash' && v.style==='claw');
   assert.equal(cut.x,enemy.x);
   assert.equal(cut.y,enemy.y);
+});
+
+test('Arin pays once for the phantom and scales W, swap and R by rank in combat',()=>{
+  for (const [slot,costs,base,ratio] of [
+    ['W',[65,70,75,80,85],[60,90,120,150,180],.575],
+    ['E',[60,60,65,65,70],[55,80,105,130,155],.55],
+    ['R',[120,120,120],[150,300,450],0]
+  ]) {
+    for (const [i,cost] of costs.entries()) {
+      const w=setup(), a=w.player, target=w.enemyBot;
+      a.ranks[slot]=i+1;
+      a.inventory[0]='tome';
+      a.mana=cost;
+      const stats=computeUnitStats(a);
+      assert.equal(stats.abilityPower,20);
+      const before=target.hp=computeUnitStats(target).maxHp-100;
+      const raw=base[i]+ratio*stats.abilityPower+(slot==='R' ? [15,17.5,20][i] : 0);
+      const expected=calculateMitigatedDamage(raw,'magic',computeUnitStats(target),stats);
+      release(w,slot);
+      assert.equal(a.mana,0);
+      if (slot==='W') {
+        w.elapsedTime+=.3;
+        updateProjectiles(w,.3,onAbilityProjectileHit);
+      } else if (slot==='E') {
+        w.elapsedTime+=.85;
+        updateArinShadows(w,.85);
+        assert.ok(castAbility(w,a,'E').ok);
+        assert.equal(a.mana,0);
+      }
+      assert.ok(Math.abs(before-target.hp-expected)<1e-6,slot+' rank '+(i+1));
+    }
+  }
 });
