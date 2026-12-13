@@ -18,7 +18,7 @@ import { EquipmentShop } from './ui/equipment-shop.js';
 import { HudUI } from './ui/hud.js';
 import { TargetPanelUI } from './ui/target-panel.js';
 import { EndScreenUI } from './ui/end-screen.js';
-import { sharedAssetsReady, prepareMatchAssets, releaseMatchAssets, ANNALITA_PORTRAIT, createChampionPortrait, prepareMeikoPortraits, VFX_SHEET, CHEMICAL_POOL_SHEET, UNIT_SHEET } from '../assets/sprites/visual-assets.js';
+import { sharedAssetsReady, prepareMatchAssets, releaseMatchAssets, ANNALITA_PORTRAIT, createChampionPortrait, prepareSplashPortraits, VFX_SHEET, CHEMICAL_POOL_SHEET, UNIT_SHEET } from '../assets/sprites/visual-assets.js';
 import { prepareEffectFrames } from './render/fx-textures.js';
 import { prepareTurretSprite, prepareTurretDestruction } from './render/structure-sprite.js';
 import { CHAMPION_ASSETS } from '../assets/sprites/champions.js';
@@ -305,9 +305,8 @@ champSelectRoot.innerHTML = '<div class="sc-boot"><img src="assets/art/stormchas
 champSelectRoot.setAttribute('role', 'status');
 Promise.all([
   sharedAssetsReady,
-  prepareMeikoPortraits(CHAMPION_ASSETS.meiko).catch(error => {
-    console.warn('Using fallback Meiko portraits', error);
-  }),
+  ...Object.entries(CHAMPION_ASSETS).filter(([, asset]) => asset.crops).map(([id, asset]) =>
+    prepareSplashPortraits(asset).catch(error => console.warn('Using fallback portraits', id, error))),
   document.fonts.load('400 14px "Be Vietnam Pro"', 'Stormchasers'),
   document.fonts.load('700 14px "Be Vietnam Pro"', 'Stormchasers'),
 ]).then(async () => {

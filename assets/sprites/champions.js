@@ -10,13 +10,18 @@ function portraitSvg(gradA, gradB, ring, emblem) {
 
 export const CHAMPION_ASSETS = {
   butch:{
+    // Source pixels in the full splash. Keep the eyes centered in circular masks.
+    densePick:true,
+    crops:{portrait:[683,132,220,220],card:[573,91,440,440]},
     portrait:new URL('../art/butch-portrait.webp',import.meta.url).href,
     card:new URL('../art/butch-card.webp',import.meta.url).href,
     banner:new URL('../art/butch-banner.webp',import.meta.url).href,
     splash:new URL('../art/splashes/Butch.webp',import.meta.url).href,
     bodyColor:'#742d16',coreColor:'#ffcd8d',weaponLabel:'Twin axes'
   },
-  meiko:{portrait:new URL('../art/meiko-portrait.webp',import.meta.url).href,card:new URL('../art/meiko-card.webp',import.meta.url).href,splash:new URL('../art/splashes/Meiko.webp',import.meta.url).href,bodyColor:'#273454',coreColor:'#d1e5ff',weaponLabel:'Twin katanas'},
+  meiko:{
+    crops:{portrait:[768,38,212,212],card:[644,0,460,460],banner:[394,0,960,320]},
+    portrait:new URL('../art/meiko-portrait.webp',import.meta.url).href,card:new URL('../art/meiko-card.webp',import.meta.url).href,splash:new URL('../art/splashes/Meiko.webp',import.meta.url).href,bodyColor:'#273454',coreColor:'#d1e5ff',weaponLabel:'Twin katanas'},
   lucius:{card:new URL('../art/lucius-card.webp',import.meta.url).href,splash:new URL('../art/splashes/Lucius.webp',import.meta.url).href,
     portrait:new URL('../art/lucius-portrait.webp',import.meta.url).href,
     ascended:new URL('../art/lucius-ascended.webp',import.meta.url).href,

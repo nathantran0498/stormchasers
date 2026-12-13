@@ -18,14 +18,15 @@ const SLOTS = ['P', 'Q', 'W', 'E', 'R'];
 const avatarSource = id => id === 'emblem' ? EMBLEM : getChampionAsset(id).portrait;
 function pickArt(id, loading=false) {
   const asset=getChampionAsset(id);
-  const focus={butch:'46% top',freya:'24% top',meiko:'55% top',lesley:'24% 32%',azzann:'61% 28%'};
+  const focus={freya:'24% top',meiko:'55% top',lesley:'24% 32%',azzann:'61% 28%'};
   // On dense displays the close-cropped cards don't cover the pick panel.
-  if ((['butch','freya','meiko'].includes(id) && window.devicePixelRatio>1) || (!loading && !asset.card && focus[id])) {
+  if ((['freya','meiko'].includes(id) && window.devicePixelRatio>1) || (!loading && !asset.card && focus[id])) {
     return `src="${asset.splash}" style="object-position:${focus[id]}"`;
   }
   const limit=!loading && id==='lucius' && window.devicePixelRatio>1.5
     ? `;max-height:${674/window.devicePixelRatio}px;max-width:${674/window.devicePixelRatio}px;margin:auto;mask-image:linear-gradient(black 75%,transparent)` : '';
-  return `src="${asset.card ?? asset.portrait}" style="object-position:${asset.card?'center top':'center 35%'}${limit}"`;
+  const art = !loading && asset.pick ? asset.pick : asset.card ?? asset.portrait;
+  return `src="${art}" style="object-position:${asset.card?'center top':'center 35%'}${limit}"`;
 }
 const logo = (large = false) => `<div class="sc-brand ${large ? 'sc-brand-large' : ''}"><img src="${EMBLEM}" alt="Stormchasers emblem" /><div><span class="sc-wordmark">STORMCHASERS</span><span class="sc-brand-sub">BEYOND THE STORM</span></div></div>`;
 const lock = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';

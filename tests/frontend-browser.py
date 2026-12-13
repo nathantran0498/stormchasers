@@ -58,6 +58,18 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
             if(!actual.every((value,index)=>value===expected[index]))throw Error(id+' portrait pixels changed');
             sizes[id]=[portrait.naturalWidth,portrait.naturalHeight];
           }
+          const butch=CHAMPION_ASSETS.butch, splash=new Image();
+          splash.src=butch.splash;await splash.decode();
+          for (const [key,x,y,size] of [['portrait',683,132,220],['card',573,91,440]]) {
+            const crop=new Image();crop.src=butch[key];await crop.decode();
+            if(crop.naturalWidth!==size || crop.naturalHeight!==size)throw Error('Butch '+key+' framing');
+            canvas.width=canvas.height=size;
+            ctx.drawImage(splash,-x,-y);
+            const expected=ctx.getImageData(0,0,size,size).data;
+            ctx.drawImage(crop,0,0);
+            if(!ctx.getImageData(0,0,size,size).data.every((v,i)=>v===expected[i]))
+              throw Error('Butch '+key+' lost native splash pixels');
+          }
           return sizes;
         }''')
         check_images(page,'login avatars at 2x DPI')
@@ -105,6 +117,12 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=Path.cwd
         checks=0
         for hero in ['annalita','antares','arin','azzann','barnard','butch','ciara','freya','lesley','lucius','meiko','reeva','slayther','verosa']:
             page.locator(f'[data-pick-player={hero}]').click()
+            if hero=='butch':
+                assert page.evaluate('''async () => {
+                  const {CHAMPION_ASSETS:{butch}}=await import('/assets/sprites/champions.js');
+                  return document.querySelector('.bp-selected-art').src===butch.pick &&
+                    document.querySelector('[data-pick-player=butch] img').src===butch.portrait;
+                }''')
             check_images(page,hero+' blind pick at 2x DPI')
             page.locator('.bp-heading h1').hover()
             page.screenshot(path=f'/tmp/stormchasers-select-{hero}-sharp.png')
