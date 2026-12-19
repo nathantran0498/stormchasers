@@ -37,6 +37,10 @@ function groundLayer(a){
  const [l,t]=world(0,0),[r,b]=world(W,H);
  if(overview)paintGround(a,l,t,r,b);
  else landscape.draw(a);
+ for(const {x,y,rx,ry} of brushes){
+  if(x+rx*1.2<l||x-rx*1.2>r||y+ry*1.2<t||y-ry*1.5>b)continue;
+  a.drawImage(grass,x-rx*192/166,y-ry*234/166,rx*384/166,ry*432/166)
+ }
  if(showHits){
   for(const wall of walls)line(a,wall.pts,'#ff965aa6',wall.r*2);
   for(const obj of forts)if(obj.r){
@@ -48,19 +52,6 @@ function groundLayer(a){
  }
  a.restore();
  if(overview&&!showHits)for(const s of scenery)drawScenery(a,s);
- if(ranges){
-  a.save();a.translate(W/2,H/2);a.scale(Z(),Z()*sy());a.translate(-cam[0],-cam[1]);
- for(const f of forts.filter(o=>o.kind==='tower'&&!o.down)){
-  const col=colors[f.team],p=f.p;
-  if(overview&&!f.lane)continue;
-  a.save();a.translate(...p);
-  disk(a,0,0,towerRange,col+(overview?'44':'23'));
-  circle(a,0,0,towerRange,'#06111fc0',overview?33:6);
-  circle(a,0,0,towerRange,col,overview?17:3);
-  a.restore()
- }
-  a.restore()
- }
  if(overview||showHits){
   for(const gate of passes){
    const [x,y]=screen(gate.p);
@@ -99,7 +90,7 @@ function groundDecal(a,s){
  if(kind==='tower')a.drawImage(img[team+'tower'],-120,-290,240,300);
  a.restore()
 }
-function drawObjectUI(s){
+function drawObjectUI(s,place){
  const a=c,[x,y]=screen(s.p),{kind,team,cell}=s;
  a.save();a.translate(x,y);a.scale(zoom,zoom);
  if(measure&&kind==='tower'){
@@ -108,6 +99,8 @@ function drawObjectUI(s){
   label('285 u',-144,-142,16,'#ffebae','right')
  }
  const h=kind==='core'?248:kind==='tower'?285:236;
+ const anchor=y-h*zoom;
+ a.translate(0,(place({x,y:anchor,w:51*zoom,above:32*zoom,below:3*zoom})-anchor)/zoom);
  if(baseDefense.guards.includes(s)&&!baseDefense.exposed(team,clockAt)){
   label('PROTECTED',0,-h-22,12,'#ffde92');
   a.strokeStyle='#ffde92';a.lineWidth=2;a.strokeRect(-50,-h-11,100,13)
@@ -116,7 +109,7 @@ function drawObjectUI(s){
  a.restore()
 }
 function drawActorBase(s){
- const [x,y]=screen(s.p),isHero=!!s.id,main=s.main,tm=colors[s.team];
+ const [x,y]=screen(s.p),isHero=!!s.id,main=s===me,tm=colors[s.team];
  c.save();c.translate(x,y);c.scale(zoom,zoom);
  disk(c,0,0,isHero?37:s.type==='super'?40:24,'#090e16a1',.37);
  if(isHero){
@@ -140,19 +133,24 @@ function drawSuper(u){
  c.drawImage(img.super,x,y,w,h,x-pivot[phase],y-base[phase]-(row>1?627:0),w,h)
 }
 function drawActor(s){
- const [x,y]=screen(s.p),id=s.id,main=s.main,isHero=!!id;
+ const [x,y]=screen(s.p),id=s.id,main=s===me,isHero=!!id;
  c.save();c.translate(x,y);c.scale(zoom,zoom);
  c.scale(s.face??(s.team==='red'?-1:1),1);
+ if(isHero && battle.vision.brushAt(s.p))c.globalAlpha*=.56;
  if(isHero)c.drawImage(img[id],s.moving?(1+Math.floor(s.step))*300:main&&walking?(Math.floor(walk/16)%10+1)*300:0,0,300,236,-150,-200,300,236);
  else if(s.type==='super')drawSuper(s);
  else c.drawImage(img[s.team+s.type],Math.floor(s.step)*160,0,160,140,-80,-110,160,140);
  c.restore();
 }
-function drawActorUI(s){
- const [x,y]=screen(s.p),id=s.id,main=s.main,isHero=!!id;
+function drawActorUI(s,place){
+ const [x,y]=screen(s.p),id=s.id,main=s===me,isHero=!!id;
  const tm=colors[s.team],size=isHero?P[id].height:s.type==='super'?128:85.4;
  c.save();c.translate(x,y);c.scale(zoom,zoom);
  const h=size+(isHero?20:0),w=isHero?84:s.type==='super'?58:36;
+ if(!isHero){
+  const anchor=y-h*zoom;
+  c.translate(0,(place({x,y:anchor,w:(w/2+4)*zoom,above:4*zoom,below:7*zoom})-anchor)/zoom)
+ }
  if(s.type==='super'){
   c.strokeStyle='#fbd085';c.lineWidth=1.5;c.strokeRect(-w/2-3,-h-3,w+6,9)
  }
@@ -181,22 +179,44 @@ function drawScenery(a,s){
  art(a,s.cell,0,0,sz);
  a.restore()
 }
+function visionOverlay(a){
+ a.save();
+ a.translate(W/2,H/2);a.scale(Z(),Z()*sy());a.translate(-cam[0],-cam[1]);
+ drawFog(a,battle.vision.sources[me.team],battle.vision);
+ a.restore();
+}
+function towerRanges(a){
+ if(ranges){
+  a.save();a.translate(W/2,H/2);a.scale(Z(),Z()*sy());a.translate(-cam[0],-cam[1]);
+ for(const f of forts.filter(o=>o.kind==='tower'&&!o.down)){
+  const col=colors[f.team],p=f.p;
+  if(overview&&!f.lane)continue;
+  a.save();a.translate(...p);
+
+  circle(a,0,0,towerRange,'#06111fc0',overview?33:6);
+  circle(a,0,0,towerRange,col,overview?17:3);
+  a.restore()
+ }
+  a.restore()
+ }
+}
 function drawWorld(main,members,extras=[]){
  const [x0,y0]=world(0,0),[x1,y1]=world(W,H);
  const actors=members.concat(extras,main||[]).filter(s=>
-   s.p[0]>=x0-160&&s.p[0]<=x1+160&&s.p[1]>=y0-90&&s.p[1]<=y1+330);
+   s.p[0]>=x0-160&&s.p[0]<=x1+160&&s.p[1]>=y0-90&&s.p[1]<=y1+330&&inSight(s));
  const objects=cells.filter(s=>!s.down&&s.p[0]>=x0-850&&s.p[0]<=x1+850&&s.p[1]>=y0-840&&s.p[1]<=y1+1250);
  const list=actors.slice();
  for(const s of objects){
-  if(habitats.get(s)?.deadUntil)continue;
+  const camp=habitats.get(s);
+  if(camp && (camp.deadUntil || !camp.bodies.some(inSight)))continue;
   if(s.color)list.push(objectiveBody(s));
-  else if(!s.kind)list.push(...campBodies(s).filter(b=>b.health>0));
+  else if(!s.kind)list.push(...campBodies(s).filter((b,i)=>b.health>0&&inSight(camp.bodies[i])));
   else if(s.kind!=='pad')list.push(s);
  }
  list.sort((a,b)=>a.p[1]-b.p[1]);
  for(const s of objects)if(s.kind==='pad')groundDecal(c,s);
  for(const boss of list)if(boss.color)bossGround(boss);
- const attacks=list.filter(s=>s.monster&&s.impact!==-1);
+ const attacks=list.filter(s=>s.monster&&s.impact!==-1&&visibleHere(s.target));
  for(const s of attacks)strikeFX(s,true);
  for(const s of list)if(s.monster)beastShadow(s);
  for(const s of actors)drawActorBase(s);
@@ -219,14 +239,17 @@ function drawWorld(main,members,extras=[]){
   if(s.color)drawObjective(s);
   else if(s.monster)drawBeast(s);
   else if(s.id||s.step!==undefined)drawActor(s);else groundDecal(c,s);
-  if(s===main)for(const boss of list)if(boss.color)bossHit(boss);
-  if(s===main)for(const hit of attacks)strikeFX(hit,false);
+  if(s===me)for(const boss of list)if(boss.color&&boss.target)bossHit(boss);
+  if(s===me)for(const hit of attacks)strikeFX(hit,false);
  }
  until(y1+680);
- for(const s of objects)if(s.kind&&s.kind!=='pad')drawObjectUI(s);
- neutralBars(list,actors);
- for(const s of actors)if(!s.main)drawActorUI(s);
- if(main)drawActorUI(main)
+ visionOverlay(c);
+ const place=healthLayout(actors);
+ for(const s of objects)if(s.kind&&s.kind!=='pad')drawObjectUI(s,place);
+ neutralBars(list,actors,place);
+ for(const s of actors)if(!s.id)drawActorUI(s,place);
+ // HUD above every structure, ordered by the same foot depth as the sprites.
+ for(const s of list)if(s.id)drawActorUI(s)
 }
 
 let miniGround;
@@ -240,24 +263,29 @@ function mini(){
  }
  mc.clearRect(0,0,332,332);
  mc.drawImage(miniGround,0,0);
+ mc.save();mc.scale(k,k);
+ drawFog(mc,battle.vision.sources[me.team],battle.vision);
+ mc.restore();
  for(const a of cells)if(!a.down)disk(mc,a.p[0]*k,a.p[1]*k,a.color?7:a.kind==='core'?6:3,colors[a.team]||a.color||'#dfba7b');
- for(const u of army)if(u.id||u.type==='super'){
+ for(const u of army)if((u.id||u.type==='super')&&inSight(u)){
   disk(mc,u.p[0]*k,u.p[1]*k,5,u.id?'#fff':'#ffe09e');
   disk(mc,u.p[0]*k,u.p[1]*k,3.5,colors[u.team])
  }
  const w=W/zoom*k,h=H/zoom/pack.sy*k;
  mc.lineWidth=2;mc.strokeStyle='white';mc.strokeRect(cam[0]*k-w/2,cam[1]*k-h/2,w,h);
- disk(mc,heroP[0]*k,heroP[1]*k,6,'#fff4ae')
+ if(me.hp)disk(mc,heroP[0]*k,heroP[1]*k,6,'#fff4ae')
 }
 function draw(){
  const members=advanceMarch(now);
+ battle.vision.update(members,forts);
  updateBelt();
  groundLayer(c);
+ towerRanges(c);
+ drawWorld(null,members);
   for(const hall of baseDefense.halls)if(hall.down){
    const [x,y]=screen(hall.p);
    medallion(x,y,20,colors[hall.team]);label(Math.ceil(hall.restoreAt-clockAt)+'s',x,y,12)
   }
- drawWorld(null,members);
  drawBattle();
  travelOverlay();
  drawHunt();

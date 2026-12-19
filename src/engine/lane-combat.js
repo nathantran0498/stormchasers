@@ -1,3 +1,4 @@
+import { LaneVision } from './lane-vision.js';
 import { TURRET_ATTACK_RANGE, TURRET_ATTACK_SPEED, TURRET_LOCK_SECONDS, turretDamageAtLevel, MINION_AGGRO_RANGE, LANE_COMBAT_RANGE, FOUNTAIN_LASER, RESPAWN } from '../data/constants.js';
 import { calculateMitigatedDamage } from './stats.js';
 import { MAP_CONFIG } from '../data/map-config.js';
@@ -18,6 +19,7 @@ export class LaneCombat {
     this.time = 0;
     this.winner = null;
     this.units = [];
+    this.vision = new LaneVision(routing);
     for (const f of forts) {
       const template = MAP_CONFIG.structures.find(s=>s.id===(
         f.kind==='core' ? 'blue_nexus' : f.name.endsWith('T1') ? 'blue_outer_turret' : 'blue_inner_turret'));
@@ -27,6 +29,7 @@ export class LaneCombat {
       f.target = f.forced = null;
       f.ready = f.streak = 0;
     }
+    this.vision.update([],forts);
   }
 
   exposed(f) {
@@ -40,6 +43,7 @@ export class LaneCombat {
   alert(a,b,includeTowers=true) {
     for (const u of this.units) {
       if (u.id || !u.hp || u.team!==b.team || !aliveIn(u,a,MINION_AGGRO_RANGE) || !this.routing.allowed(u,a)) continue;
+      if (!this.vision.sees(u.team,a)) continue;
       u.forced = a;
       if (u.pending?.target!==a) u.pending = null;
     }
@@ -72,13 +76,14 @@ export class LaneCombat {
 
   release(a,b,damage,speed) {
     if (!b.hp) return;
+    this.vision.reveal(a);
     if (speed>0) this.shots.push({a,b,p:a.p,speed,damage});
     else this.hit(a,b,damage);
   }
 
   tower(t,enemies,level) {
     if (t.down) return;
-    const inRange = u=>aliveIn(t,u,TURRET_ATTACK_RANGE);
+    const inRange = u=>aliveIn(t,u,TURRET_ATTACK_RANGE) && this.vision.sees(t.team,u);
     if (!inRange(t.forced)) t.forced=null;
     let target=t.forced || (inRange(t.target) && t.target);
     if (!target) {
@@ -103,11 +108,12 @@ export class LaneCombat {
   }
 
   choose(u,enemies) {
-    if (aliveIn(u,u.forced,MINION_AGGRO_RANGE) && this.routing.allowed(u,u.forced)) return u.forced;
+    const seen=v=>this.vision.sees(u.team,v);
+    if (aliveIn(u,u.forced,MINION_AGGRO_RANGE) && seen(u.forced) && this.routing.allowed(u,u.forced)) return u.forced;
     u.forced=null;
     let target=null, best=Infinity;
     const consider=(v,rank)=>{
-      if (!aliveIn(u,v,LANE_COMBAT_RANGE)) return;
+      if (!aliveIn(u,v,LANE_COMBAT_RANGE) || !seen(v)) return;
       const score=rank*(LANE_COMBAT_RANGE+2)+(u.target===v?-1:distance(u,v));
       if (score<best && (v.kind || this.routing.allowed(u,v))) {best=score; target=v;}
     };
@@ -151,6 +157,7 @@ export class LaneCombat {
     const dt=time-this.time;
     this.time=time;
     this.units=units;
+    this.vision.update(units,this.forts,time);
     this.impacts=this.impacts.filter(hit=>time-hit.at<.18);
     const sides={red:[],blue:[]}, levels={red:0,blue:0}, counts={red:0,blue:0};
     for (const u of units) sides[u.team].push(u);

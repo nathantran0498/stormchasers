@@ -35,7 +35,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='.')) as server
     assert frame.evaluate("me.inventory[5]==='ad1'")
     frame.evaluate("""()=>{
       const b=allCamps[0].bodies[0];
-      heroP=me.p=[b.p[0]-300,b.p[1]];cam=heroP.slice();follow=false;playing=false;
+      heroP=me.p=[b.p[0]-80,b.p[1]];cam=heroP.slice();follow=false;playing=false;
       draw();
     }""")
     x,y=frame.evaluate('screen(allCamps[0].bodies[0].p)')

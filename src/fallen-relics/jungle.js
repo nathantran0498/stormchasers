@@ -78,7 +78,7 @@ function campBodies(s){
  return party.map(([dx,dy],i)=>{
   const d=i?89:cfg.d,origin=live?h.bodies[i].p:[s.p[0]+dx,s.p[1]+dy];
   const [action,t]=actionAt(active?'attack':'',h.cycle-i*.107);
-  const target=h.focus?.p??heroP,dist=length(origin,target);
+  const target=inSight(h.focus)?h.focus.p:origin,dist=length(origin,target);
   const flipX=active&&target[0]>origin[0]?-1:1;
   let frame=0,p=origin,lift=0,alpha=1,stun=0,impact=-1;
   if(action==='attack'&&t<cfg.wind[8]){
@@ -90,7 +90,7 @@ function campBodies(s){
    p=mix(origin,target,travel/Math.max(1,dist));
    lift=cfg.leap*Math.sin(Math.PI*clamp((u-.51)/.64,0,1))*(i?.6:1);
   }
-  if(action==='attack'&&dist<(i?304:249)){
+  if(action==='attack'&&target!==origin&&dist<(i?304:249)){
    const dt=t-cfg.hit;
    if(dt>=[-.06,0,-.12][s.cell-3]&&dt<[.37,.52,.4][s.cell-3])impact=dt;
   }else if(action==='stun'&&t<1.76){
@@ -157,14 +157,26 @@ function circleOrbit(r){
  c.strokeStyle='#ffe199bb';c.lineWidth=1.3;c.beginPath();c.ellipse(0,0,r,r*.26,0,0,T);c.stroke()
 }
 
-// World-space neutral HUD. Draw it last so branches can't erase health.
-// The map preview supplies fractions per member, not match balance values.
-function neutralBars(list,actors){
+// All small labels share one screen-space layout. Reserve the champion
+// silhouettes and their fixed HUD before placing any secondary bars.
+function healthLayout(actors){
  const taken=[];
- for(const a of actors){
-  const [x,y]=screen(a.p),h=a.id?P[a.id].height+20:85.4;
-  taken.push({x,y:y-h*zoom,w:(a.id?61:21)*zoom,above:(a.id?22:3)*zoom,below:(a.id?16:7)*zoom})
+ for(const a of actors)if(a.id){
+  const [x,y]=screen(a.p);
+  taken.push({x,y,w:92*zoom,above:(P[a.id].height+48)*zoom,below:14*zoom})
  }
+ return box=>{
+  for(let tries=0;tries<taken.length;tries++){
+   const hit=taken.find(b=>Math.abs(b.x-box.x)<b.w+box.w+2&&
+     box.y-box.above<b.y+b.below+3&&box.y+box.below>b.y-b.above-3);
+   if(!hit)break;
+   box.y=Math.floor(hit.y-hit.above-box.below-4)
+  }
+  taken.push(box);
+  return box.y
+ }
+}
+function neutralBars(list,actors,place=healthLayout(actors)){
  const bars=[];
  for(const a of list){
   if(!a.monster&&!a.color)continue;
@@ -177,14 +189,7 @@ function neutralBars(list,actors){
   const box={x:Math.round(x),y:Math.round(y-offset*zoom)-5,w:width/2+3,above:height+3,below:2};
   const title=a.name&&(boss||zoom>.68);
   if(title){box.above+=17;box.w=Math.max(box.w,51)}
-  // Raise only conflicting labels. Champions retain their own HUD anchors.
-  for(let tries=0;tries<taken.length;tries++){
-   const hit=taken.find(b=>Math.abs(b.x-box.x)<b.w+box.w+2&&
-     box.y-box.above<b.y+b.below+3&&box.y+box.below>b.y-b.above-3);
-   if(!hit)break;
-   box.y=Math.floor(hit.y-hit.above-box.below-4)
-  }
-  taken.push(box);
+  place(box);
   const left=box.x-Math.floor(width/2),top=box.y-height;
   if(title)label(a.name,box.x,top-12,13,a.color||'#ffe1aa');
   c.fillStyle='#080e16';c.fillRect(left-2,top-2,width+4,height+4);

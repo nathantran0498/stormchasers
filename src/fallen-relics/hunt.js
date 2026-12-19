@@ -36,7 +36,7 @@ function upgradeBot(u){
 }
 function damageMob(u,b,slot){
  const h=b.camp;
- if(battle.winner||!u.hp||!b.hp||h.state==='Returning'||h.deadUntil)return false;
+ if(battle.winner||!u.hp||!battle.vision.sees(u.team,b)||h.state==='Returning'||h.deadUntil)return false;
  if(slot!==undefined){
   if(!hunt.useSmite(u,slot,b,battle.time))return false;
   flash={p:b.p,at:battle.time,damage:hunt.smiteDamage(u.level)}
@@ -44,6 +44,7 @@ function damageMob(u,b,slot){
   const bonus=hunt.jungleItem(u)?.monsterBonus??0;
   b.hp=Math.max(0,b.hp-(u.stats.attackDamage+.45*u.stats.abilityPower)*(1+bonus)/b.maxHp)
  }
+ battle.vision.reveal(u);
  h.focus=u;
  if(h.state==='Ready')h.state='Pursuing';
  if(h.bodies.every(body=>body.hp<=0)){
@@ -75,6 +76,7 @@ function jungleTick(time,dt){
    if(!u.hp){u.respawnAt=time+6+u.level;u.pending=null;u.target=null}
   }
  }
+ if(me.prey&&!inSight(me.prey))me.prey=null;
  if(me.hp&&me.prey?.hp&&destination&&length(heroP,me.prey.p)<=me.stats.attackRange+25)stopTravel();
  if(recall){
   if(!me.hp||me.hp<recall.hp||walking)recall=null;
@@ -107,14 +109,25 @@ function controlHero(u,dt){
    if(u.hp<u.stats.maxHp*.95)return true;
    u.returning=false
   }
-  if(!u.camp||u.camp.deadUntil){
-   u.camp=allCamps.filter(h=>!h.site.color&&!h.deadUntil)
+  // Scout known camp locations. Never route using an unseen camp's live state.
+  u.checked??=new Map();
+  if(!u.camp){
+   u.camp=allCamps.filter(h=>!h.site.color&&(u.checked.get(h)??0)<=battle.time)
     .sort((a,b)=>length(a.site.p,u.p)-length(b.site.p,u.p))[0];
   }
-  u.prey=u.camp?.bodies.find(b=>b.hp>0)
+  if(!u.camp)return true;
+  u.prey=u.camp.bodies.find(b=>battle.vision.sees(u.team,b));
+  if(!u.prey){
+   if(length(u.p,u.camp.site.p)>200)autopilot(u,u.camp.site.p,dt);
+   else{
+    u.checked.set(u.camp,battle.time+30);
+    u.camp=null
+   }
+   return true
+  }
  }
  const b=u.prey;
- if(b?.hp&&b.camp.state!=='Returning'){
+ if(b?.hp&&battle.vision.sees(u.team,b)&&b.camp.state!=='Returning'){
   const d=length(b.p,u.p);
   if(!u.human&&d<=hunt.SMITE.range&&b===b.camp.bodies[0]&&battle.time>=(u.smiteReady??0)){
    const damage=hunt.smiteDamage(u.level);
@@ -139,6 +152,7 @@ function underPointer(){
  if(!pointer)return;
  let nearest,dist=Infinity;
  for(const h of allCamps)for(const b of h.bodies){
+  if(!inSight(b))continue;
   const [x,y]=screen(b.p),size=(h.site.color?150:65)*zoom;
   const d=Math.hypot(pointer[0]-x,pointer[1]-y+size*.65);
   if(b.hp&&d<size&&d<dist){dist=d;nearest=b}
@@ -152,7 +166,7 @@ function drawHunt(){
   circle(c,x,y,45*zoom,length(me.p,b.p)<=400?'#ffcd74':'#b79e97',2);
   label(Math.ceil(b.hp*b.maxHp)+' HP',x,y+26,12)
  }
- if(flash&&battle.time-flash.at<.48){
+ if(flash&&visibleHere(flash.p)&&battle.time-flash.at<.48){
   const [x,y]=screen(flash.p),age=(battle.time-flash.at)/.48;
   c.save();c.globalAlpha=1-age;
   line(c,[[x-22,y-230],[x+8,y-154],[x-14,y-111],[x,y]],'#ffdb86',6);

@@ -2,7 +2,7 @@
 // The preview has no spell engine. Reject any control transition before
 // touching the attack clock, including frames between wind-up and release.
 const bossActions=new Set(['','all','idle','attack','death']);
-let idleSeconds=0,quake=null;
+let idleSeconds=0;
 function bossPhase(s){
  if(s!==demoCamp){const h=habitats.get(s);return h.state==='Attacking'?['attack',h.cycle]:['idle',idleSeconds]}
 }
@@ -13,7 +13,7 @@ function objectiveBody(s){
  [0,1,2,3,2,1][Math.floor(t*3)%6];
  const h=habitats.get(s),body=h.bodies[0];
  const gait=s!==demoCamp&&body.running?body:null;
- return {...s,p:s===demoCamp?s.p:body.p,frame,gait,t,mode,d:362,health:dead?0:s.health??body.hp,
+ return {...s,target:inSight(h.focus)?h.focus.p:null,p:s===demoCamp?s.p:body.p,frame,gait,t,mode,d:362,health:dead?0:s.health??body.hp,
   alpha:dead?1-smooth((t-1.68)/.76):1,age:attack?t-.9:-2}
 }
 function drawObjective(s){
@@ -37,7 +37,7 @@ function drawObjective(s){
 }
 function bossGround(s){
  if(s.cell!==7||s.age<0||s.age>.78)return;
- const [tx,ty]=screen(quake||heroP),[x,y]=screen(s.p);
+ const [tx,ty]=screen(s.target),[x,y]=screen(s.p);
  if(s.age<.48){
   c.save();c.globalAlpha=1-smooth((s.age-.16)/.32);
   for(const side of [-1,1]){
@@ -55,7 +55,7 @@ function bossGround(s){
  }
  if(s.age<.13)return;
  const u=(s.age-.13)/.65,r=158*(1-(1-u)**3);
- c.save();c.translate(...screen(quake||heroP));c.scale(zoom,zoom*pack.sy);
+ c.save();c.translate(...screen(s.target));c.scale(zoom,zoom*pack.sy);
  c.globalAlpha=1-smooth((u-.38)/.62);
  halo(c,0,0,r+40,'#fe5c0be0');
  for(let j=0;j<14;j++){
@@ -71,7 +71,7 @@ function bossGround(s){
 function bossHit(s){
  const a=s.age;
  if(a<-.27||a>.69)return;
- const [sx,sy]=screen(s.p),[tx,ty]=screen(quake||heroP);
+ const [sx,sy]=screen(s.p),[tx,ty]=screen(s.target);
  if(s.cell===6){
   const origin=[sx+zoom*(s.frame===7?20:9),sy-zoom*(s.frame===7?245:s.frame===8?110:123)],target=[tx,ty-zoom*65];
   c.save();c.globalCompositeOperation='lighter';

@@ -135,3 +135,16 @@ function blocked(p,r=26){
  return Math.min(x,y,S-x,S-y)<r+125 || Math.min(x+y,2*S-x-y)<1650+1.42*r ||
   walls.some(w=>hitsWall(p,w,r)) || forts.some(s=>!s.down&&s.r && length(p,s.p)<r+s.r);
 }
+
+// Long grass along both side lanes, jungle entrances and river crossings.
+// Ellipses describe the playable footprint, independent of sprite projection.
+const brushes=[];
+for(const transform of [p=>p,mirror,turn,flip]){
+ const swap=transform===mirror||transform===flip;
+ for(const [cx,cy,w,h] of [[675,2850,102,200],[675,4600,102,215],[675,6500,102,200],
+   [1377,2681,130,110],[1360,4647,102,115],[1375,6933,128,110],[3780,5520,106,115]]){
+  const [x,y]=transform([cx,cy]);
+  brushes.push({x,y,rx:swap?h:w,ry:swap?w:h})
+ }
+}
+for(const x of [1562,4000,4600,5400,6000,8438])brushes.push({x,y:x,rx:143,ry:143});

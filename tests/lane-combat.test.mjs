@@ -32,6 +32,7 @@ test('lane focus, aggro on windup, turret aggro on damage, independent release r
   const {battle:b,towers:[[t]]}=setup();
   const a=unit('blue',100,'a'),v=unit('red',110,'v'),m=unit('red',130),n=unit('blue',140);
   b.units=[m,n,a,v];
+  b.vision.update(b.units,b.forts);
   b.routing.next=()=>t;
   assert.equal(b.choose(n,[v,m]),m);
   assert.equal(b.choose(n,[v]),t);
@@ -55,6 +56,7 @@ test('committed shot pursues a fleeing target, physical damage applies once',()=
   const {battle:b}=setup();
   const a=unit('blue',0,'a'),v=unit('red',120,'v');
   a.stats.projectileSpeed=500;
+  b.vision.update([a,v],b.forts);
   b.act(a,[v],.01);
   v.p=[500,0];
   b.time=.25;
@@ -127,4 +129,89 @@ test('fountain heals allies and resets enemy laser on exit',()=>{
   v.p=[300,0];advance(.8);
   v.p=[0,0];advance(.9);advance(1.3);
   assert.equal(v.hp,750);
+});
+
+test('both teams share live sight at the 300 and 400 boundaries, except dead sources',()=>{
+  const {battle:b}=setup();
+  for(const team of ['red','blue']){
+    const other=team==='red'?'blue':'red';
+    const m=unit(team,0), ally=unit(team,1000,'scout'),enemy=unit(other,300,'target');
+    const tower={kind:'tower',team,p:[2000,0],hp:1000};
+    const core={kind:'core',team,p:[3000,0],hp:1000};
+    const vision=b.vision;
+    vision.update([m,ally,enemy],[tower,core]);
+    assert(vision.sees(team,enemy));
+    enemy.p=[301,0];
+    assert(!vision.sees(team,enemy));
+    assert(vision.sees(other,m));
+    for(const source of [ally,tower,core]){
+      enemy.p=[source.p[0]+400,0];
+      assert(vision.sees(team,enemy));
+      source.hp=0;
+      assert(!vision.sees(team,enemy));
+    }
+    assert(!vision.covers(team,[3000,0]));
+    assert(vision.sees(other,{kind:'tower',team,hp:1,p:[9000,0]}));
+    assert(!vision.sees(team,{kind:'monster',hp:1,p:[9000,0]}));
+  }
+});
+
+test('minion drops forced and ordinary targets outside shared vision without cancelling a swing',()=>{
+  const {battle:b}=setup();
+  const m=unit('blue',0), ally=unit('blue',600,'scout'),enemy=unit('red',320,'target');
+  b.units=[m,ally,enemy];
+  b.vision.update(b.units,[]);
+  b.alert(enemy,ally);
+  assert.equal(m.forced,enemy);
+  assert.equal(b.choose(m,[enemy]),enemy);
+  ally.hp=0;
+  assert.equal(b.choose(m,[enemy]),null);
+  assert.equal(m.forced,null);
+  enemy.p=[100,0];
+  b.act(m,[enemy],.05);
+  enemy.p=[350,0];
+  b.time=.25;
+  b.act(m,[enemy],.05);
+  assert.equal(enemy.hp,920);
+  assert.equal(b.choose(m,[enemy]),null);
+});
+
+test('brush hides targets from champions and towers until scouted or attacking',()=>{
+  const {battle:b,towers:[[tower]]}=setup();
+  const enemy=unit('blue',210,'arin'),observer=unit('red',50,'butch');
+  const scout=unit('red',250);
+  b.vision.brushes=[{x:210,y:0,rx:70,ry:60}];
+  b.vision.update([enemy,observer],b.forts);
+  assert.equal(b.choose(observer,[enemy]),null);
+  assert.equal(b.choose(enemy,[observer]),observer);
+  b.vision.update([enemy,observer,scout],b.forts);
+  assert.equal(b.choose(observer,[enemy]),enemy);
+  scout.hp=0;
+  b.release(enemy,observer,50,750);
+  assert.equal(b.choose(observer,[enemy]),enemy);
+  b.tower(tower,[enemy],1);
+  assert.equal(tower.target,enemy);
+  b.vision.update([enemy,observer],b.forts,1.5);
+  b.tower(tower,[enemy],1);
+  assert(!tower.target);
+  assert.equal(b.choose(observer,[enemy]),null);
+  enemy.p=[281,0];
+  assert.equal(b.choose(observer,[enemy]),enemy);
+});
+
+test('rock faces block attacks from sight even during brush reveal, openings and allies grant sight',()=>{
+  const a=unit('red',0,'arin'),b=unit('blue',200,'butch'),spotter=unit('red',180);
+  const sim=new LaneCombat([],{},{
+    walls:[{pts:[[100,-50],[100,50]],r:20}],
+    brushes:[{x:200,y:0,rx:45,ry:40}],
+    next:()=>null,allowed:()=>true
+  });
+  sim.vision.update([a,b],[]);
+  sim.vision.reveal(b);
+  assert.equal(sim.choose(a,[b]),null);
+  sim.vision.update([a,b,spotter],[]);
+  assert.equal(sim.choose(a,[b]),b);
+  spotter.hp=0;
+  a.p=[0,110]; b.p=[200,110];
+  assert.equal(sim.choose(a,[b]),b);
 });

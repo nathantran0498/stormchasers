@@ -217,3 +217,34 @@ function bake(){
  cut.width=0;
  backdrop=tile(c,img.valley,0,0,img.valley.width,1600);
 }
+
+// Bake upright tufts into one reusable transparent texture.
+function grassPatch(){
+ const tile=canvas(384,432),g=tile.getContext('2d');
+ let seed=192;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ g.translate(192,234);
+ const shade=g.createRadialGradient(0,0,0,0,0,182);
+ shade.addColorStop(0,'#10251e');shade.addColorStop(.86,'#173329ec');shade.addColorStop(1,'#10221900');
+ g.fillStyle=shade;g.fillRect(-182,-182,364,364);
+ const tufts=[];
+ for(let i=0;i<470;i++){
+  const r=166*Math.sqrt(rand()),angle=rand()*T;
+  tufts.push([r*Math.cos(angle),r*Math.sin(angle)])
+ }
+ for(const [x,y] of tufts.sort((a,b)=>a[1]-b[1])){
+  const h=24+rand()*38,lean=Math.sin(x*.044+y*.02)*12;
+  const color=g.createLinearGradient(x,y,x,y-h);
+  color.addColorStop(0,'#142d29');color.addColorStop(.6,'#426649');
+  color.addColorStop(1,rand()<.22?'#d1c474':'#86a964');
+  g.fillStyle=color;
+  for(let i=-2;i<=2;i++){
+   const tip=x+lean+i*9,top=y-h*(.55+rand()*.45);
+   g.beginPath();g.moveTo(x-6,y);
+   g.quadraticCurveTo(x+i*4-6,top+8,tip,top);
+   g.quadraticCurveTo(x+i*4+1,top+14,x+6,y);g.fill()
+  }
+ }
+ return tile
+}
+const grass=grassPatch();

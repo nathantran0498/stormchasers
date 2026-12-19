@@ -31,6 +31,7 @@ function deploy(h){
 }
 function startBattle(){
  battle=new LaneCombat(forts,baseDefense,{
+  walls,brushes,
   next:battleNext,control:controlHero,defeat:laneReward,
   front:(name,team)=>nextTower(routes.find(l=>l.name===name),team==='blue'?'red':'blue'),
   allowed:(u,v)=>u.lane===v.lane||laneAllowed(u,v.p),
@@ -52,6 +53,7 @@ function startBattle(){
    upgradeBot(h)
   }
  })
+ battle.vision.update(army,forts);
 }
 function battleTick(time){
  for(const h of battle.heroes)if(h.respawnAt&&time>=h.respawnAt)deploy(h);
@@ -60,19 +62,23 @@ function battleTick(time){
  army=army.filter(u=>u.hp>0);
  if(battle.winner){playing=false;now=time;info()}
 }
+function visibleHere(p){return battle.vision.covers(me.team,p)}
+function inSight(u){return battle.vision.sees(me.team,u)}
 function drawBattle(){
  for(const t of battle.towers){
-  if(t.down||!t.target?.id||!t.target.hp)continue;
+  if(t.down||!t.target?.id||!inSight(t.target))continue;
   const [x,y]=screen(t.p),[tx,ty]=screen(t.target.p);
   const col=colors[t.team];
   line(c,[[x,y-205*zoom],[tx,ty-53*zoom]],col+'99',1.5);
   circle(c,tx,ty-53*zoom,17*zoom,col,2)
  }
  for(const shot of battle.shots){
+  if(!visibleHere(shot.p))continue;
   const [x,y]=screen(shot.p),r=(shot.a.kind?9:5)*zoom;
   disk(c,x,y-54*zoom,r+2,colors[shot.a.team]);disk(c,x,y-54*zoom,r*.65,'#fff8dc')
  }
  for(const h of battle.impacts){
+  if(!visibleHere(h.p))continue;
   const [x,y]=screen(h.p),p=(clockAt-h.at)/.18;
   circle(c,x,y-50*zoom,(6+p*24)*zoom,colors[h.team],3*(1-p))
  }
