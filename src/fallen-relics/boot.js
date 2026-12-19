@@ -1,3 +1,4 @@
+import {planGanks,teamFocus} from '../engine/lane-tactics.js';
 import {drawFog} from '../render/fog.js';
 import {createJungleShop,beltArt} from './jungle-shop.js';
 import {BaseDefenses,SUPER_MINION} from '../engine/barracks.js';
@@ -38,7 +39,7 @@ async function launch(){
  for(const name of ['art','floor','emblem','camp3','camp4','camp5','camp6','camp7','run3','run4','run5','run7'])pack.images[name]=name+'.webp';
  pack.images.super='../../assets/art/super-minion.png';
  pack.images.valley='../../assets/art/ravine.webp';
- Object.assign(window,{drawFog,createJungleShop,beltArt,draft,pack,getRole:id=>getChampionDef(id).role,levelStats,hunt,swapInventorySlots,getXpForNextLevel,BaseDefenses,SUPER_MINION,LaneCombat,TerrainNavigation,TerrainTiles,fightMinions:MINION_TYPES});
+ Object.assign(window,{planGanks,teamFocus,drawFog,createJungleShop,beltArt,draft,pack,getRole:id=>getChampionDef(id).role,levelStats,hunt,swapInventorySlots,getXpForNextLevel,BaseDefenses,SUPER_MINION,LaneCombat,TerrainNavigation,TerrainTiles,fightMinions:MINION_TYPES});
  // The canvas study shares a classic script scope inside this match only.
  for(const file of ['arena','ground','jungle','strikes','objectives','travel','battle','rules','hunt','view']){
   await new Promise((resolve,reject)=>{

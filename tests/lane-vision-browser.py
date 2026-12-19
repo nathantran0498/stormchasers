@@ -91,7 +91,20 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='.')) as server
       drawActorUI=bar;groundDecal=object;towerRanges=range;
       return before(tower,me)&&before(me,ally)&&pos<sy-P[me.id].height*zoom
     }""")
-    frame.evaluate("resetMarch();now=90;draw()")
+    frame.evaluate("""()=>{
+      resetMarch();
+      const jungler=battle.heroes[6],release=battle.release.bind(battle);
+      window.gankHits=[];
+      battle.release=(a,b,...args)=>{
+        if(a===jungler && b.id && b.hp && a.gank?.target===b){
+          gankHits.push([a.gank.lane.name,b.id,battle.time]);
+        }
+        release(a,b,...args)
+      };
+      now=90;draw()
+    }""")
+    print(frame.evaluate('gankHits'))
+    assert frame.evaluate('gankHits.length>0')
     print(frame.evaluate("battle.heroes.filter(u=>u.position==='Jungle').map(h=>[h.id,h.earned])"))
     assert frame.evaluate("battle.heroes[6].earned>0")
     assert not errors,errors

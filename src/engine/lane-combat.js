@@ -111,6 +111,9 @@ export class LaneCombat {
     const seen=v=>this.vision.sees(u.team,v);
     if (aliveIn(u,u.forced,MINION_AGGRO_RANGE) && seen(u.forced) && this.routing.allowed(u,u.forced)) return u.forced;
     u.forced=null;
+    const focus=u.id && this.routing.focus?.(u);
+    if(focus && focus.team!==u.team && aliveIn(u,focus,LANE_COMBAT_RANGE) &&
+       seen(focus) && this.routing.allowed(u,focus))return focus;
     let target=null, best=Infinity;
     const consider=(v,rank)=>{
       if (!aliveIn(u,v,LANE_COMBAT_RANGE) || !seen(v)) return;
@@ -185,6 +188,7 @@ export class LaneCombat {
       shot.p=shot.p.map((x,i)=>x+(shot.b.p[i]-x)*step/d);
       return true;
     });
+    this.routing.plan?.(this);
     const opponents=u=>sides[u.team==='blue'?'red':'blue'];
     for (const t of this.towers) this.tower(t,opponents(t),levels[t.team]/(counts[t.team]||1));
     for (const u of units) this.act(u,opponents(u),dt);

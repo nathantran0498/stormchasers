@@ -25,16 +25,16 @@ function deploy(h){
  const s=dir===1?160+slot*92:lane.march.total-160-slot*92;
  Object.assign(h,{stats,s,dir,face:dir,hp:stats.maxHp,p:lane.march.at(s),ready:0,step:0,padAt:null,respawnAt:null});
  if(h.human||h.position==='Jungle')h.p=team==='blue'?pad:turn(pad);
- h.path=null;h.camp=null;h.prey=null;h.returning=false;
+ h.stage=h.gank=null;h.path=null;h.camp=null;h.prey=null;h.returning=false;
  if(h.human){recall=null;heroP=h.p;stopTravel();cam=heroP.slice();follow=true}
  army.push(h)
 }
 function startBattle(){
  battle=new LaneCombat(forts,baseDefense,{
-  walls,brushes,
+  walls,brushes,plan:planGanks,focus:u=>teamFocus(battle,u),
   next:battleNext,control:controlHero,defeat:laneReward,
   front:(name,team)=>nextTower(routes.find(l=>l.name===name),team==='blue'?'red':'blue'),
-  allowed:(u,v)=>u.lane===v.lane||laneAllowed(u,v.p),
+  allowed:(u,v)=>u.gank?.target===v||u.lane===v.lane||laneAllowed(u,v.p),
   move:battleMove,
   changed:()=>{navigation.revision++;need=true}
  });

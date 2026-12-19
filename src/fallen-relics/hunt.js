@@ -48,6 +48,7 @@ function damageMob(u,b,slot){
  h.focus=u;
  if(h.state==='Ready')h.state='Pursuing';
  if(h.bodies.every(body=>body.hp<=0)){
+  if(!u.human)u.checked.set(h,battle.time+75);
   h.deadUntil=battle.time+(h.site.color?180:75);
   h.state='Dead';
   const xp=hunt.campXp(u,battle.heroes,!!h.site.color);
@@ -84,30 +85,82 @@ function jungleTick(time,dt){
   else recall.hp=me.hp
  }
 }
+// Reuse one path grid per team. Enemy turrets are exclusion circles
+// for jungle rotations, while laners and minions use normal navigation.
+function jungleGrid(team){
+ battle.grids??={};
+ return battle.grids[team]??=new TerrainNavigation(S,walls,forts.map(f=>
+  f.kind==='tower'&&f.team!==team?{p:f.p,r:towerRange,get down(){return f.down}}:f
+ ),navigation.inside)
+}
 function autopilot(u,goal,dt){
+ const grid=jungleGrid(u.team);
  if(!u.path?.length||u.goal!==goal){
-  u.path=navigation.path(u.p,goal,u.stats.radius);
-  u.goal=goal
+  if(u.goal===goal&&!u.path?.length&&battle.time<u.retryAt)return false;
+  u.path=grid.path(u.p,goal,u.stats.radius);
+  u.goal=goal;
+  u.retryAt=battle.time+.5
  }
- if(!u.path.length)return;
+ if(!u.path.length)return false;
  const next=toward(u.p,u.path[0],dt*u.stats.moveSpeed);
  if(next===u.path[0])u.path.shift();
- moveMinion(u,next);u.moving=true
+ moveMinion(u,next);u.moving=true;
+ return true
+}
+function joinGank(u,dt){
+ const call=u.gank,target=call.target;
+ if(length(u.p,target.p)<=u.stats.attackRange)return false;
+ // Follow a snapshot between replans, never build a route every frame.
+ if(!call.goal||battle.time>=call.repath){
+  if(!call.goal||length(call.goal,target.p)>48||!u.path?.length)call.goal=target.p.slice();
+  call.repath=battle.time+.35
+ }
+ if(!autopilot(u,call.goal,dt)){
+  u.gank=null;u.reviewAt=battle.time+5
+ }
+ return true
+}
+function laneSupport(u,dt){
+ const focus=teamFocus(battle,u);
+ if(focus){
+  const d=length(u.p,focus.p);
+  if(d<=u.stats.attackRange)return false;
+  const next=toward(u.p,focus.p,dt*u.stats.moveSpeed);
+  if(laneAllowed(u,next)&&navigation.clear(u.p,next,u.stats.radius)){
+   moveMinion(u,next);u.moving=true;return true
+  }
+ }
+ // Stage under the outer turret until the first wave catches up.
+ if(!u.released){
+  const front=nextTower(u.lane,u.team==='red'?'blue':'red');
+  if(!front||battle.units.some(m=>!m.id&&m.team===u.team&&m.lane===u.lane&&u.dir*(m.s-u.s)>=0)){
+   u.released=true
+  }else if(length(u.p,front.p)<230){
+   return !battle.heroes.some(v=>v.team!==u.team&&battle.vision.sees(u.team,v)&&length(u.p,v.p)<=u.stats.attackRange)
+  }
+ }
+ return false
 }
 function controlHero(u,dt){
  if(!u.id)return false;
  if(u.human){
   u.p=heroP;u.face=face;u.moving=walking;u.step=walk/16%10;
   if(walking||recall){u.pending=null;return true}
- }else if(u.position!=='Jungle')return false;
+ }else if(u.pending)return false;
+ else if(u.position!=='Jungle')return laneSupport(u,dt);
  else{
   const tier=hunt.jungleItem(u)?.tier;
-  if(u.hp<u.stats.maxHp*.27||tier<3&&u.gold>=(tier===1?700:1500))u.returning=true;
+  if(u.hp<u.stats.maxHp*.33||!u.gank&&tier<3&&u.gold>=(tier===1?700:1500))u.returning=true;
   if(u.returning){
    if(!atShop(u)){autopilot(u,homePad(u),dt);return true}
    upgradeBot(u);
    if(u.hp<u.stats.maxHp*.95)return true;
    u.returning=false
+  }
+  if(u.gank)return joinGank(u,dt);
+  if(u.stage){
+   if(length(u.p,u.stage.goal)>45&&!autopilot(u,u.stage.goal,dt))u.stage=null;
+   return true
   }
   // Scout known camp locations. Never route using an unseen camp's live state.
   u.checked??=new Map();
@@ -118,8 +171,7 @@ function controlHero(u,dt){
   if(!u.camp)return true;
   u.prey=u.camp.bodies.find(b=>battle.vision.sees(u.team,b));
   if(!u.prey){
-   if(length(u.p,u.camp.site.p)>200)autopilot(u,u.camp.site.p,dt);
-   else{
+   if(length(u.p,u.camp.site.p)<=100||!autopilot(u,u.camp.site.p,dt)){
     u.checked.set(u.camp,battle.time+30);
     u.camp=null
    }
