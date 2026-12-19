@@ -205,6 +205,18 @@ function downloadSave(save) {
 }
 
 function startMatch(config) {
+  if (config.lanes) {
+    const frame=document.createElement('iframe');
+    frame.title='Fallen Relics · 5v5 playtest';
+    frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:none;z-index:9999';
+    frame.matchConfig=config;
+    frame.addEventListener('leave-match',()=>{frame.remove();returnToHome()},{once:true});
+    frame.src=new URL('./fallen-relics/index.html',import.meta.url);
+    champSelect.hide();
+    document.body.append(frame);
+    frame.focus();
+    return;
+  }
   activateWorld(new GameWorld(config));
 }
 
@@ -236,6 +248,7 @@ function releaseBattle() {
   frameId = null;
   if (shop.dialog.open) shop.dialog.close();
   world = null;
+  worldRenderer?.terrain.dispose();
   worldRenderer = null;
   releaseMatchAssets();
   draggedSlot = null;

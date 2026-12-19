@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Fallen Relics · Stormchasers</title>
+<link rel="stylesheet" href="../../styles/fonts.css">
+<link rel="stylesheet" href="../../styles/equipment-shop.css">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#e1be7d;--dim:#9db0b7;--line:#c4cdcf26}
+body{margin:0;background:#07121c;color:#f4ecdb;font:14px Be,Arial,sans-serif;overflow:hidden}
+canvas{display:block;position:absolute;inset:0;touch-action:none}
+#mini{width:166px;height:166px;position:absolute;bottom:86px;right:24px;top:auto;left:auto;border:1px solid #e5be79;display:none;cursor:crosshair}
+#start{position:fixed;z-index:4;inset:0;background:#0a1a25;color:var(--gold);display:grid;place-items:center;letter-spacing:3px}
+</style>
+<canvas id="map"></canvas>
+<canvas id="mini" width="332" height="332"></canvas>
+<div id="start">FALLEN RELICS &nbsp; / &nbsp; PREPARING TERRAIN</div>
+<link rel="stylesheet" href="hunt.css">
+<div id="matchBar"><b id="role"></b><span id="time"></span><span id="progress"></span><button id="leave">Leave match</button></div>
+<div id="belt"><span id="hint" role="status"></span><div id="inventory"></div><button id="shopKey">P · Jungle shop</button><button id="recall">B · Recall</button></div>
+<dialog id="equipment-shop" aria-labelledby="eq-title"></dialog>
+<script type="module" src="boot.js"></script></html>

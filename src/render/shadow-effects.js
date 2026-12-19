@@ -159,8 +159,15 @@ export function drawKunaiMark(ctx,mark,time) {
 
 // Tint each full-body pose once. The phantom travels through the low
 // dash poses, then settles into the same breathing cycle as its owner.
-const phantoms = new Map();
+// Each roster can decode the same hero at a different texture density.
+const phantomSheets = new WeakMap();
 function phantomSprite(ctx, side, tile = 120) {
+  const sheet = ARIN_ACTIONS.image;
+  let phantoms = phantomSheets.get(sheet);
+  if (!phantoms) {
+    phantoms = new Map();
+    phantomSheets.set(sheet, phantoms);
+  }
   if (!phantoms.has(tile)) {
     const image = document.createElement('canvas');
     image.width = 320;

@@ -252,3 +252,20 @@
   .bp-seat svg { width:12px; flex-shrink:0; }
   .sc-team-loading .sc-loading-card { min-height:0; }
 }
+.lane-pick{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 16px;padding:12px;background:#0e202b;border-block:1px solid #90774666;color:#e4c180}
+.lane-pick b{font-size:11px;letter-spacing:.12em;margin-right:12px}
+.lane-pick button{font:inherit;font-size:13px;padding:7px 16px;color:#cedbe3;background:#142934;border:1px solid #405969;cursor:pointer}
+.lane-pick button:is(:hover,[aria-pressed=true]){color:#fff2ba;border-color:#dcb771;background:#49371f}
+.lane-pick small{margin-left:auto;color:#a6bcca}
+.lane-pick+.bp-arena .bp-seats{gap:5px;padding:6px}
+.lane-pick+.bp-arena .bp-seat{padding:6px}
+.lane-pick+.bp-arena .bp-seat :is(img,i){width:clamp(28px,3vw,44px)}
+.sc-team-loading.five-loading{grid-template-columns:repeat(5,minmax(0,1fr));width:min(100%,900px)}
+.five-loading .sc-loading-card{min-width:0;overflow-wrap:anywhere}
+@media(min-width:1000px) {
+ .lane-pick+.bp-arena{min-height:0}
+ .lane-pick+.bp-arena .bp-roster-foot{display:none}
+ .lane-pick+.bp-arena .bp-champion-grid{width:100%;max-width:430px;margin:14px auto 0;gap:10px}
+ .lane-pick+.bp-arena+.bp-bottom{margin-top:14px;padding-top:14px}
+ .sc-pick-shell:has(.lane-pick) .bp-heading{margin:12px 0}
+}

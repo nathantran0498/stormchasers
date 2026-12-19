@@ -27,10 +27,12 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=Path.cwd()))
       check(active().length===2,'duplicate pick or unrelated sheet');
       const reeva = art.REEVA_ACTIONS.image;
       const picks=['reeva','lucius','annalita','slayther','verosa','freya','arin','azzann','ciara','lesley'];
+      await art.prepareMatchAssets(picks.slice(0,6));
+      check(art.REEVA_ACTIONS.image.width===reeva.width*.75,'3v3 texture resolution');
       await art.prepareMatchAssets(picks);
       check(active().length===10,'missing match sheet');
       const compact = art.REEVA_ACTIONS.image;
-      check(compact.width===reeva.width*.75,'texture resolution');
+      check(compact.width===reeva.width*.5,'texture resolution');
       const bytes=active().reduce((n,[,s])=>n+s.image.width*s.image.height*4,0);
       const {GameWorld} = await import('/src/engine/game-world.js');
       const {WorldRenderer} = await import('/src/render/world-renderer.js');
@@ -52,7 +54,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=Path.cwd()))
       check(!active().length && compact.width===0,'bitmap still open');
       await art.prepareMatchAssets(['meiko','barnard']);
       check(active().length===2 && art.MEIKO_ACTIONS.image && art.BARNARD_ACTIONS.image,'second match');
-      return {champions:picks.length,compactMiB:bytes/2**20,fullMiB:bytes/.75**2/2**20};
+      return {champions:picks.length,compactMiB:bytes/2**20,fullMiB:bytes/.5**2/2**20};
     }""")
     print(results)
     browser.close()

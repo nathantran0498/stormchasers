@@ -53,7 +53,7 @@ export function arcaneBolt(ctx, team, traveled, time) {
   glow(ctx, 8, rgb);
 }
 
-export function arcaneBurst(ctx, team, progress, radius) {
+export function arcaneBurst(ctx, team, progress, radius, reduced = false) {
   const rgb = tint(team);
   const spread = 1 - (1 - progress) ** 3;
   ctx.globalAlpha *= 1 - progress;
@@ -61,7 +61,7 @@ export function arcaneBurst(ctx, team, progress, radius) {
   ctx.strokeStyle = 'rgba(' + rgb + ',.65)';
   ctx.lineWidth = 1.6 * (1 - progress) + .3;
   ctx.beginPath(); ctx.ellipse(0, 0, radius * (.1 + .65 * spread), radius * (.07 + .42 * spread), -.24, 0, TAU); ctx.stroke();
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 9; i += reduced ? 2 : 1) {
     const angle = i * TAU / 9 + .24 * Math.sin(i * 3);
     const distance = radius * (.12 + spread * (.53 + .18 * Math.cos(i * 2)));
     ctx.save(); ctx.rotate(angle); ctx.translate(distance, 0);

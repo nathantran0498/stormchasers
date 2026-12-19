@@ -67,6 +67,10 @@ export class WorldRenderer {
     ctx.scale(zoom, zoom * GROUND_Y_SCALE);
     ctx.translate(-camera.x, -camera.y);
 
+    this.halfWidth = w / (2 * zoom);
+    this.halfHeight = h / (2 * zoom * GROUND_Y_SCALE);
+    this.cameraX = camera.x;
+    this.cameraY = camera.y;
     this.drawMapTerrain(ctx, camera, world);
     const actual = world;
     const team = world.player.team;
@@ -107,13 +111,11 @@ export class WorldRenderer {
     // Draw structures, minions, champions sorted by Y for crisp overlap
     // Cull artwork only. Vision, turret indicators and effects still need
     // sources outside the viewport. Leave space for bars and raised units.
-    const halfWidth = w / (2 * zoom);
-    const halfHeight = h / (2 * zoom * GROUND_Y_SCALE);
     const inView = unit => {
-      if (unit.kind !== 'structure' && unit.kind !== 'minion') return true;
-      const margin = unit.kind === 'structure' ? NEXUS_DRAW_SIZE + 64 : 220;
-      return Math.abs(unit.x-camera.x) <= halfWidth + margin &&
-        Math.abs(unit.y-camera.y) <= halfHeight + margin / GROUND_Y_SCALE;
+      // Leave room for the longest poses, leaps, markers and health bars.
+      const margin = unit.kind === 'structure' ? NEXUS_DRAW_SIZE + 64 :
+        unit.kind === 'minion' ? 220 : 480;
+      return this.onScreen(unit, margin);
     };
     const units = [
       ...world.structures,...world.voidStones,
@@ -196,12 +198,18 @@ export class WorldRenderer {
     if(marks.size) drawMarks(ctx,layoutMarks(plates,w/density,h/density),world.elapsedTime,density);
   }
 
+  onScreen({x,y}, margin) {
+    return Math.abs(x-this.cameraX) <= this.halfWidth + margin &&
+      Math.abs(y-this.cameraY) <= this.halfHeight + margin / GROUND_Y_SCALE;
+  }
+
   drawMapTerrain(ctx, camera, world) {
     this.terrain.draw(ctx);
 
     // Healing ground remains readable while preserving the plaza's stonework.
     for (const team of ['blue', 'red']) {
       const fountain = MAP_CONFIG.fountains[team];
+      if (!this.onScreen(fountain, fountain.radius+120)) continue;
       drawFountainSteps(ctx, fountain, team === TEAMS.BLUE);
       const rgb = team === 'blue' ? '75,185,255' : '255,85,105';
       const glow = ctx.createRadialGradient(fountain.x, fountain.y, 10, fountain.x, fountain.y, fountain.radius);
@@ -218,6 +226,7 @@ export class WorldRenderer {
     for (let i = 0; i < 48; i++) {
       const x = (i * 487.3 + Math.sin(world.elapsedTime * 0.2 + i) * 24) % WORLD_SIZE;
       const y = (i * 653.7 - world.elapsedTime * 3 % WORLD_SIZE + WORLD_SIZE) % WORLD_SIZE;
+      if (Math.abs(x-camera.x)>this.halfWidth+3 || Math.abs(y-camera.y)>this.halfHeight+3) continue;
       ctx.globalAlpha = 0.15 + (Math.sin(world.elapsedTime + i) + 1) * 0.12;
       ctx.beginPath();
       ctx.arc(x, y, 1.5, 0, Math.PI * 2);
@@ -623,7 +632,13 @@ export class WorldRenderer {
   }
 
   drawVfx(ctx, world) {
+    const reduced = this.renderScale <= .7 && world.vfx.length >= 16;
     for (const v of world.vfx) {
+      // Only cull local stamps. Beams and tethers may span the camera
+      // even when neither endpoint is visible.
+      if ((v.type === 'floatingText' || v.type === 'impact' || v.type === 'burst' ||
+           v.type === 'ring' || v.type === 'moveClick') &&
+          !this.onScreen(v, (v.radius ?? 36) + 200)) continue;
       if (v.type==='butch') {
         drawButchImpact(ctx,v);
         continue;
@@ -657,7 +672,7 @@ export class WorldRenderer {
       } else if (v.type === 'ability') {
         drawAbilityEffect(ctx, v, t);
       } else if (v.type === 'impact') {
-        drawImpact(ctx, v, t);
+        drawImpact(ctx, v, t, reduced);
       } else if (v.type === 'moveClick') {
         clipEffectDisk(ctx, v.x, v.y, v.radius);
         ctx.strokeStyle = v.color;
@@ -679,7 +694,7 @@ export class WorldRenderer {
         }
         ctx.stroke();
       } else if (v.type === 'burst') {
-        drawImpact(ctx, v, t);
+        drawImpact(ctx, v, t, reduced);
       } else if (v.type === 'slash') {
         drawMeleeSwing(ctx, v, t);
       } else if (v.type === 'muzzle') {

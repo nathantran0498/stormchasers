@@ -122,7 +122,7 @@ export function drawCombatProjectile(ctx, world, projectile, poses) {
   ctx.restore();
 }
 
-export function drawImpact(ctx, effect, progress) {
+export function drawImpact(ctx, effect, progress, reduced = false) {
   ctx.save();
   keepArtworkUpright(ctx, effect.x, effect.y);
   const ice = effect.style === 'annalita';
@@ -153,7 +153,8 @@ export function drawImpact(ctx, effect, progress) {
     return;
   }
   if (ice) {
-    drawShatter(ctx,progress,radius,effect.type==='burst'?21:9);
+    const shards = effect.type === 'burst' ? 21 : 9;
+    drawShatter(ctx, progress, radius, reduced ? Math.ceil(shards / 2) : shards);
     ctx.restore();
     return;
   }
@@ -163,7 +164,7 @@ export function drawImpact(ctx, effect, progress) {
     ctx.globalAlpha *= 1 - progress;
     ctx.fillStyle = flash;
     ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 9; i += reduced ? 2 : 1) {
       const angle = i * 2.4;
       const reach = (1 - (1 - progress) ** 2) * radius * (.64 + (i % 3) * .14);
       ctx.save();
@@ -178,7 +179,7 @@ export function drawImpact(ctx, effect, progress) {
     return;
   }
   if (effect.style === 'caster') {
-    arcaneBurst(ctx, effect.team, progress, radius);
+    arcaneBurst(ctx, effect.team, progress, radius, reduced);
     ctx.restore();
     return;
   }
@@ -202,9 +203,9 @@ export function drawImpact(ctx, effect, progress) {
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
   ctx.shadowColor = color;
-  ctx.shadowBlur = 7;
+  ctx.shadowBlur = reduced ? 0 : 7;
   ctx.lineWidth = 2 * (1 - progress) + 0.5;
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 9; i += reduced ? 2 : 1) {
     const angle = i * TAU / 9 + 0.3;
     const distance = radius * (0.12 + (1 - Math.pow(1 - progress, 2)) * 0.66);
     const x = Math.cos(angle) * distance;

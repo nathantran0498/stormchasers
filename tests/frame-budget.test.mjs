@@ -18,3 +18,13 @@ test('sustained misses lower only the render scale, with slower recovery',()=>{
   frames(1300,16);
   assert.equal(budget.scale,1);
 });
+
+test('emergency scale only for prolonged severe pressure and recovers',()=>{
+  const budget = new FrameBudget();
+  for(let i=0;i<160;i++) budget.sample(50);
+  assert.equal(budget.scale,.6);
+  for(let i=0;i<750;i++) budget.sample(16);
+  assert.equal(budget.scale,.7);
+  for(let i=0;i<200;i++) budget.sample(34);
+  assert.equal(budget.scale,.7);
+});

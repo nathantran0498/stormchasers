@@ -78,13 +78,27 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=Path.cwd()))
       render();
       const old = new Set(view.terrain.tiles.values());
       camera.zoom *= 1.5;
+      const oldSurfaces = new Set([...old].map(t=>t.canvas));
       mm.width=mm.height=240;
       render();
+      if (![...view.terrain.tiles.values()].some(t=>oldSurfaces.has(t.canvas)))
+        throw Error('zoom reallocated all tiles');
       camera.snapTo(turret);
       render();
       if (!view.ranges.normal || view.ranges.normal === normal) throw Error('stale turret scale');
       if ([...view.terrain.tiles.values()].some(t=>old.has(t)) || mini.background.width!==240)
         throw Error('stale zoom or minimap');
+      const drawn = [];
+      const originalText = view.ctx.fillText;
+      view.ctx.fillText = text=>drawn.push(text);
+      const stamp = {type:'floatingText', x:camera.x, y:camera.y, duration:1, elapsed:.1, text:'near'};
+      view.drawVfx(view.ctx,{vfx:[stamp,{...stamp,x:camera.x+5000,text:'far'}]});
+      view.ctx.fillText = originalText;
+      if (drawn.join()!=='near') throw Error('incorrect local effect culling');
+      const activeTiles = [...view.terrain.tiles.values()];
+      view.terrain.dispose();
+      if (view.terrain.tiles.size || view.terrain.spare.length ||
+          activeTiles.some(t=>t.canvas.width)) throw Error('tile surfaces retained after disposal');
       const root = document.createElement('div'), target = document.createElement('div');
       const hud = new HudUI(root,{camera,uiState:{hoveredAbilitySlot:'W'}});
       const panel = new TargetPanelUI(target);

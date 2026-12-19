@@ -141,10 +141,12 @@ export async function prepareMatchAssets(ids, {fullResolution=false}={}) {
     if (!picks.has(id)) for (const sheet of sheets) sheet.release();
   }
   // Limit simultaneous decodes of large atlases during the loading screen.
-  const compact = !fullResolution && picks.size > 2;
+  // Budget decoded pixels by unique roster. Half-size cells are still
+  // 160px across at the normal game zoom. Keep original pose coordinates.
+  const density = fullResolution || picks.size <= 2 ? 1 : picks.size <= 6 ? .75 : .5;
   const queue = [...picks].flatMap(id=>byChampion.get(id) ?? []);
   async function decodeNext() {
-    while (queue.length) await queue.pop().prepare(compact ? .75 : 1);
+    while (queue.length) await queue.pop().prepare(density);
   }
   await Promise.all([sharedAssetsReady,decodeNext(),decodeNext()]);
 }

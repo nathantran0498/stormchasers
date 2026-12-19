@@ -15,6 +15,17 @@ export function prepareEffectFrames(image, columns, rows) {
   const frames = [];
   const cw = image.naturalWidth / columns;
   const ch = image.naturalHeight / rows;
+  // Every cell uses the same radial mask. Compute it once per sheet,
+  // without allocating a typed-array slice for every pixel of every pose.
+  const feather = new Float64Array(SIZE * SIZE);
+  const mist = image === CHEMICAL_POOL_SHEET.image ? new Uint8Array(feather.length) : null;
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const radius = Math.hypot(x + .5 - SIZE / 2, y + .5 - SIZE / 2) / (SIZE / 2);
+      feather[y * SIZE + x] = 1 - smoothstep((radius - .78) / .20);
+      if (mist) mist[y * SIZE + x] = radius > .55;
+    }
+  }
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
       const canvas = document.createElement('canvas');
@@ -22,19 +33,19 @@ export function prepareEffectFrames(image, columns, rows) {
       const ctx = canvas.getContext('2d');
       ctx.drawImage(image, column * cw + 1, row * ch + 1, cw - 2, ch - 2, 2, 2, SIZE - 4, SIZE - 4);
       const pixels = ctx.getImageData(0, 0, SIZE, SIZE);
-      for (let y = 0; y < SIZE; y++) {
-        for (let x = 0; x < SIZE; x++) {
-          const index = (y * SIZE + x) * 4;
-          const alpha = pixels.data[index + 3];
-          const radius = Math.hypot((x + 0.5 - SIZE / 2) / (SIZE / 2), (y + 0.5 - SIZE / 2) / (SIZE / 2));
-          const feather = 1 - smoothstep((radius - 0.78) / 0.20);
-          const colors = pixels.data.subarray(index, index + 3);
-          const maximum = Math.max(...colors);
-          const chroma = (maximum - Math.min(...colors)) / Math.max(1, maximum);
-          const poolMist = image === CHEMICAL_POOL_SHEET.image && radius > 0.55
-            ? Math.max(0.08, Math.min(1, chroma * 4)) : 1;
-          pixels.data[index + 3] = alpha * smoothstep((alpha - 6) / 20) * feather * poolMist;
+      const data = pixels.data;
+      for (let i = 0; i < feather.length; i++) {
+        const index = i * 4;
+        const alpha = data[index + 3];
+        if (!alpha) continue;
+        let poolMist = 1;
+        if (mist?.[i]) {
+          const r = data[index], g = data[index + 1], b = data[index + 2];
+          const maximum = Math.max(r, g, b);
+          const chroma = (maximum - Math.min(r, g, b)) / Math.max(1, maximum);
+          poolMist = Math.max(.08, Math.min(1, chroma * 4));
         }
+        data[index + 3] = alpha * smoothstep((alpha - 6) / 20) * feather[i] * poolMist;
       }
       ctx.putImageData(pixels, 0, 0);
       frames.push(canvas);
